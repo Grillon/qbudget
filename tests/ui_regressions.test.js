@@ -58,7 +58,7 @@ test('export CLI : les sept manuelles de la démo dont quatre flottantes sont da
  assert.equal(annotations.importInto({rows:[]},exported,tags).rows.filter(r=>r.manual).length,7);
 });
 test('résumé : prévision et points de courbe viennent du moteur avec ses arrondis',()=>{
- const m={rows:[1,2,3].map((v,i)=>({id:String(v),bank:'BPS',date:'2026-11-0'+v,desc:'prévue',amount:0.1,nature:'planned'})),references:{BPS:{date:'2026-10-25',balance:0}},rules:{},accounts:[],excludedAccounts:[]};
+ const m={rows:[1,2,3].map(v=>({id:String(v),bank:'BPS',date:'2026-11-0'+v,desc:'prévue',amount:0.1,nature:'planned'})),references:{BPS:{date:'2026-10-25',balance:0}},rules:{},accounts:[],excludedAccounts:[]};
  const {context,get}=environment(m);get('asof').value='2026-10-25';get('horizon').value='2026-11-30';let projected;
  Object.assign(context,{aggregateRows:()=>m.rows,historicBalance:()=>0,recurrenceEvents:()=>engine.recurrenceEvents(m,'2026-10-25','2026-11-30'),addMonths:()=>'',asDate:s=>new Date(s),dateStr:d=>d.toISOString().slice(0,10),QBudgetHistoryPlot:{points:()=>[]},drawChart:(past,future)=>{projected=future},renderVisuals(){}});
  vm.runInContext(section(ui,'function renderSummary(){','function clearBulkSelection()'),context);context.renderSummary();

@@ -201,7 +201,7 @@ test('identité : migration répétable, projections, graphiques et audit financ
  const imported=importRows(old,csv(b,a));
  assert.deepEqual(engine.reimportBankRows(imported,imported.rows),imported);
  assert.deepEqual(engine.forecast(imported,'2026-10-02','2026-12-31'),engine.forecast(old,'2026-10-02','2026-12-31'));
- const monetary=m=>engine.auditOperations(m,{scope:'all',at:'2026-10-02',until:'2026-12-31'}).map(({identifiant,...rest})=>rest);
+ const monetary=m=>engine.auditOperations(m,{scope:'all',at:'2026-10-02',until:'2026-12-31'}).map(op=>{const rest={...op};delete rest.identifiant;return rest;});
  assert.deepEqual(monetary(imported),monetary(old));
  assert.deepEqual(engine.expenseBreakdown(imported,imported.rows),engine.expenseBreakdown(old,old.rows));
  assert.deepEqual(engine.expenseCategoryTotals(imported,imported.rows),engine.expenseCategoryTotals(old,old.rows));

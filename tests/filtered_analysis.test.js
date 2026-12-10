@@ -43,7 +43,6 @@ test('impact ne change ni le solde ni les données ; double dépense rembourseme
 
 test('impact réalisé : dépenses négatives, et compte hors cumul absent',()=>{
  const m=example();
- const restaurant=m.rows.find(x=>x.id==='DEMO-PERSO-RESTO');
  const effect=e.filteredImpact(m,{at,until,startDate:'2026-09-01',filter:{search:'Restaurant fictif'},includeRecurrences:false});
  assert.equal(effect.futureCount,0);
  assert.ok(effect.actualCount>=0);

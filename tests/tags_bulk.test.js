@@ -65,5 +65,5 @@ test('interface : modules séparés, contrôle JSON et sélection visible des é
  assert.match(ui,/QBudgetTags\.parseJson/);
  assert.match(ui,/QBudgetTags\.exportJson/);
  assert.match(ui,/renderModuleVersions/);
- for(const [n,version] of [['engine',e.version],['tags',tags.version]])assert.match(version,/^\d+\.\d+\.\d+$/);
+ for(const [,version] of [['engine',e.version],['tags',tags.version]])assert.match(version,/^\d+\.\d+\.\d+$/);
 });

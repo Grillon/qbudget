@@ -34,7 +34,7 @@ test('backlog : rattachement après import, identité historique et note complè
  assert.equal(engine.pendingBankMatches(resolved).length,1);
  assert.deepEqual(resolved.notes[target],m.notes[target]);assert.ok(resolved.rows.some(r=>r.id===target));
  assert.equal(resolved.rows.length,imported.rows.length);
- const audit=m=>engine.auditOperations(m,{scope:'actual',until:'2026-12-03'}).map(({identifiant,...rest})=>rest);
+ const audit=m=>engine.auditOperations(m,{scope:'actual',until:'2026-12-03'}).map(op=>{const rest={...op};delete rest.identifiant;return rest;});
  assert.deepEqual(audit(resolved),audit(imported));
  assert.ok(!engine.pendingBankMatches(resolved)[0].candidates.some(c=>c.id===target));
 });

@@ -29,7 +29,7 @@ test('REPL : 92 bancaires + 7 manuelles et 12 règles, vérification de soldes',
 test('REPL : compare temporaire ne modifie pas le modèle ni les fichiers',()=>{
  const before=fs.readFileSync(annotations,'utf8');
  const out=execute('forecast\ncompare r_netflix -16 -20 -25\nforecast\nset-rule r_netflix:amount=-25\nforecast\nreset\nforecast\nquit\n');
- const finals=[...out.matchAll(/Fin : ([^\n]+?)   Minimum/g)].map(m=>m[1]);
+ const finals=[...out.matchAll(/Fin : ([^\n]+?) {3}Minimum/g)].map(m=>m[1]);
  assert.equal(finals.length,4,out);
  assert.equal(finals[0],finals[1]);
  assert.notEqual(finals[1],finals[2]);
