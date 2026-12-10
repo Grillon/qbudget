@@ -7,8 +7,15 @@ const path=require('node:path');
 function copySite(source,target,preview=false){
  const html=fs.readFileSync(path.join(source,'index.html'),'utf8');
  const scripts=[...html.matchAll(/<script\b[^>]*\bsrc=["']([^"']+)["']/gi)].map(m=>m[1].replace(/^\.\//,''));
- for(const asset of new Set(['index.html',...scripts])){
-  if(asset!=='index.html'&&!/^(?:plotly\.min\.js|src\/[A-Za-z0-9_.-]+\.js)$/.test(asset))throw Error('Asset non autorisé : '+asset);
+ const styles=[];
+ for(const [tag] of html.matchAll(/<link\b[^>]*>/gi)){
+  if(!/\srel\s*=\s*["']stylesheet["']/i.test(tag))continue;
+  const href=tag.match(/\shref\s*=\s*["']([^"']+)["']/i)?.[1];
+  if(href)styles.push(href.replace(/^\.\//,''));
+ }
+ for(const asset of scripts)if(!/^(?:plotly\.min\.js|src\/[A-Za-z0-9_.-]+\.js)$/.test(asset))throw Error('Asset non autorisé : '+asset);
+ for(const asset of styles)if(!/^src\/[A-Za-z0-9_.-]+\.css$/.test(asset))throw Error('Asset non autorisé : '+asset);
+ for(const asset of new Set(['index.html',...scripts,...styles])){
   const input=path.join(source,asset),output=path.join(target,asset);
   if(fs.realpathSync(input)!==path.join(fs.realpathSync(source),asset))throw Error('Asset hors du site ou lien symbolique : '+asset);
   fs.mkdirSync(path.dirname(output),{recursive:true});

@@ -15,7 +15,7 @@ GitHub Pages reçoit un seul site complet : chaque publication assemble `main` �
 
 Les deux URL partagent la même origine. Le site généré dans `/dev/` utilise donc les clés `qbudget-dev-mvp-1` et `qbudget-dev-layout-v1`, distinctes de celles de la version principale. Aucune donnée existante n’est copiée ou effacée. Pour comparer les mêmes opérations, importer les fichiers voulus séparément dans chaque version. Le bandeau de `/dev/` identifie l’aperçu et permet de revenir à la version principale.
 
-Cette séparation est appliquée seulement aux fichiers publiés : le code source et le fonctionnement du CLI restent inchangés. Les annotations et données personnelles ne font pas partie de la publication ; seuls `index.html` et ses scripts navigateur locaux sont copiés.
+Cette séparation s’applique aux fichiers publiés. Le site contient `index.html` et les scripts et feuilles de style locaux qu’il référence. Les annotations et données personnelles restent dans le navigateur.
 
 ## Vérification locale
 

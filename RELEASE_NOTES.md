@@ -1,6 +1,12 @@
 # qbudget — Notes de version
 
-Ce document récapitule les évolutions récentes et leur état dans **0.20.8**. Le [README](README.md) décrit l’utilisation actuelle ; le [CHANGELOG](CHANGELOG.md) conserve le détail historique.
+Le [README](README.md) décrit l’utilisation actuelle. Le [CHANGELOG](CHANGELOG.md) conserve le détail historique.
+
+## 0.21.0 — Un tableau de bord centré sur la trésorerie
+
+**Pilotage** présente le solde actuel, la projection, le point bas et les cinq prochaines échéances. Le compte et l’horizon restent à portée de main. **Analyses** partage ses filtres entre graphiques et écritures, tandis que **Opérations** donne accès au journal, aux opérations à dater et à la saisie rapide. Les imports et réglages courants ont leur espace dédié.
+
+L’échange de classement reprend les catégories, tags, mémos et associations sur le budget courant. Les écritures sont rapprochées par identité, avec validation manuelle des correspondances ambiguës. Le retagage assisté peut présélectionner les affinités d’un poste, mémoriser les choix et les appliquer à toute une sélection. [Guide du classement](docs/sauvegardes.md#classement-seul)
 
 ## 0.20.8 — Sauvegarde complète en un fichier
 
@@ -28,7 +34,7 @@ Les propositions et décisions des versions précédentes sont conservées dans 
 | 0.20.5 | Expérimentation de rapprochements par libellé et montant, six périodicités et validation dans un backlog. | Retiré |
 | 0.20.6 | Expérimentation de priorité aux rythmes courts, contexte sur deux ans et propositions ponctuelles. | Retiré |
 | 0.20.7 | Abandon du rapprochement automatique, compatibilité des anciennes données et documentation actualisée. | Conservé |
-| 0.20.8 | Sauvegarde complète restaurable sans CSV, avec toutes les saisies manuelles et annotations. | Version courante |
+| 0.20.8 | Sauvegarde complète restaurable sans CSV, avec toutes les saisies manuelles et annotations. | Conservé |
 
 ## Évolutions précédentes de la série 0.19
 

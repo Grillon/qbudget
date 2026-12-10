@@ -1,15 +1,20 @@
 // Interface navigateur, comportement et disposition.
 'use strict';
-const UI_VERSION='0.20.8';
+const UI_VERSION='0.21.0';
 globalThis.QBudgetUI=Object.freeze({version:UI_VERSION});
 const $=id=>document.getElementById(id),KEY='qbudget-mvp-1',LAYOUT_KEY='qbudget-layout-v1';
 $('headerActionsToggle').onclick=()=>{const button=$('headerActionsToggle');button.setAttribute('aria-expanded',String(button.getAttribute('aria-expanded')!=='true'))};
 $('appVersion').textContent='V'+QBudgetVersion.version;document.title='qbudget V'+QBudgetVersion.version+' — tableau de bord & éditeur';let model={rows:[],notes:{},references:{},rules:{},accounts:[],excludedAccounts:[],labelAssociations:[],tagCategories:QBudgetTags.defaults(),donutCategory:'',sunburstDepth:2,hierarchyView:'sunburst',excludeTransfersFromCharts:true,tagDefaultsVersion:QBudgetTags.defaultsVersion};let selected='';const selectedRowIds=new Set();let displayedEditableIds=[];let tableRowLimit=150;let editorApi=null;let chartSelection=null;let breakdownSnapshot=null;const currencyFormatter=new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}),decimalFormatter=new Intl.NumberFormat('fr-FR');const amount=n=>currencyFormatter.format(n);const numeric=v=>{const x=String(v??'').trim().replace(/\s/g,'').replace(',','.');return x===''?null:Number.isFinite(Number(x))?Number(x):null};const dateStr=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;const asDate=s=>new Date(s+'T12:00:00');const today=dateStr(new Date());$('asof').value=today;
+const views={pilotage:'viewDashboard',analysis:'viewAnalysis',editor:'viewEditor',settings:'viewSettings'};
+const analysisTabs={expenses:'analysisExpenses',breakdown:'analysisBreakdown',flows:'analysisFlows',rows:'analysisRows'};
+const settingsTabs={imports:'settingsImports',accounts:'settingsAccounts',rules:'settingsRules',classification:'settingsClassification'};
+let activeView='pilotage',analysisPage='expenses',settingsPage='imports',editorPage='journal';
+let followBankDate=true,horizonMode='month-end';
 const readCsv=QBudgetEngine.readCsv;
 let labelAssociationEditIndex=-1,labelAssociationPreviewLimit=100;
 function initModel(){model.transferBacklog??=[];model.recurrenceBacklog??=[];model.rules??={};model.notes??={};model.references??={};model.rows??=[];model.accounts??=[];model.excludedAccounts??=[];model.tagCategories??=QBudgetTags.defaults();model.labelAssociations??=[];model.donutCategory??='';model.sunburstDepth??=2;model.hierarchyView=['sunburst','treemap'].includes(model.hierarchyView)?model.hierarchyView:'sunburst';model.excludeTransfersFromCharts??=true;model=QBudgetTags.normalizePersonalTag(QBudgetTags.upgradeCategories(model));}function save(){
  try{localStorage.setItem(KEY,JSON.stringify(model));$('storageWarning').hidden=true;return true}
- catch(e){$('storageWarning').textContent='Attention : stockage du navigateur indisponible. Les modifications restent en mémoire ; exporte tes annotations en JSON avant de fermer la page.';$('storageWarning').hidden=false;return false}
+ catch(e){$('storageWarning').textContent='Attention : stockage du navigateur indisponible. Les modifications restent en mémoire ; sauvegarde le budget avant de fermer la page.';$('storageWarning').hidden=false;return false}
 }
 // Le séparateur est autorisé dans un nom moderne. Seule une ancienne identité
 // contenant explicitement banque + ancien compte prouve cette correspondance.
@@ -36,7 +41,7 @@ function migrateLegacyAccountNames(){
  }
 }
 
-function load(){try{const s=localStorage.getItem(KEY);if(s)model=JSON.parse(s);initModel();migrateLegacyAccountNames();for(const r of model.rows){r.account=r.bank;r.balance=null}model=QBudgetEngine.reimportBankRows(model,model.rows,resolveBankIdentity);showOrphanAnnotations()}catch(error){$('storageWarning').textContent='Chargement : '+error.message+' Les données en mémoire restent exportables.';$('storageWarning').hidden=false}finally{initModel()}}function accounts(){return QBudgetEngine.accountNames(model)};function key(r){return r.bank}function inAccount(){return model.rows.filter(r=>!selected||key(r)===selected)}function aggregateRows(){const allowed=new Set(selected?[selected]:QBudgetEngine.includedAccountNames(model));return model.rows.filter(r=>allowed.has(key(r)))}function notes(r){return model.notes[r.id]||{}}
+function load(){try{const s=localStorage.getItem(KEY);if(s)model=JSON.parse(s);initModel();migrateLegacyAccountNames();for(const r of model.rows){r.account=r.bank;r.balance=null}model=QBudgetEngine.reimportBankRows(model,model.rows,resolveBankIdentity);model=QBudgetAnnotations.reconcileClassification(model);showOrphanAnnotations()}catch(error){$('storageWarning').textContent='Chargement : '+error.message+' Les données en mémoire restent exportables.';$('storageWarning').hidden=false}finally{initModel()}}function accounts(){return QBudgetEngine.accountNames(model)};function key(r){return r.bank}function inAccount(){return model.rows.filter(r=>!selected||key(r)===selected)}function aggregateRows(){const allowed=new Set(selected?[selected]:QBudgetEngine.includedAccountNames(model));return model.rows.filter(r=>allowed.has(key(r)))}function notes(r){return model.notes[r.id]||{}}
 function renderModuleVersions(){const entries=[['Interface',QBudgetUI.version],['Courbes historiques',QBudgetHistoryPlot.version],['Moteur',QBudgetEngine.version],['Tags & lots',QBudgetTags.version],['Normalisation',QBudgetNormalize.version],['Sélection graphique',QBudgetVisualSelect.version],['Annotations',QBudgetAnnotations.version],['Archives de récurrences',QBudgetRecurrences.version],['Détection de transferts',QBudgetTransfers.version],['Éditeur',QBudgetEditor.version]];const host=$('modulesVersions');host.replaceChildren();for(const [name,v] of entries){const node=document.createElement('span');node.textContent=name+' · v'+v;host.append(node)}$('modulesVersionSummary').textContent=entries.map(([n,v])=>n+' '+v).join(' · ')}
 function renderAccounts(){const list=accounts();$('account').replaceChildren(new Option('Tous les comptes',''),...list.map(a=>new Option(a,a)));if(selected&&!list.includes(selected))selected='';$('account').value=selected;const ref=model.references[selected];$('refBalance').value=ref?.balance??'';$('refDate').value=ref?.date??'';$('saveRef').disabled=!selected;const ma=$('manualAccount'),previous=ma.value;ma.replaceChildren(new Option('À attribuer (file d’attente)',''),...list.map(a=>new Option(a,a)));ma.value=list.includes(previous)?previous:(selected||list[0]||'');
  const toggles=$('accountToggles');toggles.replaceChildren();const excluded=new Set(model.excludedAccounts);
@@ -73,9 +78,29 @@ function connectRule(r){
   };
   dialog.showModal();
 }
-function renderRules(){const tbody=$('rules');tbody.replaceChildren();for(const r of Object.values(model.rules).filter(r=>!selected||r.account===selected)){const tr=document.createElement('tr');const cell=t=>{const td=document.createElement('td');td.textContent=t;tr.append(td);return td};cell(r.account);cell(r.desc);cell(amount(r.amount));const f=document.createElement('select');for(const name of ['quotidien','hebdomadaire','mensuel','trimestriel','semestriel','annuel'])f.add(new Option(name,name));f.value=r.frequency;f.onchange=()=>{r.frequency=f.value;save();renderSummary()};let td=cell('');td.append(f);const anchor=document.createElement('input');anchor.type='date';anchor.value=r.anchor;anchor.onchange=()=>{if(anchor.value){r.anchor=anchor.value;save();renderSummary()}};td=cell('');td.append(anchor);const fin=document.createElement('input');fin.type='date';fin.value=r.end||'';fin.onchange=()=>{r.end=fin.value;save();renderSummary()};td=cell('');td.append(fin);const del=document.createElement('button');del.className='warn';del.textContent='Supprimer';del.onclick=()=>{if(!confirm('Supprimer cette récurrence (les opérations restent conservées) ?'))return;delete model.rules[r.id];for(const n of Object.values(model.notes))if(n.ruleId===r.id){delete n.ruleId;n.type='ponctuel'}save();render()};td=cell('');td.append(del);tbody.append(tr)}}
+function renderRules(){const tbody=$('rules');tbody.replaceChildren();for(const r of Object.values(model.rules).filter(r=>!selected||r.account===selected)){const tr=document.createElement('tr');const cell=t=>{const td=document.createElement('td');td.textContent=t;tr.append(td);return td};cell(r.account);cell(r.desc);cell(amount(r.amount));const f=document.createElement('select');for(const name of ['quotidien','hebdomadaire','mensuel','trimestriel','semestriel','annuel'])f.add(new Option(name,name));f.value=r.frequency;f.onchange=()=>{r.frequency=f.value;save()};let td=cell('');td.append(f);const anchor=document.createElement('input');anchor.type='date';anchor.value=r.anchor;anchor.onchange=()=>{if(anchor.value){r.anchor=anchor.value;save()}};td=cell('');td.append(anchor);const fin=document.createElement('input');fin.type='date';fin.value=r.end||'';fin.onchange=()=>{r.end=fin.value;save()};td=cell('');td.append(fin);const del=document.createElement('button');del.className='warn';del.textContent='Supprimer';del.onclick=()=>{if(!confirm('Supprimer cette récurrence (les opérations restent conservées) ?'))return;delete model.rules[r.id];for(const n of Object.values(model.notes))if(n.ruleId===r.id){delete n.ruleId;n.type='ponctuel'}save();render()};td=cell('');td.append(del);tbody.append(tr)}}
 // L’horizon du tableau de bord finit toujours à la fin du mois cible.
 function addMonths(iso,n){const target=new Date(QBudgetEngine.addMonths(iso,n)+'T12:00:00Z');target.setUTCMonth(target.getUTCMonth()+1,0);return target.toISOString().slice(0,10)}
+function latestBankDate(){
+ const scope=new Set(selected?[selected]:QBudgetEngine.includedAccountNames(model));
+ let latest='';
+ for(const row of model.rows){
+  if(row.manual||row.forecast||row.nature==='planned'||!scope.has(row.bank)||!Number(row.amount))continue;
+  if(QBudgetEngine.validDate(row.date)&&row.date>latest)latest=row.date;
+ }
+ return latest;
+}
+function refreshForecastDates(){
+ const start=$('asof'),end=$('horizon'),oldStart=start.value,oldEnd=end.value;
+ if(followBankDate)start.value=latestBankDate()||today;
+ const date=start.value||today;
+ if(horizonMode==='month-end')end.value=addMonths(date,1);
+ else if(typeof horizonMode==='number')end.value=QBudgetEngine.addMonths(date,horizonMode);
+ if(start.value!==oldStart)$('auditAt').value=start.value;
+ if(end.value!==oldEnd)$('auditUntil').value=end.value;
+ $('useBankDate').hidden=followBankDate;
+ updateHorizonShortcuts();
+}
 function plotLayout(extra={}){return {paper_bgcolor:'#fff',plot_bgcolor:'#fff',font:{family:'system-ui, sans-serif',color:'#334155',size:12},margin:{l:65,r:20,t:24,b:46},...extra}}
 function curveFor(account,at,end){
  const rows=model.rows.filter(r=>r.bank===account&&!QBudgetEngine.isFloating(r));
@@ -113,8 +138,9 @@ function chooseGraphRows(kind,source,label,nodeId=''){
  chartSelection={ids:new Set(result.ids),source,label,total:result.total,count:result.count};
  $('chartDrilldownText').textContent=`${source} · ${label} · ${result.count} opération(s), réalisées ou prévues · ${amount(result.total)} de dépenses. Somme vérifiable dans le tableau.`;
  $('chartDrilldown').classList.remove('hidden');
- clearBulkSelection();renderRows();
- $('chartDrilldown').scrollIntoView({behavior:'smooth',block:'center'});
+ clearBulkSelection();showView('analysis','rows');
+ $('chartDrilldown').focus({preventScroll:true});
+ $('chartDrilldown').scrollIntoView({block:'nearest'});
 }
 $('clearChartDrilldown').onclick=()=>{clearChartSelection();clearBulkSelection();renderRows()};
 function bindBreakdownClick(element,kind){
@@ -146,7 +172,8 @@ function drawChart(actual,forecast,limit){
   traces.push({x:effect.history.map(p=>p.date),y:effect.history.map(p=>p.value),name,type:'scatter',mode:'lines+markers',yaxis:'y2',line:{color:'#0891b2',width:3},marker:{size:5},legendgroup:'filtered',hovertemplate:'%{x}<br>%{y:,.2f} €<extra>Impact filtré · réalisé</extra>'});
   traces.push({x:effect.projection.map(p=>p.date),y:effect.projection.map(p=>p.value),name:name+' · projeté',type:'scatter',mode:'lines+markers',yaxis:'y2',line:{color:'#0891b2',width:2.5,dash:'dash'},marker:{size:5},showlegend:false,legendgroup:'filtered',hovertemplate:'%{x}<br>%{y:,.2f} €<extra>Impact filtré · projeté</extra>'});
   $('filteredInfo').textContent=`Impact des filtres, départ à 0 € au ${start} · ${effect.actualCount} mouvement(s) réalisé(s) · ${effect.futureCount} mouvement(s) futur(s) · cumul net à la consultation ${amount(effect.opening)}, à l’horizon ${amount(effect.closing)}. Axe droit : ce n’est PAS un solde bancaire. Les comptes hors cumul sont exclus de cet impact en vue globale.`;
- }else $('filteredInfo').textContent='Active Recherche, Type ou Tags dans « Opérations datées » pour superposer le cumul des flux filtrés. Les soldes restent inchangés.';
+ }else $('filteredInfo').textContent='';
+ $('pilotOpenAnalysisFilters').hidden=!active;
  if(!selected){const palette=['#8756b3','#0d9488','#c05785','#5865b6','#b45309','#64748b'];
   QBudgetEngine.excludedAccountNames(model).forEach((account,index)=>{
    const {history,future}=curveFor(account,$('asof').value||today,limit);
@@ -154,7 +181,7 @@ function drawChart(actual,forecast,limit){
    traces.push({x:series.map(p=>p.date),y:series.map(p=>p.v),name:account+' (hors cumul)',type:'scatter',mode:'lines+markers',line:{color:palette[index%palette.length],width:2,dash:'dot'},marker:{size:4},hovertemplate:'%{x}<br>%{y:,.2f} €<extra>'+account+' · hors cumul</extra>'});
   });
  }
- Plotly.react('chart',traces,plotLayout({height:390,hovermode:'x unified',margin:{l:65,r:active?80:20,t:24,b:46},xaxis:{type:'date',rangeslider:{visible:true}},yaxis:{title:'Solde bancaire (€)',tickformat:',.0f'},...(active?{yaxis2:{title:'Flux filtrés cumulés (€)',overlaying:'y',side:'right',showgrid:false,zeroline:true,tickformat:',.0f'}}:{}),legend:{orientation:'h',y:1.15}}),{responsive:true,displaylogo:false,locale:'fr'});
+ Plotly.react('chart',traces,plotLayout({height:360,hovermode:'x unified',margin:{l:65,r:active?80:20,t:24,b:46},xaxis:{type:'date',rangeslider:{visible:false}},yaxis:{title:'Solde bancaire (€)',tickformat:',.0f'},...(active?{yaxis2:{title:'Flux filtrés cumulés (€)',overlaying:'y',side:'right',showgrid:false,zeroline:true,tickformat:',.0f'}}:{}),legend:{orientation:'h',y:1.15}}),{responsive:true,displaylogo:false,locale:'fr'});
 }
 // Les catégories sont des dimensions sémantiques, sans impact sur les soldes.
 function selectedDonutCategory(){
@@ -177,30 +204,31 @@ function renderDonutRadios(){
 }
 function renderVisuals(){
  const at=$('asof').value||today,until=$('horizon').value||addMonths(at,1);
+ if(analysisPage==='flows'){
+  const rows=filteredAnalysisRows(aggregateRows().filter(r=>!QBudgetEngine.isFloating(r)&&r.date<=at&&r.nature!=='planned'&&(!r.currency||r.currency==='EUR')));
+  const monthly=new Map();
+  for(const r of rows){const m=r.date.slice(0,7),v=monthly.get(m)||{income:0,expense:0};if(r.amount>=0)v.income+=r.amount;else v.expense+=-r.amount;monthly.set(m,v)}
+  const months=[...monthly.keys()].sort();
+  Plotly.react('flowsChart',[{x:months,y:months.map(m=>monthly.get(m).income),name:'Recettes',type:'bar',marker:{color:'#12805c'}},{x:months,y:months.map(m=>-monthly.get(m).expense),name:'Dépenses',type:'bar',marker:{color:'#dc5e69'}}],plotLayout({height:340,barmode:'relative',xaxis:{title:'Mois'},yaxis:{title:'Flux (€)'},legend:{orientation:'h',y:1.17}}),{responsive:true,displaylogo:false,locale:'fr'});
+  return;
+ }
  const analysis=QBudgetVisualSelect.analysisRows(model,{at,until,account:selected,filter:operationFilter()});
- // Le graphique des flux mensuels conserve sa lecture historique : les trois graphiques
- // de répartition utilisent les opérations datées, manuelles prévues et échéances FORECAST.
- const rows=filteredAnalysisRows(aggregateRows().filter(r=>!QBudgetEngine.isFloating(r)&&r.date<=at&&r.nature!=='planned'&&(!r.currency||r.currency==='EUR')));
- const scopeText=`Jusqu’au ${analysis.end} : ${analysis.actualCount} opération(s) réalisée(s), ${analysis.plannedCount} prévue(s) saisie(s) ou datée(s), ${analysis.forecastCount} échéance(s) FORECAST calculée(s). Les flottantes restent exclues ; seules les dépenses entrent dans la répartition. Pas de déduplication automatique entre saisies et récurrences.`;
+ const scopeText=`Jusqu’au ${displayDate(analysis.end)} · ${analysis.actualCount} réalisées · ${analysis.plannedCount} prévues · ${analysis.forecastCount} échéances calculées.`;
  $('analysisScopeInfo').textContent=scopeText;
- $('sunburstAnalysisScopeInfo').textContent=scopeText;
- const monthly=new Map();
- for(const r of rows){const m=r.date.slice(0,7),v=monthly.get(m)||{income:0,expense:0};if(r.amount>=0)v.income+=r.amount;else v.expense+=-r.amount;monthly.set(m,v)}
- const months=[...monthly.keys()].sort();
- Plotly.react('flowsChart',[{x:months,y:months.map(m=>monthly.get(m).income),name:'Recettes',type:'bar',marker:{color:'#12805c'}},{x:months,y:months.map(m=>-monthly.get(m).expense),name:'Dépenses',type:'bar',marker:{color:'#dc5e69'}}],plotLayout({height:340,barmode:'relative',xaxis:{title:'Mois'},yaxis:{title:'Flux (€)'},legend:{orientation:'h',y:1.17}}),{responsive:true,displaylogo:false,locale:'fr'});
  const noData={annotations:[{text:'Aucune dépense pour la période',showarrow:false,x:.5,y:.5,xref:'paper',yref:'paper'}]};
  // Écarter les virements internes SEULEMENT des graphiques de répartition.
  // Les soldes, le tableau, l'impact filtré et les flux mensuels gardent toutes les écritures.
  const exclude=model.excludeTransfersFromCharts!==false;
  const breakdownRows=exclude?QBudgetTags.withoutTag(model,analysis.rows,'transfert_intercomptes'):analysis.rows;
- for(const id of ['excludeTransfersDonut','excludeTransfersSunburst'])$(id).checked=exclude;
- const ignored=analysis.rows.length-breakdownRows.length;
- $('transferBreakdownInfo').textContent=exclude
-  ?`${ignored} opération(s) avec le tag transfert_intercomptes écartée(s) des deux répartitions uniquement.`
-  :'Transferts inclus dans les répartitions. Les soldes ne changent pas.';
- renderDonutRadios();
- const pie=QBudgetEngine.expenseCategoryTotals(model,breakdownRows,selectedDonutCategory());
- Plotly.react('donutChart',pie.length?[{type:'pie',hole:.57,labels:pie.map(x=>x[0]),values:pie.map(x=>x[1]),textinfo:'percent',hovertemplate:'%{label}<br>%{value:,.2f} €<extra></extra>'}]:[],plotLayout({height:340,margin:{l:12,r:12,t:12,b:12},showlegend:true,legend:{orientation:'h',y:-.1},...(pie.length?{}:noData)}),{responsive:true,displaylogo:false,locale:'fr'}).then(()=>bindBreakdownClick('donutChart','pie'));
+ $('excludeTransfersDonut').checked=exclude;
+ if(analysisPage==='breakdown'){
+  const category=selectedDonutCategory();
+  breakdownSnapshot={rows:breakdownRows,category,dimensions:[]};
+  renderDonutRadios();
+  const pie=QBudgetEngine.expenseCategoryTotals(model,breakdownRows,category);
+  Plotly.react('donutChart',pie.length?[{type:'pie',hole:.57,labels:pie.map(x=>x[0]),values:pie.map(x=>x[1]),textinfo:'percent',hovertemplate:'%{label}<br>%{value:,.2f} €<extra></extra>'}]:[],plotLayout({height:340,margin:{l:12,r:12,t:12,b:12},showlegend:true,legend:{orientation:'h',y:-.1},...(pie.length?{}:noData)}),{responsive:true,displaylogo:false,locale:'fr'}).then(()=>bindBreakdownClick('donutChart','pie'));
+  return;
+ }
  const categories=QBudgetVisualSelect.hierarchyDimensions(model);
  renderHierarchyControls();
  const depth=Math.max(1,Math.min(8,Number($('sunburstDepth').value)||2));
@@ -214,7 +242,7 @@ function renderVisuals(){
  breakdownSnapshot={rows:breakdownRows,category:selectedDonutCategory(),dimensions:names};
  const chartType=model.hierarchyView==='treemap'?'treemap':'sunburst';
  for(const radio of document.querySelectorAll('input[name="hierarchyView"]'))radio.checked=radio.value===chartType;
- Plotly.react('sunburstChart',hasExpenses?[{type:chartType,ids:tree.ids,labels:tree.labels,parents:tree.parents,values:tree.values,branchvalues:'total',maxdepth:depth+1,hovertemplate:'%{label}<br>%{value:,.2f} €<extra></extra>'}]:[],plotLayout({height:470,margin:{l:12,r:12,t:15,b:12},...(hasExpenses?{}:noData)}),{responsive:true,displaylogo:false,locale:'fr'}).then(()=>bindBreakdownClick('sunburstChart','hierarchy'));
+ Plotly.react('sunburstChart',hasExpenses?[{type:chartType,ids:tree.ids,labels:tree.labels,parents:tree.parents,values:tree.values,branchvalues:'total',maxdepth:depth+1,hovertemplate:'%{label}<br>%{value:,.2f} €<extra></extra>'}]:[],plotLayout({height:410,margin:{l:12,r:12,t:15,b:12},...(hasExpenses?{}:noData)}),{responsive:true,displaylogo:false,locale:'fr'}).then(()=>bindBreakdownClick('sunburstChart','hierarchy'));
 }
 // Le vocabulaire est configurable sans transformer les tags enregistrés.
 // Ordre des dimensions : onglets natifs glissables, sans nouvelle bibliothèque.
@@ -320,11 +348,11 @@ function renderTagCategories(){
   const change=()=>{
    const next=categories.map(c=>({...c,tags:[...c.tags]}));
    next[i]={name:name.value.trim(),tags:tags.value.split(',').map(t=>t.trim()).filter(Boolean),source:source.value};
-   try{const valid=QBudgetEngine.validateTagCategories(next);if(Array.isArray(model.hierarchyDimensions))model.hierarchyDimensions=model.hierarchyDimensions.map(n=>n===item.name?next[i].name:n);model.tagCategories=valid;model.donutCategory=selectedDonutCategory();save();renderTagCategories();renderRows();renderSummary()}catch(error){$('tagCategoryStatus').textContent=error.message}
+   try{const valid=QBudgetEngine.validateTagCategories(next);if(Array.isArray(model.hierarchyDimensions))model.hierarchyDimensions=model.hierarchyDimensions.map(n=>n===item.name?next[i].name:n);model.tagCategories=valid;model.donutCategory=selectedDonutCategory();save();renderTagCategories()}catch(error){$('tagCategoryStatus').textContent=error.message}
   };
   for(const el of [name,tags,source])el.addEventListener('change',change);
   const button=(label,tip,fn)=>{const b=document.createElement('button');b.className='secondary';b.textContent=label;b.title=tip;b.type='button';b.onclick=fn;row.append(b)};
-  button('×','Retirer la catégorie (tags conservés)',()=>{model.tagCategories=categories.filter((_,index)=>index!==i);save();renderTagCategories();renderRows();renderSummary()});
+  button('×','Retirer la catégorie (tags conservés)',()=>{model.tagCategories=categories.filter((_,index)=>index!==i);save();renderTagCategories()});
   host.append(row);
  }
  renderLabelAssociations();
@@ -388,13 +416,13 @@ $('saveLabelAssociation').onclick=()=>{
   if(labelAssociationEditIndex<0)next.push(draft);else next[labelAssociationEditIndex]=draft;
   model.labelAssociations=QBudgetEngine.validateLabelAssociations(next);
   resetLabelAssociationEditor();clearChartSelection();clearBulkSelection();const saved=save();render();
-  $('labelAssociationStatus').textContent=(saved?'Association enregistrée.':'Association conservée en mémoire ; stockage indisponible.')+' Les opérations actuelles et les futurs imports utilisent ces motifs. Exporte les annotations JSON pour la sauvegarder dans un fichier.';
+  $('labelAssociationStatus').textContent=(saved?'Association enregistrée.':'Association conservée en mémoire ; stockage indisponible.')+' Les opérations actuelles et les futurs imports utilisent ces motifs. Pour partager ces associations, exporte le classement.';
  }catch(error){$('labelAssociationStatus').textContent=error.message}
 };
 
 $('addTagCategory').onclick=()=>{
  const used=new Set(QBudgetEngine.tagCategories(model).map(c=>c.name.toLocaleLowerCase('fr')));let name='Nouvelle catégorie',i=2;while(used.has(name.toLocaleLowerCase('fr')))name='Nouvelle catégorie '+i++;
- model.tagCategories.push({name,tags:[],source:'tags'});save();renderTagCategories();renderRows();renderSummary();
+ model.tagCategories.push({name,tags:[],source:'tags'});save();renderTagCategories();
 };
 $('exportTagCategories').onclick=()=>download(QBudgetTags.exportJson(model.tagCategories),'qbudget-categories.json','application/json');
 $('importTagCategories').onclick=()=>$('tagCategoriesFile').click();
@@ -405,23 +433,64 @@ for(const radio of document.querySelectorAll('input[name="hierarchyView"]'))radi
  model.hierarchyView=radio.value;clearChartSelection();save();renderRows();renderVisuals();
 };
 $('sunburstDepth').oninput=()=>{model.sunburstDepth=Number($('sunburstDepth').value);$('hierarchyPerspectiveStatus').textContent='Exploration libre · profondeur du graphique modifiée.';save();renderVisuals()};
-for(const id of ['excludeTransfersDonut','excludeTransfersSunburst'])$(id).onchange=e=>{
+$('excludeTransfersDonut').onchange=e=>{
  model.excludeTransfersFromCharts=e.target.checked;save();renderVisuals();
 };
 
-function renderSummary(){const date=$('asof').value||today,rows=aggregateRows().filter(r=>!QBudgetEngine.isFloating(r)),end=$('horizon').value||addMonths(date,1),forecast=QBudgetEngine.forecast(model,date,end,selected),balance=forecast.opening,events=forecast.events,prediction=forecast.closing;$('balance').textContent=balance===null?'Indisponible':amount(balance);$('balanceInfo').textContent=selected?selected:'Comptes actifs · EUR uniquement ('+QBudgetEngine.includedAccountNames(model).length+'/'+QBudgetEngine.cashAccountNames(model).length+')';$('projection').textContent=prediction===null?'Indisponible':amount(prediction);$('forecastInfo').textContent=end<date?'Date de fin antérieure à la consultation':`${events.length} échéance(s) estimée(s) jusqu'au ${end}`;$('count').textContent=rows.length;$('countInfo').textContent=`${Object.values(model.rules).filter(q=>selected?q.account===selected:QBudgetEngine.includedAccountNames(model).includes(q.account)).length} règle(s) de récurrence`;
-// Courbe historique : calcul dans les deux sens autour du solde daté.
-// Chaque point représente un solde de FIN de journée (toutes les opérations du jour incluses).
-// On inclut un point juste avant la première opération pour voir son impact.
-const history=rows.filter(r=>r.nature!=='planned'&&r.date<=date).sort((a,b)=>a.date.localeCompare(b.date));
-const pointDates=new Set(history.map(r=>r.date));
-const refDates=selected?[model.references[selected]?.date]:QBudgetEngine.includedAccountNames(model).map(a=>model.references[a]?.date);
-for(const d of refDates)if(d&&d<=date)pointDates.add(d);
-if(history.length){const previous=asDate(history[0].date);previous.setDate(previous.getDate()-1);pointDates.add(dateStr(previous))}
-pointDates.add(date);
-const points=QBudgetHistoryPlot.points(history,[...pointDates].filter(d=>d<=date),balance);
-const projected=balance===null?[]:[{date,v:balance},...events.map(e=>({date:e.date,v:e.balance}))];if(prediction!==null&&end>=date)projected.push({date:end,v:prediction});drawChart(points,projected,end);renderVisuals();
-const warning=$('warning');if(!selected&&QBudgetEngine.includedAccountNames(model).some(a=>!model.references[a])){$('refInfo').textContent='Sélectionne un compte pour enregistrer un solde de référence. Le total global requiert un solde connu pour chaque compte.'}else $('refInfo').textContent='Le solde saisi est un solde de fin de journée : qbudget soustrait les opérations pour reconstituer le passé et les ajoute pour calculer la suite.';const diagnostics=forecast.diagnostics||[];warning.style.display=diagnostics.length?'block':'none';if(diagnostics.length)warning.textContent=diagnostics.join(' ')}
+const shortDate=new Intl.DateTimeFormat('fr-FR',{month:'short',day:'numeric',year:'numeric'});
+const displayDate=value=>QBudgetEngine.validDate(value)?shortDate.format(asDate(value)):'—';
+function renderSummary(){
+ const date=$('asof').value||today,end=$('horizon').value||addMonths(date,1);
+ const rows=aggregateRows().filter(r=>!QBudgetEngine.isFloating(r));
+ const forecast=QBudgetEngine.forecast(model,date,end,selected);
+ const {opening:balance,closing:prediction,events}=forecast;
+ $('balance').textContent=balance===null?'Indisponible':amount(balance);
+ $('balanceInfo').textContent=selected||'Tous les comptes du cumul';
+ $('projection').textContent=prediction===null||end<date?'Indisponible':amount(prediction);
+ $('forecastInfo').textContent=end<date?'Horizon antérieur à la consultation':'Au '+displayDate(end);
+ // Une courbe historique en soldes de fin de journée, autour du solde de référence.
+ const history=rows.filter(r=>r.nature!=='planned'&&r.date<=date).sort((a,b)=>a.date.localeCompare(b.date));
+ const pointDates=new Set(history.map(r=>r.date));
+ const refDates=selected?[model.references[selected]?.date]:QBudgetEngine.includedAccountNames(model).map(a=>model.references[a]?.date);
+ for(const d of refDates)if(d&&d<=date)pointDates.add(d);
+ if(history.length){const previous=asDate(history[0].date);previous.setDate(previous.getDate()-1);pointDates.add(dateStr(previous))}
+ pointDates.add(date);
+ const points=QBudgetHistoryPlot.points(history,[...pointDates].filter(d=>d<=date),balance);
+ const projected=balance===null||end<date?[]:[{date,v:balance},...events.map(e=>({date:e.date,v:e.balance}))];
+ if(prediction!==null&&end>=date)projected.push({date:end,v:prediction});
+ drawChart(points,projected,end);
+ return forecast;
+}
+function renderPilotDetails(forecast){
+ const {at,until,opening,minimum,events,diagnostics=[]}=forecast;
+ const minimumDate=minimum===opening?at:events.find(event=>event.balance===minimum)?.date;
+ const validPeriod=until>=at;
+ const low=$('minBalance');
+ low.textContent=minimum===null||!validPeriod?'Indisponible':amount(minimum);
+ low.classList.toggle('is-negative',minimum!==null&&minimum<0&&validPeriod);
+ $('minBalanceDate').textContent=minimum===null||!validPeriod?'':minimumDate===at?'À la date de consultation':'Le '+displayDate(minimumDate);
+ const list=$('agendaList');
+ list.replaceChildren();
+ for(const event of events.slice(0,5)){
+  const item=document.createElement('li');item.className='agenda-item';
+  const date=document.createElement('time');date.dateTime=event.date;date.textContent=displayDate(event.date);
+  const detail=document.createElement('div');detail.className='agenda-detail';
+  const label=document.createElement('strong');label.textContent=event.desc;
+  const account=document.createElement('small');account.textContent=event.account;
+  detail.append(label,account);
+  const value=document.createElement('span');value.className='agenda-amount '+(event.amount<0?'minus':'plus');
+  value.textContent=event.currency&&event.currency!=='EUR'?decimalFormatter.format(event.amount)+' '+event.currency:amount(event.amount);
+  item.append(date,detail,value);list.append(item);
+ }
+ $('agendaStatus').textContent=!validPeriod?'L’horizon précède la date de consultation.'
+  :!events.length?'Aucune échéance sur cet horizon.'
+  :events.length>5?`5 prochaines sur ${events.length} jusqu’au ${displayDate(until)}`:'';
+ const missing=(selected?[selected]:QBudgetEngine.includedAccountNames(model)).some(account=>!model.references[account]);
+ const warning=$('warning');
+ $('cashWarningText').textContent=diagnostics.join(' ')||(missing?'Renseigne un solde de référence pour calculer la trésorerie.':'');
+ $('pilotOpenAccounts').hidden=!missing;
+ warning.hidden=!diagnostics.length&&!missing;
+}
 function clearBulkSelection(){selectedRowIds.clear();updateBulkStatus()}
 function updateBulkStatus(message=''){
  const count=selectedRowIds.size;
@@ -571,7 +640,7 @@ function renderRows(){
  $('empty').style.display=rows.length?'none':'block';$('empty').textContent=rows.length>0?'':'Aucune opération à afficher.';
 }
 
-function update(r,patch){model.notes[r.id]={...notes(r),...patch};save();renderSummary()}
+function update(r,patch){model.notes[r.id]={...notes(r),...patch};save()}
 function setTags(r,text){const tags=[...new Set(text.split(',').map(s=>s.trim()).filter(Boolean))];model.notes[r.id]={...notes(r),tags,tag:tags[0]||''};save()}
 function renderPending(){
  const tags=$('pendingTags').value.split(',').map(s=>s.trim()).filter(Boolean);
@@ -593,9 +662,22 @@ function renderPending(){
 }
 // Ne jamais recalculer Plotly ni reconstruire les milliers de lignes d'une vue cachée.
 function render(){
+ refreshForecastDates();
  renderBankMatches();renderTransferBacklog();
- if(!$('editorScreen').hidden){renderTagCategories();editorApi?.render()}
- else{renderAccounts();renderSummary();renderRows();renderPending();renderRules()}
+ const pending=model.rows.filter(QBudgetEngine.isFloating).length;
+ for(const id of ['pilotPendingCount','editorPendingCount'])$(id).textContent=pending?String(pending):'';
+ if(activeView==='editor'){
+  if(editorPage==='pending')renderPending();
+  else{if($('editorTools').open)renderLabelAssociations();editorApi?.render()}
+ }else{
+  renderAccounts();
+  if(activeView==='pilotage')renderPilotDetails(renderSummary());
+  else if(activeView==='analysis'){
+   if(analysisPage==='rows')renderRows();
+   else renderVisuals();
+  }else if(settingsPage==='rules')renderRules();
+  else if(settingsPage==='classification')renderTagCategories();
+ }
  $('importStatus').textContent=`${model.rows.length} opérations chargées · ${accounts().length} compte(s) · ${$('storageWarning').hidden?'stockage local au navigateur':'modifications en mémoire'}`;
 }
 // Prévisualisation isolée : aucun changement du modèle tant que l'import n'est pas confirmé.
@@ -629,17 +711,21 @@ $('normalizeRaw').onclick=async()=>{
 // Les ambiguïtés sont conservées dans le registre ; aucune question pendant l’import.
 function resolveBankIdentity(){return 'defer'}
 function openBankMatches(){
- showView('editor');$('bankMatchesDetails').open=true;renderBankMatches();$('bankMatchesCard').scrollIntoView({behavior:'smooth',block:'start'});
+ showView('editor','journal');$('editorTools').open=true;$('bankMatchesDetails').open=true;renderBankMatches();$('bankMatchesCard').scrollIntoView({behavior:'smooth',block:'start'});
 }
 function renderBankMatches(){
  const pending=(model.bankIdentities||[]).filter(e=>e.pendingMatch),ids=new Set(model.rows.map(r=>r.id));
  const present=pending.filter(e=>ids.has(e.id)).length;
- $('bankMatchesCount').textContent=pending.length;
- $('bankMatchesNotice').hidden=pending.length===0;
- $('bankMatchesNoticeText').textContent=`${pending.length} rapprochement(s) à traiter · ${present} dans l’import actuel${pending.length>present?' · '+(pending.length-present)+' hors du dernier import':''}`;
+ const classificationCount=model.pendingClassifications?.length||0;
+ $('bankMatchesCount').textContent=pending.length+classificationCount;
+ $('bankMatchesNotice').hidden=pending.length+classificationCount===0;
+ $('bankMatchesNoticeText').textContent=[
+  pending.length?`${pending.length} rapprochement(s) bancaire(s) · ${present} dans l’import actuel${pending.length>present?' · '+(pending.length-present)+' hors du dernier import':''}`:'',
+  classificationCount?`${classificationCount} classement(s) à rattacher`:''
+ ].filter(Boolean).join(' · ');
  if(!$('bankMatchesDetails').open||$('editorScreen').hidden)return;
  const host=$('bankMatchesList');host.replaceChildren();
- if(!pending.length){host.textContent='Aucun rapprochement en attente.';return}
+ if(!pending.length&&!classificationCount){host.textContent='Aucun rapprochement en attente.';return}
  const describe=n=>[...(n.tags||[]),...(n.tag?String(n.tag).split(','):[])].filter((v,i,all)=>all.indexOf(v)===i).join(', ')||'aucun tag manuel';
  for(const issue of QBudgetEngine.pendingBankMatches(model)){
   const row=issue.row,card=document.createElement('div');card.className='bank-match-item';
@@ -654,17 +740,53 @@ function renderBankMatches(){
   const attach=document.createElement('button'),distinct=document.createElement('button');attach.type=distinct.type='button';attach.textContent='Reprendre cette identité';attach.disabled=true;distinct.className='secondary';distinct.textContent='Confirmer comme opération distincte';
   select.onchange=()=>{attach.disabled=!select.value};
   const decide=choice=>{
-   try{model=QBudgetEngine.resolveBankMatch(model,issue.id,choice);clearChartSelection();clearBulkSelection();const saved=save();render();showOrphanAnnotations();$('bankMatchesStatus').textContent=saved?'Rapprochement traité et sauvegardé. Les montants restent inchangés.':'Rapprochement traité en mémoire. Exporte tes annotations pour le conserver.'}
+   try{model=QBudgetAnnotations.reconcileClassification(QBudgetEngine.resolveBankMatch(model,issue.id,choice));clearChartSelection();clearBulkSelection();const saved=save();render();showOrphanAnnotations();$('bankMatchesStatus').textContent=saved?'Rapprochement traité et sauvegardé. Les montants restent inchangés.':'Rapprochement traité en mémoire. Exporte tes annotations pour le conserver.'}
    catch(error){$('bankMatchesStatus').textContent=error.message.startsWith('Conflit d’annotations')?'Les deux opérations portent des annotations différentes. Rien n’a été écrasé : corrige-les dans l’éditeur ou conserve l’opération distincte.':error.message}
   };
   attach.onclick=()=>decide(select.value);distinct.onclick=()=>decide('new');
   label.append(select);controls.append(label,attach,distinct);card.append(controls);host.append(card);
  }
+ if(classificationCount)renderClassificationMatches(host);
+}
+function renderClassificationMatches(host){
+ const matches=QBudgetAnnotations.pendingClassificationMatches(model);
+ const waiting=matches.filter(match=>!match.candidates.length).length;
+ const title=document.createElement('h3');title.textContent='Classements à rattacher';host.append(title);
+ if(waiting){
+  const info=document.createElement('p');info.className='mutednote';
+  info.textContent=`${waiting} sans correspondance disponible. Ils seront recherchés à nouveau au prochain import bancaire.`;host.append(info);
+ }
+ for(const {key,entry,candidates} of matches){
+  if(!candidates.length)continue;
+  const card=document.createElement('div');card.className='bank-match-item';
+  const heading=document.createElement('strong');
+  heading.textContent=(entry.label||'Opération '+entry.id.slice(-8))+' · '+(entry.tags.join(', ')||'Sans tag');card.append(heading);
+  const controls=document.createElement('div');controls.className='toolbar';
+  const select=document.createElement('select');select.setAttribute('aria-label','Opération à laquelle rattacher le classement');
+  select.add(new Option('Choisir une opération',''));
+  for(const row of candidates){
+   const detail=row.bankReference||row.id.slice(-8);
+   const current=QBudgetEngine.manualTagsFor(model,row).join(', ')||'sans tag';
+   select.add(new Option(`${row.date||'Sans date'} · ${row.bank} · ${row.desc} · ${detail} · ${current}`,row.id));
+  }
+  const attach=document.createElement('button');attach.type='button';attach.textContent='Rattacher le classement';attach.disabled=true;
+  const ignore=document.createElement('button');ignore.type='button';ignore.className='secondary';ignore.textContent='Ignorer ce classement';
+  select.onchange=()=>{attach.disabled=!select.value};
+  const resolve=target=>{
+   try{
+    model=QBudgetAnnotations.resolveClassificationMatch(model,key,target);
+    clearChartSelection();clearBulkSelection();const saved=save();render();
+    $('bankMatchesStatus').textContent=(target?'Classement rattaché.':'Classement ignoré.')+(saved?'':' Modification conservée en mémoire.');
+   }catch(error){$('bankMatchesStatus').textContent=error.message}
+  };
+  attach.onclick=()=>resolve(select.value);ignore.onclick=()=>resolve('');
+  controls.append(select,attach,ignore);card.append(controls);host.append(card);
+ }
 }
 $('openBankMatches').onclick=$('editorOpenBankMatches').onclick=openBankMatches;
 $('bankMatchesDetails').addEventListener('toggle',()=>{if($('bankMatchesDetails').open)renderBankMatches()});
 function openTransferBacklog(){
- showView('editor');$('transferBacklogDetails').open=true;renderTransferBacklog();$('transferBacklogCard').scrollIntoView({behavior:'smooth',block:'start'});
+ showView('editor','journal');$('editorTools').open=true;$('transferBacklogDetails').open=true;renderTransferBacklog();$('transferBacklogCard').scrollIntoView({behavior:'smooth',block:'start'});
 }
 function detectTransfers(){
  try{
@@ -712,7 +834,7 @@ function renderTransferBacklog(){
   if(!validated){const reopen=node('button','Réexaminer','secondary');reopen.type='button';reopen.onclick=()=>{try{model=QBudgetTransfers.reopen(model,c.id);save();render()}catch(error){$('transferBacklogStatus').textContent=error.message}};card.append(reopen)}history.append(card);
  }
 }
-$('detectTransfers').onclick=$('editorDetectTransfers').onclick=detectTransfers;
+$('editorDetectTransfers').onclick=detectTransfers;
 $('editorOpenTransfers').onclick=openTransferBacklog;
 $('transferBacklogDetails').addEventListener('toggle',()=>{if($('transferBacklogDetails').open)renderTransferBacklog()});
 function showOrphanAnnotations(){
@@ -723,7 +845,7 @@ function showOrphanAnnotations(){
 }
 function applyBankRows(items){
  if(model.rows.length&&!confirm('Remplacer les lignes bancaires du CSV ? Les comptes, opérations manuelles et annotations seront conservés. Exporte tes annotations avant si nécessaire.'))return false;
- const imported=QBudgetEngine.reimportBankRows(model,items,resolveBankIdentity);
+ const imported=QBudgetAnnotations.reconcileClassification(QBudgetEngine.reimportBankRows(model,items,resolveBankIdentity));
  model=imported;selected='';clearChartSelection();clearBulkSelection();save();render();showOrphanAnnotations();return true;
 }
 $('importRaw').onclick=()=>{if(!normalization)return;try{if(applyBankRows(normalization.items))$('normalizationStatus').textContent+=` · ${normalization.items.length} lignes importées dans qbudget.`}catch(e){alert('Import interrompu : '+e.message)}};
@@ -736,21 +858,31 @@ $('sample').onclick=()=>{
   const demo=QBudgetDemo;
   const rows=readCsv(demo.csv);
   model=QBudgetEngine.mergeAnnotations(rows,structuredClone(demo.annotations));
-  model.tagCategories=QBudgetTags.defaults();model.hierarchyDimensions=undefined;
+  model.tagCategories=QBudgetTags.defaults();model.hierarchyDimensions=['Entité','Poste','Finalité'];
   model.donutCategory='Poste';model.excludeTransfersFromCharts=true;model.tagDefaultsVersion=QBudgetTags.defaultsVersion;model.sunburstDepth=3;$('sunburstDepth').value=3;
-  selected='';clearChartSelection();clearBulkSelection();$('asof').value=demo.asof;$('horizon').value=demo.until;
-  $('auditAt').value=demo.asof;$('auditUntil').value=demo.until;
+  selected='';clearChartSelection();clearBulkSelection();followBankDate=true;horizonMode='month-end';
   model=QBudgetTags.normalizePersonalTag(model);
   save();render();
   $('importStatus').textContent=`Démonstration fictive : ${rows.length} bancaires + ${model.rows.length-rows.length} manuelles (${model.rows.filter(QBudgetEngine.isFloating).length} flottantes), ${Object.keys(model.rules).length} récurrences · du 01/09 au 25/10/2026`;
  }catch(e){alert('Démo impossible : '+e.message)}
 };
-$('account').onchange=()=>{selected=$('account').value;clearChartSelection();clearBulkSelection();render()};$('asof').onchange=()=>{clearChartSelection();renderSummary();renderRows()};$('horizon').onchange=()=>{clearChartSelection();renderSummary();renderRows()};let filterTimer=0;
+$('account').onchange=()=>{selected=$('account').value;clearChartSelection();clearBulkSelection();render()};
+$('asof').onchange=()=>{
+ followBankDate=!QBudgetEngine.validDate($('asof').value);
+ clearChartSelection();render();
+};
+$('horizon').onchange=()=>{
+ horizonMode=$('horizon').value?'fixed':'month-end';
+ clearChartSelection();render();
+};
+$('useBankDate').onclick=()=>{followBankDate=true;clearChartSelection();render();$('asof').focus()};
+let filterTimer=0;
 for(const id of ['search','searchMode','typeFilter','operationTags','operationTagMode','showForecastRows'])$(id).addEventListener('input',()=>{
- clearTimeout(filterTimer);clearChartSelection();clearBulkSelection();tableRowLimit=150;renderRows();
- filterTimer=setTimeout(()=>{if(!$('dashboardScreen').hidden)renderSummary()},220);
+ clearTimeout(filterTimer);clearChartSelection();clearBulkSelection();tableRowLimit=150;
+ if(analysisPage==='rows')renderRows();
+ else filterTimer=setTimeout(()=>{if(activeView==='analysis'&&analysisPage!=='rows')renderVisuals()},220);
 });
-$('sort').addEventListener('input',()=>{clearBulkSelection();tableRowLimit=150;renderRows()});$('saveRef').onclick=()=>{if(!selected)return;const b=numeric($('refBalance').value),date=$('refDate').value;if(b===null||!date){alert('Renseigne une date et un solde valides.');return}model.references[selected]={date,balance:b};save();renderSummary()};$('clearData').onclick=()=>{if(!confirm('Effacer opérations, tags et références stockés dans ce navigateur ?'))return;model={rows:[],notes:{},references:{},rules:{},accounts:[],excludedAccounts:[],labelAssociations:[],tagCategories:QBudgetTags.defaults(),donutCategory:'',sunburstDepth:2,hierarchyView:'sunburst',excludeTransfersFromCharts:true,tagDefaultsVersion:QBudgetTags.defaultsVersion};selected='';clearChartSelection();clearBulkSelection();try{localStorage.removeItem(KEY);$('storageWarning').hidden=true}catch{save()}$('sunburstDepth').value=2;render()};
+$('sort').addEventListener('input',()=>{clearBulkSelection();tableRowLimit=150;renderRows()});$('saveRef').onclick=()=>{if(!selected)return;const b=numeric($('refBalance').value),date=$('refDate').value;if(b===null||!date){alert('Renseigne une date et un solde valides.');return}model.references[selected]={date,balance:b};save();renderSummary()};$('clearData').onclick=()=>{if(!confirm('Effacer opérations, tags et références stockés dans ce navigateur ?'))return;model={rows:[],notes:{},references:{},rules:{},accounts:[],excludedAccounts:[],labelAssociations:[],tagCategories:QBudgetTags.defaults(),donutCategory:'',sunburstDepth:2,hierarchyView:'sunburst',excludeTransfersFromCharts:true,tagDefaultsVersion:QBudgetTags.defaultsVersion};selected='';followBankDate=true;horizonMode='month-end';clearChartSelection();clearBulkSelection();try{localStorage.removeItem(KEY);$('storageWarning').hidden=true}catch{save()}$('sunburstDepth').value=2;render()};
 $('exportCli').onclick=()=>download(QBudgetAnnotations.exportJson(model),'qbudget-data.json','application/json');$('auditAt').value=$('asof').value;
 $('horizon').value=addMonths($('asof').value,1);$('auditUntil').value=$('horizon').value;
 $('asof').addEventListener('change',()=>{$('auditAt').value=$('asof').value});
@@ -765,7 +897,13 @@ function exportAuditCsv(){
   }catch(e){alert('Export impossible : '+e.message)}
 }
 $('downloadAudit').onclick=exportAuditCsv;
-$('exportAudit').onclick=exportAuditCsv;
+$('exportAudit').onclick=()=>{
+ showView('settings','imports');
+ const card=$('auditCard');
+ card.querySelector('details').open=true;
+ card.querySelector('summary').focus();
+ card.scrollIntoView({block:'center'});
+};
 $('exportBackup').onclick=()=>{
  try{download(QBudgetAnnotations.exportBackupJson(model,{asof:$('asof').value,horizon:$('horizon').value}),'qbudget-sauvegarde.json','application/json')}
  catch(error){alert('Sauvegarde impossible : '+error.message)}
@@ -778,7 +916,9 @@ $('backupFile').onchange=async event=>{
   const bankCount=restored.model.rows.filter(row=>!row.manual).length,manualCount=restored.model.rows.filter(row=>row.manual).length;
   if((model.rows.length||Object.keys(model.notes).length||Object.keys(model.rules).length||accounts().length)&&!confirm(`Restaurer cette sauvegarde complète : ${bankCount} opérations bancaires et ${manualCount} opérations manuelles ?\nLe budget local actuel sera remplacé, y compris ses annotations et règles. Exporte une sauvegarde avant de continuer si nécessaire.`))return;
   model=restored.model;initModel();selected='';clearChartSelection();clearBulkSelection();resetLabelAssociationEditor();
-  $('asof').value=restored.view.asof||today;$('horizon').value=restored.view.horizon||addMonths($('asof').value,1);
+  followBankDate=!restored.view.asof||restored.view.asof===latestBankDate();
+  horizonMode=restored.view.horizon?'fixed':'month-end';
+  $('asof').value=restored.view.asof||latestBankDate()||today;$('horizon').value=restored.view.horizon||addMonths($('asof').value,1);
   $('auditAt').value=$('asof').value;$('auditUntil').value=$('horizon').value;$('sunburstDepth').value=model.sunburstDepth;
   for(const id of ['search','operationTags'])$(id).value='';$('typeFilter').value='';$('searchMode').value='text';$('operationTagMode').value='all';
   clearNormalization('Sauvegarde restaurée. Tu peux importer de nouveaux relevés si nécessaire.');
@@ -788,9 +928,25 @@ $('backupFile').onchange=async event=>{
  finally{event.target.value=''}
 };
 $('exportSettings').onclick=()=>download(QBudgetAnnotations.exportJson(model),'qbudget-annotations.json','application/json');
+ $('exportClassification').onclick=()=>download(QBudgetAnnotations.exportClassification(model),'qbudget-classement.json','application/json');
+ $('importClassification').onclick=()=>$('classificationFile').click();
+ $('classificationFile').onchange=async event=>{
+  const file=event.target.files[0];if(!file)return;
+  const status=$('editorStatus');
+  try{
+   const input=JSON.parse(await file.text());
+   const {model:updated,matched}=QBudgetAnnotations.importClassification(model,input,QBudgetTags);
+   const pending=updated.pendingClassifications.length;
+   if(!confirm(`Importer le classement ? Les catégories et associations seront remplacées. ${matched} opération(s) retrouveront les tags du fichier, ${pending} classement(s) seront à rattacher. Les montants, soldes et règles restent inchangés.`))return;
+   model=updated;resetLabelAssociationEditor();clearChartSelection();clearBulkSelection();const saved=save();render();
+   status.classList.toggle('editor-error',!saved);
+   status.textContent=`Classement importé. ${matched} opération(s) reconnue(s), ${pending} classement(s) à rattacher.`+(saved?'':' Modifications conservées en mémoire.');
+  }catch(error){status.classList.toggle('editor-error',true);status.textContent='Import du classement non effectué : '+error.message}
+  finally{event.target.value=''}
+ };
 function download(data,name,type){const blob=new Blob([data],{type}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),2000)}
 $('importSettings').onclick=()=>$('annotationsFile').click();
-$('annotationsFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const imported=QBudgetAnnotations.importInto(model,JSON.parse(await f.text()),QBudgetTags,resolveBankIdentity);if((model.rows.length||Object.keys(model.notes).length)&&!confirm('Importer ces annotations remplacera tes annotations et opérations manuelles locales, sans toucher au CSV bancaire. Exporte la version actuelle avant de continuer. Confirmer ?'))return;model=imported;resetLabelAssociationEditor();selected='';clearChartSelection();clearBulkSelection();$('sunburstDepth').value=model.sunburstDepth;save();render();showOrphanAnnotations()}catch(err){alert(err.message)}finally{e.target.value=''}};$('addAccount').onclick=()=>{
+$('annotationsFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const imported=QBudgetAnnotations.importInto(model,JSON.parse(await f.text()),QBudgetTags,resolveBankIdentity);if((model.rows.length||Object.keys(model.notes).length)&&!confirm('Remplacer les annotations, saisies manuelles, soldes de référence et récurrences par ceux de ce fichier ? Les lignes bancaires chargées seront conservées.'))return;model=imported;resetLabelAssociationEditor();selected='';clearChartSelection();clearBulkSelection();$('sunburstDepth').value=model.sunburstDepth;save();render();showOrphanAnnotations()}catch(err){alert(err.message)}finally{e.target.value=''}};$('addAccount').onclick=()=>{
  const name=$('newAccountName').value.trim(),balance=numeric($('newAccountBalance').value),at=$('asof').value;
  if(!name||balance===null||!at){alert('Renseigne le compte, son solde et une date de consultation.');return}
  if(accounts().includes(name)){selected=name;render();alert('Ce compte existe déjà.');return}
@@ -801,6 +957,7 @@ $('manualDate').value='';$('addManual').onclick=()=>{const account=$('manualAcco
  const r={id:uid(),bank:account,account,date:dt,desc,amount:n,balance:null,currency:'EUR',category:'',duplicate:'',nature,manual:true};
  if(dt&&nature==='planned'&&dt<=($('asof').value||today)){alert('Pour une opération prévue, choisis une date après la consultation.');return}
  model.rows.push(r);setTags(r,$('manualTags').value);save();render();$('manualDesc').value='';$('manualAmount').value='';$('manualTags').value='';$('manualDate').value='';
+ if($('manualDialog').open)$('manualDialog').close();
  if(dt&&Object.values(model.rules).some(q=>q.account===key(r)&&normalizedLabel(q.desc)===normalizedLabel(r.desc)))connectRule(r)
 } ;for(const id of ['pendingSearch','pendingTags','pendingTagMode'])$(id).addEventListener('input',renderPending);// Petite API d'inspection en lecture seule pour DevTools (aucune mutation du modèle).
 const qbudget=Object.freeze({
@@ -851,10 +1008,6 @@ globalThis.qbudget=qbudget;
 // Déplace toutes les cartes dans une grille commune, en conservant les largeurs d'origine.
 function initializeLayout(){
  const dashboard=$('dashboard');
- const stats=document.querySelector('main .grid');
- if(stats){for(const card of [...stats.children]){card.classList.add('layout-third');dashboard.insertBefore(card,stats)}stats.remove()}
- const visuals=document.querySelector('main .vizgrid');
- if(visuals){for(const card of [...visuals.children]){card.classList.add(card.querySelector('#sunburstChart')?'layout-wide':'layout-half');card.style.gridColumn='';dashboard.insertBefore(card,visuals)}visuals.remove()}
  const cards=[...dashboard.children].filter(el=>el.classList.contains('card'));
  for(let i=0;i<cards.length;i++){
   const card=cards[i];card.dataset.panel=card.id||'panel-'+i;
@@ -862,37 +1015,97 @@ function initializeLayout(){
   const grip=document.createElement('button');grip.type='button';grip.className='layout-grip';grip.draggable=true;grip.textContent='⠿ Déplacer';grip.title='Glisser pour réorganiser';grip.setAttribute('aria-label','Déplacer la section');
   grip.addEventListener('dragstart',ev=>{draggedCard=card;card.classList.add('is-dragged');ev.dataTransfer.effectAllowed='move';ev.dataTransfer.setData('text/plain',card.dataset.panel)});
   grip.addEventListener('dragend',()=>{draggedCard=null;cards.forEach(el=>el.classList.remove('drop-before','drop-after','is-dragged'))});
-  const move=(direction)=>{const arr=[...dashboard.querySelectorAll(':scope > .card')],idx=arr.indexOf(card),newIndex=idx+direction;if(newIndex<0||newIndex>=arr.length)return;
+  const move=(direction)=>{const arr=[...dashboard.querySelectorAll(':scope > .card')].filter(item=>item.dataset.workspace===card.dataset.workspace),idx=arr.indexOf(card),newIndex=idx+direction;if(newIndex<0||newIndex>=arr.length)return;
     const neighbor=arr[newIndex];dashboard.insertBefore(card,direction<0?neighbor:neighbor.nextSibling);storeLayout();resizePlots()};
   const up=document.createElement('button');up.type='button';up.textContent='↑';up.title='Monter cette section';up.setAttribute('aria-label','Monter la section');up.onclick=()=>move(-1);
   const down=document.createElement('button');down.type='button';down.textContent='↓';down.title='Descendre cette section';down.setAttribute('aria-label','Descendre la section');down.onclick=()=>move(1);
-  toolbar.append(grip,up,down);card.prepend(toolbar);
-  card.addEventListener('dragover',ev=>{if(!draggedCard||draggedCard===card)return;ev.preventDefault();ev.dataTransfer.dropEffect='move';card.classList.remove('drop-before','drop-after');card.classList.add(dropAfter(ev,card)?'drop-after':'drop-before')});
+  toolbar.append(grip,up,down);if(card.matches('details'))card.querySelector('summary').after(toolbar);else card.prepend(toolbar);
+  card.addEventListener('dragover',ev=>{if(!draggedCard||draggedCard===card||draggedCard.dataset.workspace!==card.dataset.workspace)return;ev.preventDefault();ev.dataTransfer.dropEffect='move';card.classList.remove('drop-before','drop-after');card.classList.add(dropAfter(ev,card)?'drop-after':'drop-before')});
   card.addEventListener('dragleave',ev=>{if(!card.contains(ev.relatedTarget))card.classList.remove('drop-before','drop-after')});
-  card.addEventListener('drop',ev=>{if(!draggedCard||draggedCard===card)return;ev.preventDefault();const after=dropAfter(ev,card);dashboard.insertBefore(draggedCard,after?card.nextSibling:card);storeLayout();draggedCard.classList.remove('is-dragged');draggedCard=null;cards.forEach(c=>c.classList.remove('drop-after','drop-before'));resizePlots()});
+  card.addEventListener('drop',ev=>{if(!draggedCard||draggedCard===card||draggedCard.dataset.workspace!==card.dataset.workspace)return;ev.preventDefault();const after=dropAfter(ev,card);dashboard.insertBefore(draggedCard,after?card.nextSibling:card);storeLayout();draggedCard.classList.remove('is-dragged');draggedCard=null;cards.forEach(c=>c.classList.remove('drop-after','drop-before'));resizePlots()});
  }
  let saved=[];try{const value=JSON.parse(localStorage.getItem(LAYOUT_KEY)||'[]');if(Array.isArray(value))saved=value}catch{}
  const byId=new Map(cards.map(card=>[card.dataset.panel,card]));
  // Append known cards in saved order, then new cards for forward compatibility.
  for(const id of saved){if(byId.has(id)){dashboard.append(byId.get(id));byId.delete(id)}}
  for(const card of byId.values())dashboard.append(card);
+ $('layoutMode').onchange=e=>document.body.classList.toggle('layout-editing',e.target.checked);
  $('resetLayout').onclick=()=>{for(const card of cards)dashboard.append(card);try{localStorage.removeItem(LAYOUT_KEY)}catch{}resizePlots()};
 }
 let draggedCard=null;
 function dropAfter(event,card){const r=card.getBoundingClientRect();return event.clientY>r.top+r.height/2}
 function storeLayout(){try{localStorage.setItem(LAYOUT_KEY,JSON.stringify([...$('dashboard').querySelectorAll(':scope > .card')].map(c=>c.dataset.panel)))}catch{}}
-function resizePlots(){if(typeof Plotly==='undefined')return;for(const id of ['chart','flowsChart','donutChart','sunburstChart']){try{Plotly.Plots.resize($(id))}catch{}}}
+function resizePlots(){if(typeof Plotly==='undefined')return;for(const id of ['chart','flowsChart','donutChart','sunburstChart']){if($(id).offsetWidth)try{Plotly.Plots.resize($(id))}catch{}}}
 
-// L'éditeur de catégories existant change seulement de place : pas de copie d'interface ni de donnees.
-$('editorCategoriesHost').append($('tagCategoriesCard'));
+$('editorPendingHost').append($('pendingCard'));
 initializeLayout();
-editorApi=QBudgetEditor.mount({getModel:()=>model,asOf:()=>$('asof').value||today,onChange:()=>{clearChartSelection();const saved=save();render();return saved},exportAnnotations:()=>$('exportSettings').click(),importAnnotations:()=>$('importSettings').click(),exportCategories:()=>$('exportTagCategories').click(),importCategories:()=>$('importTagCategories').click()});
-function showView(name){
- const editor=name==='editor';$('dashboardScreen').hidden=editor;$('editorScreen').hidden=!editor;
- $('viewDashboard').setAttribute('aria-selected',String(!editor));$('viewEditor').setAttribute('aria-selected',String(editor));
- // Les deux interfaces lisent le même modèle, mais seule la vue active est reconstruite.
+editorApi=QBudgetEditor.mount({getModel:()=>model,asOf:()=>$('asof').value||today,onChange:()=>{clearChartSelection();const saved=save();render();return saved}});
+function showView(name,page,scroll=true){
+ activeView=name;
+ if(page&&name==='analysis')analysisPage=page;
+ if(page&&name==='settings')settingsPage=page;
+ if(page&&name==='editor')editorPage=page;
+ updateWorkspace();
  render();
- if(!editor)resizePlots();
+ resizePlots();
+ if(scroll)window.scrollTo(0,0);
 }
-$('viewDashboard').onclick=()=>showView('dashboard');$('viewEditor').onclick=()=>showView('editor');
-renderModuleVersions();load();$('sunburstDepth').value=Math.max(1,Math.min(8,Number(model.sunburstDepth)||2));render();let resizeFrame=0;window.addEventListener('resize',()=>{if(!$('dashboardScreen').hidden&&!resizeFrame)resizeFrame=requestAnimationFrame(()=>{resizeFrame=0;resizePlots()})});
+function updateWorkspace(){
+ const editor=activeView==='editor',analysis=activeView==='analysis',settings=activeView==='settings',pilotage=activeView==='pilotage';
+ const panel=analysis?analysisPage:settings?settingsPage:activeView;
+ $('dashboardScreen').hidden=editor;
+ $('editorScreen').hidden=!editor;
+ $('workspaceContext').hidden=!(pilotage||analysis||settings&&['accounts','rules'].includes(panel));
+ $('pilotActions').hidden=!pilotage;
+ $('analysisNav').hidden=!analysis;
+ $('analysisFilters').hidden=!analysis;
+ $('analysisExpenseScope').hidden=!(analysis&&['expenses','breakdown'].includes(panel));
+ $('settingsNav').hidden=!settings;
+ $('editorJournal').hidden=editorPage!=='journal';
+ $('editorPendingHost').hidden=editorPage!=='pending';
+ $('editorJournalTab').setAttribute('aria-pressed',String(editorPage==='journal'));
+ $('editorPendingTab').setAttribute('aria-pressed',String(editorPage==='pending'));
+ for(const [name,id] of Object.entries(views))$(id).setAttribute('aria-selected',String(name===activeView));
+ for(const [name,id] of Object.entries(analysisTabs))$(id).setAttribute('aria-pressed',String(name===analysisPage));
+ for(const [name,id] of Object.entries(settingsTabs))$(id).setAttribute('aria-pressed',String(name===settingsPage));
+ for(const card of $('dashboard').querySelectorAll('.card[data-workspace]'))card.hidden=card.dataset.workspace!==panel;
+ if(!pilotage)$('warning').hidden=true;
+ updateHorizonShortcuts();
+}
+function updateHorizonShortcuts(){
+ for(const button of document.querySelectorAll('[data-horizon]')){
+  const date=$('asof').value||today;
+  button.setAttribute('aria-pressed',String(QBudgetEngine.addMonths(date,Number(button.dataset.horizon))===$('horizon').value));
+ }
+}
+for(const [name,id] of Object.entries(views))$(id).onclick=()=>showView(name);
+for(const [name,id] of Object.entries(analysisTabs))$(id).onclick=()=>showView('analysis',name,false);
+for(const [name,id] of Object.entries(settingsTabs))$(id).onclick=()=>showView('settings',name,false);
+$('editorJournalTab').onclick=()=>showView('editor','journal');
+$('editorPendingTab').onclick=$('pilotOpenPending').onclick=()=>showView('editor','pending');
+$('pilotOpenImports').onclick=()=>showView('settings','imports');
+$('pilotOpenAccounts').onclick=()=>showView('settings','accounts');
+$('pilotOpenRules').onclick=()=>showView('settings','rules');
+$('pilotOpenAnalysisFilters').onclick=()=>showView('analysis','rows');
+$('editorTools').addEventListener('toggle',()=>{if($('editorTools').open)renderLabelAssociations()});
+$('openManual').onclick=$('editorOpenManual').onclick=()=>{
+ renderAccounts();
+ if(selected)$('manualAccount').value=selected;
+ $('manualDialog').showModal();
+ $('manualDesc').focus();
+};
+$('manualClose').onclick=()=>$('manualDialog').close();
+$('manualDialog').addEventListener('keydown',event=>{
+ if(event.key==='Enter'&&event.target.matches('input')){
+  event.preventDefault();$('addManual').click();
+ }
+});
+for(const button of document.querySelectorAll('[data-horizon]'))button.onclick=()=>{
+ horizonMode=Number(button.dataset.horizon);
+ clearChartSelection();render();
+};
+renderModuleVersions();load();$('sunburstDepth').value=Math.max(1,Math.min(8,Number(model.sunburstDepth)||2));
+updateWorkspace();render();
+let resizeFrame=0;
+window.addEventListener('resize',()=>{if(!$('dashboardScreen').hidden&&!resizeFrame)
+ resizeFrame=requestAnimationFrame(()=>{resizeFrame=0;resizePlots()})});

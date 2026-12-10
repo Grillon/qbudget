@@ -1,3 +1,13 @@
+# qbudget V0.21.0 — Pilotage et classement
+
+- Quatre espaces dédiés. Pilotage rassemble le solde, la projection, le point bas et les prochaines échéances, avec choix du compte et raccourcis d’horizon à un, trois et douze mois.
+- Analyses partage la recherche et les filtres par tags entre dépenses, répartition, flux mensuels et écritures. Un clic sur un secteur ouvre les écritures correspondantes.
+- Opérations réunit le journal, les opérations à dater et la saisie rapide. Réglages regroupe les relevés, les comptes, les récurrences et les catégories.
+- Le retagage assisté présélectionne les affinités du poste et réutilise les derniers choix enregistrés. Une action applique les choix à toute la sélection.
+- Le fichier de classement contient les tags, mémos, catégories et associations de libellés. Il se raccorde aux écritures reconnues et laisse les correspondances ambiguës à valider.
+
+---
+
 # qbudget V0.20.8 — Sauvegarde complète et restauration sans CSV
 
 - Exporter sauvegarde complète produit un fichier réunissant les opérations bancaires chargées et les annotations natives, dont toutes les opérations manuelles réalisées, prévues et flottantes.

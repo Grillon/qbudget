@@ -240,7 +240,7 @@ test('identité : un ancien JSON seul ne prouve pas l’identité d’un doublon
 
 test('identité : vrai chemin UI, annulation sans mutation et décision exportée réutilisée',()=>{
  const ui=fs.readFileSync('src/ui.js','utf8');
- const context={model:empty(),QBudgetEngine:engine,confirm:()=>true,resolveBankIdentity:()=>null,showOrphanAnnotations(){},clearChartSelection(){},clearBulkSelection(){},save(){},render(){}};
+ const context={model:empty(),QBudgetEngine:engine,QBudgetAnnotations:annotations,confirm:()=>true,resolveBankIdentity:()=>null,showOrphanAnnotations(){},clearChartSelection(){},clearBulkSelection(){},save(){},render(){}};
  vm.createContext(context);
  vm.runInContext(ui.slice(ui.indexOf('function applyBankRows(items){'),ui.indexOf("$('importRaw').onclick=")),context);
  const original=JSON.stringify(context.model);

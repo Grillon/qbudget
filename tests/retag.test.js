@@ -3,6 +3,46 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const e=require('../src/engine.js'),tags=require('../src/tags.js'),annotations=require('../src/annotations.js');
 function make(){return {rows:[{id:'a',bank:'Perso',date:'2026-10-24',amount:-100,desc:'Courses'},{id:'b',bank:'Perso',date:'2026-10-24',amount:-20,desc:'Repas'}],notes:{a:{tags:['perso','courses','repas','tag_libre'],tag:'autre_libre',type:'ponctuel',ruleId:'r',memo:{texte:'conserver'}},b:{tags:['restaurant']}},tagCategories:tags.defaults(),tagDefaultsVersion:tags.defaultsVersion,labelAssociations:[],rules:{r:{id:'r',account:'Perso',desc:'Courses',amount:-100,frequency:'mensuel',anchor:'2026-10-24'}},references:{Perso:{date:'2026-10-25',balance:1000}},accounts:[],excludedAccounts:[]};}
+test('affinités : les vêtements suggèrent un usage personnel quotidien sans projet',()=>{
+ const m=make(),row=m.rows[0];
+ m.notes.a={tags:['SASU','qbudget','vetements']};
+ const before=structuredClone(m);
+ assert.deepEqual([...tags.retagAffinities(m,row,{})],[
+  ['Entité','Perso'],['Projet',''],['Contexte','quotidien'],['Finalité','finalite_quotidien']
+ ]);
+ assert.deepEqual([...tags.retagAffinities(m,row,{Poste:'repas'})],[]);
+ assert.equal(tags.retagAffinities(m,row,{Entité:'SASU'}).has('Entité'),false);
+ assert.deepEqual(m,before);
+ m.notes.a={tags:['vetements']};
+ assert.equal(tags.retagAffinities(m,row,{}).has('Projet'),false);
+ m.labelAssociations=[{tag:'qbudget',patterns:['Courses']}];
+ assert.equal(tags.retagAffinities(m,row,{}).has('Projet'),false);
+});
+test('affinités : les choix enregistrés pour un poste priment sur les valeurs par défaut',()=>{
+ const m=make();
+ m.notes.a={tags:['vetements','qbudget']};
+ m.notes.b={tags:['vetements','levelup']};
+ tags.retagOperation(m,'a',{Entité:'SASU',Projet:''});
+ tags.retagOperation(m,'a',{Entité:'Micro'});
+ const restored=JSON.parse(JSON.stringify(m));
+ const suggestions=tags.retagAffinities(restored,restored.rows[1],{});
+ assert.equal(suggestions.get('Entité'),'Micro');
+ assert.equal(suggestions.get('Projet'),'');
+ assert.equal(suggestions.get('Contexte'),'quotidien');
+});
+test('retagage groupé : applique le même choix à la sélection et valide tout le lot avant écriture',()=>{
+ const m=make();
+ m.rows.push({id:'c',desc:'Autre'});
+ m.notes.c={tags:['Perso']};
+ m.labelAssociations=[{tag:'restaurant',patterns:['Repas']}];
+ const before=structuredClone(m);
+ assert.throws(()=>tags.retagGroup(m,['a','b'],{Poste:'vetements'}),/Repas.*association/);
+ assert.deepEqual(m,before);
+ tags.retagGroup(m,['a','b'],{Entité:'SASU'});
+ assert.ok(m.notes.a.tags.includes('SASU'));
+ assert.ok(m.notes.b.tags.includes('SASU'));
+ assert.deepEqual(m.notes.c,before.notes.c);
+});
 test('un choix remplace tous les tags de sa catégorie, conserve les tags libres et autres annotations',()=>{
  const m=make(),other=structuredClone(m.notes.b),rows=JSON.stringify(m.rows),rules=JSON.stringify(m.rules);
  assert.equal(tags.retagOperation(m,'a',{'Poste':'restaurant','Projet':'qbudget'}).changed,true);

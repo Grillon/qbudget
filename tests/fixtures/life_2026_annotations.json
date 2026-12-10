@@ -3,630 +3,1038 @@
   "notes": {
     "VIE0022|0": {
       "tags": [
-        "alimentation",
-        "courses"
-      ]
+        "Perso",
+        "courses",
+        "quotidien",
+        "finalite_quotidien",
+        "variable"
+      ],
+      "type": "ponctuel"
     },
     "VIE0003|1": {
       "tags": [
+        "Perso",
         "logement",
+        "essentiel_quotidien",
+        "finalite_quotidien",
         "fixe"
       ],
-      "ruleId": "r_loyer"
+      "ruleId": "r_loyer",
+      "type": "recurrent"
     },
     "VIE0023|2": {
       "tags": [
-        "alimentation",
-        "courses"
-      ]
+        "Perso",
+        "courses",
+        "quotidien",
+        "finalite_quotidien",
+        "variable"
+      ],
+      "type": "ponctuel"
     },
     "VIE0001|3": {
       "tags": [
+        "Perso",
         "revenu",
-        "travail"
+        "travail",
+        "activité professionnelle",
+        "fixe"
       ],
-      "ruleId": "r_salaire_net"
+      "ruleId": "r_salaire_net",
+      "type": "recurrent"
     },
     "VIE0024|4": {
       "tags": [
-        "alimentation",
-        "courses"
-      ]
+        "Perso",
+        "courses",
+        "quotidien",
+        "finalite_quotidien",
+        "variable"
+      ],
+      "type": "ponctuel"
     },
     "VIE0025|5": {
       "tags": [
+        "Perso",
         "repas",
-        "quotidien"
-      ]
+        "quotidien",
+        "finalite_quotidien",
+        "variable"
+      ],
+      "type": "ponctuel"
     },
     "VIE0026|6": {
       "tags": [
+        "Perso",
         "repas",
-        "quotidien"
-      ]
+        "quotidien",
+        "finalite_quotidien",
+        "variable"
+      ],
+      "type": "ponctuel"
     },
     "VIE0009|7": {
       "tags": [
+        "Perso",
         "telecom",
+        "essentiel_quotidien",
+        "finalite_quotidien",
         "fixe"
       ],
-      "ruleId": "r_internet_fibre"
+      "ruleId": "r_internet_fibre",
+      "type": "recurrent"
     },
     "VIE0027|8": {
       "tags": [
-        "alimentation",
-        "courses"
-      ]
+        "Perso",
+        "courses",
+        "quotidien",
+        "finalite_quotidien",
+        "variable"
+      ],
+      "type": "ponctuel"
     },
     "VIE0028|9": {
       "tags": [
-        "ponctuel"
-      ]
+        "Perso",
+        "loisirs",
+        "contexte_loisirs",
+        "finalite_loisirs",
+        "variable"
+      ],
+      "type": "ponctuel"
     },
     "VIE0086|10": {
       "tags": [
+        "Perso",
         "vetements",
-        "ponctuel"
-      ]
+        "quotidien",
+        "finalite_quotidien",
+        "variable"
+      ],
+      "type": "ponctuel"
     },
     "VIE0013|11": {
       "tags": [
-        "loisirs",
-        "streaming"
+        "Perso",
+        "streaming",
+        "contexte_loisirs",
+        "finalite_loisirs",
+        "fixe"
       ],
-      "ruleId": "r_netflix"
+      "ruleId": "r_netflix",
+      "type": "recurrent"
     },
     "VIE0029|12": {
       "tags": [
-        "alimentation",
-        "courses"
-      ]
+        "Perso",
+        "courses",
+        "quotidien",
+        "finalite_quotidien",
+        "variable"
+      ],
+      "type": "ponctuel"
     },
     "VIE0030|13": {
       "tags": [
+        "Perso",
         "repas",
-        "quotidien"
-      ]
+        "quotidien",
+        "finalite_quotidien",
+        "variable"
+      ],
+      "type": "ponctuel"
     },
     "VIE0005|14": {
       "tags": [
-        "logement",
-        "energie"
+        "Perso",
+        "energie",
+        "essentiel_quotidien",
+        "finalite_quotidien",
+        "fixe"
       ],
-      "ruleId": "r_électricité"
+      "ruleId": "r_électricité",
+      "type": "recurrent"
     },
     "VIE0031|15": {
       "tags": [
-        "alimentation",
-        "courses"
-      ]
+        "Perso",
+        "courses",
+        "quotidien",
+        "finalite_quotidien",
+        "variable"
+      ],
+      "type": "ponctuel"
     },
     "VIE0032|16": {
       "tags": [
-        "ponctuel"
-      ]
+        "Perso",
+        "loisirs",
+        "contexte_loisirs",
+        "finalite_loisirs",
+        "variable"
+      ],
+      "type": "ponctuel"
     },
     "VIE0007|17": {
       "tags": [
-        "logement",
-        "eau"
+        "Perso",
+        "eau",
+        "essentiel_quotidien",
+        "finalite_quotidien",
+        "fixe"
       ],
-      "ruleId": "r_eau"
+      "ruleId": "r_eau",
+      "type": "recurrent"
     },
     "VIE0033|18": {
       "tags": [
+        "Perso",
         "transport",
+        "deplacement",
+        "finalite_quotidien",
         "variable"
-      ]
+      ],
+      "type": "ponctuel"
     },
     "VIE0034|19": {
       "tags": [
-        "alimentation",
-        "courses"
-      ]
+        "Perso",
+        "courses",
+        "quotidien",
+        "finalite_quotidien",
+        "variable"
+      ],
+      "type": "ponctuel"
     },
     "VIE0035|20": {
       "tags": [
-        "repas",
-        "quotidien"
-      ]
+        "Perso",
+        "alimentation",
+        "quotidien",
+        "finalite_quotidien",
+        "variable"
+      ],
+      "type": "ponctuel"
     },
     "VIE0019|21": {
       "tags": [
-        "logement",
-        "copro"
+        "Perso",
+        "copro",
+        "essentiel_quotidien",
+        "finalite_quotidien",
+        "fixe"
       ],
-      "ruleId": "r_charges_copro_trimestrielles"
+      "ruleId": "r_charges_copro_trimestrielles",
+      "type": "recurrent"
     },
     "VIE0037|22": {
       "tags": [
+        "Perso",
         "transport",
+        "deplacement",
+        "finalite_quotidien",
         "variable"
-      ]
+      ],
+      "type": "ponctuel"
     },
     "VIE0011|23": {
       "tags": [
+        "Perso",
         "telecom",
+        "essentiel_quotidien",
+        "finalite_quotidien",
         "fixe"
       ],
-      "ruleId": "r_téléphone_mobile"
+      "ruleId": "r_téléphone_mobile",
+      "type": "recurrent"
     },
     "VIE0036|24": {
       "tags": [
+        "Perso",
         "repas",
-        "quotidien"
-      ]
+        "quotidien",
+        "finalite_quotidien",
+        "variable"
+      ],
+      "type": "ponctuel"
     },
     "VIE0015|25": {
       "tags": [
-        "logement",
-        "assurance"
+        "Perso",
+        "assurance",
+        "essentiel_quotidien",
+        "finalite_quotidien",
+        "fixe"
       ],
-      "ruleId": "r_assurance_habitation"
+      "ruleId": "r_assurance_habitation",
+      "type": "recurrent"
     },
     "VIE0038|26": {
       "tags": [
-        "alimentation",
-        "courses"
-      ]
+        "Perso",
+        "courses",
+        "quotidien",
+        "finalite_quotidien",
+        "variable"
+      ],
+      "type": "ponctuel"
     },
     "VIE0040|27": {
       "tags": [
-        "transport",
+        "Perso",
+        "essence",
+        "deplacement",
+        "finalite_quotidien",
         "variable"
-      ]
+      ],
+      "type": "ponctuel"
     },
     "VIE0039|28": {
       "tags": [
-        "alimentation",
-        "courses"
-      ]
+        "Perso",
+        "courses",
+        "quotidien",
+        "finalite_quotidien",
+        "variable"
+      ],
+      "type": "ponctuel"
     },
     "VIE0017|29": {
       "tags": [
+        "Perso",
         "sport",
+        "contexte_loisirs",
+        "finalite_loisirs",
         "fixe"
       ],
-      "ruleId": "r_salle_de_sport"
+      "ruleId": "r_salle_de_sport",
+      "type": "recurrent"
     },
     "VIE0041|30": {
       "tags": [
-        "ponctuel"
-      ]
+        "Perso",
+        "sante",
+        "essentiel_quotidien",
+        "finalite_quotidien",
+        "variable"
+      ],
+      "type": "ponctuel"
     },
     "VIE0021|31": {
       "tags": [
-        "transport",
-        "assurance"
+        "Perso",
+        "assurance",
+        "essentiel_quotidien",
+        "finalite_quotidien",
+        "fixe"
       ],
-      "ruleId": "r_prime_assurance_auto_trimestrielle"
+      "ruleId": "r_prime_assurance_auto_trimestrielle",
+      "type": "recurrent"
     },
     "VIE0042|32": {
       "tags": [
-        "alimentation",
-        "courses"
-      ]
+        "Perso",
+        "courses",
+        "quotidien",
+        "finalite_quotidien",
+        "variable"
+      ],
+      "type": "ponctuel"
     },
     "VIE0087|33": {
       "tags": [
+        "Perso",
         "vetements",
-        "ponctuel"
-      ]
+        "quotidien",
+        "finalite_quotidien",
+        "variable"
+      ],
+      "type": "ponctuel"
     },
     "VIE0043|34": {
       "tags": [
-        "repas",
-        "quotidien"
-      ]
+        "Perso",
+        "alimentation",
+        "quotidien",
+        "finalite_quotidien",
+        "variable"
+      ],
+      "type": "ponctuel"
     },
     "VIE0046|35": {
       "tags": [
+        "Perso",
         "transport",
+        "deplacement",
+        "finalite_quotidien",
         "variable"
-      ]
+      ],
+      "type": "ponctuel"
     },
     "VIE0044|36": {
       "tags": [
-        "alimentation",
-        "courses"
-      ]
+        "Perso",
+        "courses",
+        "quotidien",
+        "finalite_quotidien",
+        "variable"
+      ],
+      "type": "ponctuel"
     },
     "VIE0045|37": {
       "tags": [
+        "Perso",
         "repas",
-        "quotidien"
-      ]
+        "quotidien",
+        "finalite_quotidien",
+        "variable"
+      ],
+      "type": "ponctuel"
     },
     "VIE0047|38": {
       "tags": [
-        "transport",
+        "Perso",
+        "essence",
+        "deplacement",
+        "finalite_quotidien",
         "variable"
-      ]
+      ],
+      "type": "ponctuel"
     },
     "VIE0048|39": {
       "tags": [
-        "alimentation",
-        "courses"
-      ]
+        "Perso",
+        "courses",
+        "quotidien",
+        "finalite_quotidien",
+        "variable"
+      ],
+      "type": "ponctuel"
     },
     "VIE0049|40": {
       "tags": [
+        "Perso",
         "repas",
-        "quotidien"
-      ]
+        "quotidien",
+        "finalite_quotidien",
+        "variable"
+      ],
+      "type": "ponctuel"
     },
     "VIE0051|41": {
       "tags": [
-        "ponctuel"
-      ]
+        "Perso",
+        "loisirs",
+        "contexte_loisirs",
+        "finalite_loisirs",
+        "variable"
+      ],
+      "type": "ponctuel"
     },
     "VIE0050|42": {
       "tags": [
-        "repas",
-        "quotidien"
-      ]
+        "Perso",
+        "alimentation",
+        "quotidien",
+        "finalite_quotidien",
+        "variable"
+      ],
+      "type": "ponctuel"
     },
     "VIE0052|43": {
       "tags": [
-        "alimentation",
-        "courses"
-      ]
+        "Perso",
+        "courses",
+        "quotidien",
+        "finalite_quotidien",
+        "variable"
+      ],
+      "type": "ponctuel"
     },
     "VIE0053|44": {
       "tags": [
+        "Perso",
         "repas",
-        "quotidien"
-      ]
+        "quotidien",
+        "finalite_quotidien",
+        "variable"
+      ],
+      "type": "ponctuel"
     },
     "VIE0054|45": {
       "tags": [
-        "ponctuel"
-      ]
+        "Perso",
+        "sante",
+        "essentiel_quotidien",
+        "finalite_quotidien",
+        "variable"
+      ],
+      "type": "ponctuel"
     },
     "VIE0055|46": {
       "tags": [
+        "Perso",
         "repas",
-        "quotidien"
-      ]
+        "quotidien",
+        "finalite_quotidien",
+        "variable"
+      ],
+      "type": "ponctuel"
     },
     "VIE0091|47": {
       "tags": [
+        "Perso",
         "transport",
-        "ponctuel"
-      ]
+        "deplacement",
+        "finalite_quotidien",
+        "variable"
+      ],
+      "type": "ponctuel"
     },
     "VIE0092|48": {
       "tags": [
+        "Perso",
         "transport",
-        "ponctuel"
-      ]
+        "deplacement",
+        "finalite_quotidien",
+        "variable"
+      ],
+      "type": "ponctuel"
     },
     "VIE0056|49": {
       "tags": [
-        "alimentation",
-        "courses"
-      ]
+        "Perso",
+        "courses",
+        "quotidien",
+        "finalite_quotidien",
+        "variable"
+      ],
+      "type": "ponctuel"
     },
     "VIE0058|50": {
       "tags": [
+        "Micro",
+        "microbudget",
         "transport",
+        "mission",
+        "activité professionnelle",
+        "payéPerso",
         "variable"
-      ]
+      ],
+      "type": "ponctuel"
     },
     "VIE0004|51": {
       "tags": [
+        "Perso",
         "logement",
+        "essentiel_quotidien",
+        "finalite_quotidien",
         "fixe"
       ],
-      "ruleId": "r_loyer"
+      "ruleId": "r_loyer",
+      "type": "recurrent"
     },
     "VIE0057|52": {
       "tags": [
+        "Perso",
         "repas",
-        "quotidien"
-      ]
+        "quotidien",
+        "finalite_quotidien",
+        "variable"
+      ],
+      "type": "ponctuel"
     },
     "VIE0060|53": {
       "tags": [
+        "Perso",
         "transport",
+        "deplacement",
+        "finalite_quotidien",
         "variable"
-      ]
+      ],
+      "type": "ponctuel"
     },
     "VIE0059|54": {
       "tags": [
-        "alimentation",
-        "courses"
-      ]
+        "Perso",
+        "courses",
+        "quotidien",
+        "finalite_quotidien",
+        "variable"
+      ],
+      "type": "ponctuel"
     },
     "VIE0002|55": {
       "tags": [
+        "Perso",
         "revenu",
-        "travail"
+        "travail",
+        "activité professionnelle",
+        "fixe"
       ],
-      "ruleId": "r_salaire_net"
+      "ruleId": "r_salaire_net",
+      "type": "recurrent"
     },
     "VIE0061|56": {
       "tags": [
-        "alimentation",
-        "courses"
-      ]
+        "Perso",
+        "courses",
+        "quotidien",
+        "finalite_quotidien",
+        "variable"
+      ],
+      "type": "ponctuel"
     },
     "VIE0088|57": {
       "tags": [
+        "Perso",
         "transport",
-        "ponctuel"
-      ]
+        "quotidien",
+        "finalite_quotidien",
+        "variable"
+      ],
+      "type": "ponctuel"
     },
     "VIE0010|58": {
       "tags": [
+        "Perso",
         "telecom",
+        "essentiel_quotidien",
+        "finalite_quotidien",
         "fixe"
       ],
-      "ruleId": "r_internet_fibre"
+      "ruleId": "r_internet_fibre",
+      "type": "recurrent"
     },
     "VIE0063|59": {
       "tags": [
-        "ponctuel"
-      ]
+        "Perso",
+        "sante",
+        "essentiel_quotidien",
+        "finalite_quotidien",
+        "variable"
+      ],
+      "type": "ponctuel"
     },
     "VIE0062|60": {
       "tags": [
-        "repas",
-        "quotidien"
-      ]
+        "Perso",
+        "alimentation",
+        "quotidien",
+        "finalite_quotidien",
+        "variable"
+      ],
+      "type": "ponctuel"
     },
     "VIE0064|61": {
       "tags": [
-        "alimentation",
-        "courses"
-      ]
+        "Perso",
+        "courses",
+        "quotidien",
+        "finalite_quotidien",
+        "variable"
+      ],
+      "type": "ponctuel"
     },
     "VIE0066|62": {
       "tags": [
-        "ponctuel"
-      ]
+        "Perso",
+        "loisirs",
+        "contexte_loisirs",
+        "finalite_loisirs",
+        "variable"
+      ],
+      "type": "ponctuel"
     },
     "VIE0065|63": {
       "tags": [
-        "repas",
-        "quotidien"
-      ]
+        "Perso",
+        "alimentation",
+        "quotidien",
+        "finalite_quotidien",
+        "variable"
+      ],
+      "type": "ponctuel"
     },
     "VIE0014|64": {
       "tags": [
-        "loisirs",
-        "streaming"
+        "Perso",
+        "streaming",
+        "contexte_loisirs",
+        "finalite_loisirs",
+        "fixe"
       ],
-      "ruleId": "r_netflix"
+      "ruleId": "r_netflix",
+      "type": "recurrent"
     },
     "VIE0067|65": {
       "tags": [
-        "alimentation",
-        "courses"
-      ]
+        "Perso",
+        "courses",
+        "quotidien",
+        "finalite_quotidien",
+        "variable"
+      ],
+      "type": "ponctuel"
     },
     "VIE0006|66": {
       "tags": [
-        "logement",
-        "energie"
+        "Perso",
+        "energie",
+        "essentiel_quotidien",
+        "finalite_quotidien",
+        "fixe"
       ],
-      "ruleId": "r_électricité"
+      "ruleId": "r_électricité",
+      "type": "recurrent"
     },
     "VIE0069|67": {
       "tags": [
-        "ponctuel"
-      ]
+        "Perso",
+        "sante",
+        "essentiel_quotidien",
+        "finalite_quotidien",
+        "variable"
+      ],
+      "type": "ponctuel"
     },
     "VIE0068|68": {
       "tags": [
-        "repas",
-        "quotidien"
-      ]
+        "Perso",
+        "alimentation",
+        "quotidien",
+        "finalite_quotidien",
+        "variable"
+      ],
+      "type": "ponctuel"
     },
     "VIE0070|69": {
       "tags": [
-        "alimentation",
-        "courses"
-      ]
+        "Perso",
+        "courses",
+        "quotidien",
+        "finalite_quotidien",
+        "variable"
+      ],
+      "type": "ponctuel"
     },
     "VIE0008|70": {
       "tags": [
-        "logement",
-        "eau"
+        "Perso",
+        "eau",
+        "essentiel_quotidien",
+        "finalite_quotidien",
+        "fixe"
       ],
-      "ruleId": "r_eau"
+      "ruleId": "r_eau",
+      "type": "recurrent"
     },
     "VIE0020|71": {
       "tags": [
+        "Perso",
         "impots",
-        "logement"
+        "essentiel_quotidien",
+        "finalite_quotidien",
+        "fixe"
       ],
-      "ruleId": "r_taxe_foncière"
+      "ruleId": "r_taxe_foncière",
+      "type": "recurrent"
     },
     "VIE0071|72": {
       "tags": [
-        "alimentation",
-        "courses"
-      ]
+        "Perso",
+        "courses",
+        "quotidien",
+        "finalite_quotidien",
+        "variable"
+      ],
+      "type": "ponctuel"
     },
     "VIE0012|73": {
       "tags": [
+        "Perso",
         "telecom",
+        "essentiel_quotidien",
+        "finalite_quotidien",
         "fixe"
       ],
-      "ruleId": "r_téléphone_mobile"
+      "ruleId": "r_téléphone_mobile",
+      "type": "recurrent"
     },
     "VIE0016|74": {
       "tags": [
-        "logement",
-        "assurance"
+        "Perso",
+        "assurance",
+        "essentiel_quotidien",
+        "finalite_quotidien",
+        "fixe"
       ],
-      "ruleId": "r_assurance_habitation"
+      "ruleId": "r_assurance_habitation",
+      "type": "recurrent"
     },
     "VIE0072|75": {
       "tags": [
-        "alimentation",
-        "courses"
-      ]
+        "Perso",
+        "courses",
+        "quotidien",
+        "finalite_quotidien",
+        "variable"
+      ],
+      "type": "ponctuel"
     },
     "VIE0073|76": {
       "tags": [
-        "repas",
-        "quotidien"
-      ]
+        "Perso",
+        "alimentation",
+        "quotidien",
+        "finalite_quotidien",
+        "variable"
+      ],
+      "type": "ponctuel"
     },
     "VIE0074|77": {
       "tags": [
+        "Perso",
         "repas",
-        "quotidien"
-      ]
+        "quotidien",
+        "finalite_quotidien",
+        "variable"
+      ],
+      "type": "ponctuel"
     },
     "VIE0075|78": {
       "tags": [
-        "alimentation",
-        "courses"
-      ]
+        "Perso",
+        "courses",
+        "quotidien",
+        "finalite_quotidien",
+        "variable"
+      ],
+      "type": "ponctuel"
     },
     "VIE0018|79": {
       "tags": [
+        "Perso",
         "sport",
+        "contexte_loisirs",
+        "finalite_loisirs",
         "fixe"
       ],
-      "ruleId": "r_salle_de_sport"
+      "ruleId": "r_salle_de_sport",
+      "type": "recurrent"
     },
     "VIE0076|80": {
       "tags": [
+        "Perso",
         "transport",
+        "deplacement",
+        "finalite_quotidien",
         "variable"
-      ]
+      ],
+      "type": "ponctuel"
     },
     "VIE0078|81": {
       "tags": [
+        "SASU",
+        "levelup",
         "transport",
+        "mission",
+        "activité professionnelle",
+        "payéPerso",
         "variable"
-      ]
+      ],
+      "type": "ponctuel"
     },
     "VIE0090|82": {
       "tags": [
+        "Perso",
         "sante",
+        "essentiel_quotidien",
+        "finalite_quotidien",
+        "variable",
         "remboursement"
-      ]
+      ],
+      "type": "ponctuel"
     },
     "VIE0077|83": {
       "tags": [
-        "repas",
-        "quotidien"
-      ]
+        "Perso",
+        "alimentation",
+        "quotidien",
+        "finalite_quotidien",
+        "variable"
+      ],
+      "type": "ponctuel"
     },
     "VIE0079|84": {
       "tags": [
-        "alimentation",
-        "courses"
-      ]
+        "Perso",
+        "courses",
+        "quotidien",
+        "finalite_quotidien",
+        "variable"
+      ],
+      "type": "ponctuel"
     },
     "VIE0080|85": {
       "tags": [
+        "Perso",
         "repas",
-        "quotidien"
-      ]
+        "quotidien",
+        "finalite_quotidien",
+        "variable"
+      ],
+      "type": "ponctuel"
     },
     "VIE0081|86": {
       "tags": [
-        "transport",
+        "Perso",
+        "essence",
+        "deplacement",
+        "finalite_quotidien",
         "variable"
-      ]
+      ],
+      "type": "ponctuel"
     },
     "VIE0089|87": {
       "tags": [
+        "Perso",
         "cadeaux",
-        "ponctuel"
-      ]
+        "contexte_loisirs",
+        "finalite_loisirs",
+        "variable"
+      ],
+      "type": "ponctuel"
     },
     "VIE0084|88": {
       "tags": [
+        "Perso",
         "transport",
+        "deplacement",
+        "finalite_quotidien",
         "variable"
-      ]
+      ],
+      "type": "ponctuel"
     },
     "VIE0082|89": {
       "tags": [
-        "alimentation",
-        "courses"
-      ]
+        "Perso",
+        "courses",
+        "quotidien",
+        "finalite_quotidien",
+        "variable"
+      ],
+      "type": "ponctuel"
     },
     "VIE0085|90": {
       "tags": [
-        "ponctuel"
-      ]
+        "Perso",
+        "loisirs",
+        "contexte_loisirs",
+        "finalite_loisirs",
+        "variable"
+      ],
+      "type": "ponctuel"
     },
     "VIE0083|91": {
       "tags": [
-        "repas",
-        "quotidien"
-      ]
+        "Perso",
+        "alimentation",
+        "quotidien",
+        "finalite_quotidien",
+        "variable"
+      ],
+      "type": "ponctuel"
     },
     "DEMO-PERSO-ESSENCE": {
       "tags": [
-        "personnel",
+        "Perso",
         "essence",
-        "deplacement",
+        "qbudget",
         "mission",
+        "activité professionnelle",
+        "variable",
         "payéPerso"
-      ]
+      ],
+      "type": "ponctuel"
     },
     "DEMO-PERSO-PEAGE": {
       "tags": [
-        "personnel",
+        "Perso",
         "peage",
-        "deplacement",
+        "qbudget",
         "mission",
+        "activité professionnelle",
+        "variable",
         "payéPerso"
-      ]
+      ],
+      "type": "ponctuel"
     },
     "DEMO-PERSO-RESTO": {
       "tags": [
-        "personnel",
+        "Perso",
         "restaurant",
-        "noteDeFrais",
+        "qbudget",
+        "mission",
+        "activité professionnelle",
+        "variable",
         "payéPerso",
         "ndf-oct26"
-      ]
+      ],
+      "type": "ponctuel"
     },
     "DEMO-IK-PRO": {
       "tags": [
         "SASU",
         "IK",
-        "remboursement",
+        "qbudget",
+        "mission",
+        "activité professionnelle",
+        "variable",
         "enCoursDeCreation",
         "ik-oct26"
-      ]
+      ],
+      "type": "ponctuel"
     },
     "DEMO-IK-PERSO": {
       "tags": [
-        "personnel",
+        "Perso",
         "IK",
-        "remboursement",
+        "qbudget",
+        "mission",
+        "activité professionnelle",
+        "variable",
         "enCoursDeCreation",
         "ik-oct26"
-      ]
+      ],
+      "type": "ponctuel"
     },
     "DEMO-NDF-PRO": {
       "tags": [
         "SASU",
         "noteDeFrais",
-        "restaurant",
+        "qbudget",
+        "mission",
+        "activité professionnelle",
+        "variable",
         "enCoursDeCreation",
         "ndf-oct26"
-      ]
+      ],
+      "type": "ponctuel"
     },
     "DEMO-NDF-PERSO": {
       "tags": [
-        "personnel",
+        "Perso",
         "noteDeFrais",
-        "restaurant",
+        "qbudget",
+        "mission",
+        "activité professionnelle",
+        "variable",
         "enCoursDeCreation",
         "ndf-oct26"
-      ]
+      ],
+      "type": "ponctuel"
     }
   },
   "references": {

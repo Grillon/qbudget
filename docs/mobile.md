@@ -1,14 +1,13 @@
 # Utiliser qbudget sur mobile
 
-Le tableau de bord et l’éditeur s’adaptent à la largeur disponible, sans changer les données ou les calculs.
+Les onglets **Pilotage**, **Analyses**, **Opérations** et **Réglages** restent accessibles pendant le défilement.
 
-- **Fichiers et sauvegardes** : le bouton en haut de page donne accès aux imports, exports et à l’effacement des données. Les onglets Tableau de bord et Éditeur restent accessibles pendant le défilement.
-- **Opérations** : sur téléphone, l’éditeur présente chaque opération comme une fiche avec date, compte, montant, libellé, tags, sélection et bouton Modifier. Le contrôle **Trier par** et le bouton Croissant / Décroissant remplacent les en-têtes du tableau.
-- **Retagage** : le panneau occupe l’écran ; ses commandes restent accessibles pendant le défilement. Les tags et boutons disposent de cibles tactiles agrandies. Le fond de page reste immobile pendant l’édition.
-- **Sunburst / Treemap** : les perspectives et les graphiques s’adaptent à la largeur. Dans **Dimensions du graphique**, utiliser les flèches Monter / Descendre pour réordonner les axes sans glisser-déposer. Les flèches des cartes permettent aussi de réorganiser le tableau de bord.
-- **Tableaux détaillés** : les opérations du tableau de bord et les tableaux de rapprochement se font défiler horizontalement dans leur propre zone, en conservant toutes les colonnes et actions.
-- **Catégories et filtres** : les champs passent sur plusieurs lignes et restent modifiables, y compris les catégories personnalisées.
+- **Pilotage** réunit le solde de consultation, la projection, le point bas, la courbe de trésorerie et les prochaines échéances. Choisis un horizon de **1, 3 ou 12 mois**, ou saisis ta date de fin. **Ajouter une opération** ouvre le formulaire de saisie.
+- **Analyses** propose **Dépenses**, **Répartition**, **Flux mensuels** et **Écritures**. Le compte, les dates et les filtres d’analyse sont communs. Appuie sur une zone du Sunburst, du Treemap ou du camembert pour ouvrir les écritures correspondantes. Dans **Dimensions du graphique**, les flèches Monter et Descendre réordonnent les axes.
+- **Opérations** présente le journal sous forme de fiches avec sélection, tags et bouton **Modifier**. Utilise **Trier par** et le bouton de sens du tri. **À dater** ouvre la liste des opérations en attente. Le panneau de retagage occupe l’écran et garde ses commandes accessibles pendant le défilement.
+- **Réglages** donne un accès direct aux relevés, aux comptes, aux récurrences et au classement. Les champs passent sur plusieurs lignes. Les tableaux détaillés, comme celui des écritures filtrées, défilent horizontalement dans leur propre zone.
+- **Fichiers du budget** ouvre les commandes de sauvegarde et de restauration. Les formats séparés et l’effacement sont dans **Options avancées**.
 
-Les contrôles de l’interface sont vérifiés dans Firefox à 320, 390, 768 et 844 pixels de large, en portrait et en paysage, ainsi qu’au retour à une fenêtre de bureau. Ces vérifications portent sur les dimensions, le tri, le retagage et la conservation des données ; elles ne remplacent pas une validation sur chaque appareil et navigateur mobile.
+Les tests Firefox couvrent les largeurs de 320, 390, 768 et 844 pixels, en portrait et en paysage, ainsi que le retour à une fenêtre de bureau.
 
-Les données restent locales au navigateur de chaque appareil. Pour retrouver son budget sur un téléphone, importer le CSV bancaire et le fichier d’annotations exportés depuis l’autre appareil. Il n’y a pas de synchronisation automatique entre appareils.
+Les données sont stockées dans le navigateur de chaque appareil. Pour retrouver ton budget sur un téléphone, transfère le fichier produit par **Sauvegarder le budget**, puis sélectionne-le avec **Restaurer le budget**.

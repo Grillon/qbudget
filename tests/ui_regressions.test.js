@@ -21,10 +21,28 @@ function environment(model={rows:[],notes:{},references:{},rules:{},accounts:[],
  vm.createContext(context);return {context,get};
 }
 function loadFunctions(context){vm.runInContext(section(ui,'function initModel()','function accounts()'),context)}
+test('import du classement seul : annulation puis confirmation via le champ de fichier',async()=>{
+ const model={rows:[{id:'m',manual:true,amount:-42}],notes:{m:{tags:['avant']}},references:{},rules:{},tagCategories:tags.defaults()};
+ const {context,get}=environment(model);
+ let saves=0;
+ Object.assign(context,{confirm:()=>false,save:()=>{saves++;return true},download(){},resetLabelAssociationEditor(){}});
+ vm.runInContext(section(ui," $('exportClassification').onclick","function download("),context);
+ const json=annotations.exportClassification({...model,notes:{m:{tags:['après']}}});
+ const target={files:[{text:async()=>json}],value:'classement.json'};
+ await get('classificationFile').onchange({target});
+ assert.equal(saves,0);assert.strictEqual(context.model,model);assert.equal(target.value,'');
+ context.confirm=()=>true;
+ const added={id:'nouvelle',manual:true,amount:20};
+ target.files[0].text=async()=>{context.model={...model,rows:[...model.rows,added]};return json};
+ await get('classificationFile').onchange({target});
+ assert.equal(saves,1);assert.deepEqual(context.model.rows,[...model.rows,added]);
+ assert.deepEqual(engine.manualTagsFor(context.model,model.rows[0]),['après']);
+ assert.match(get('editorStatus').textContent,/1 opération\(s\) reconnue/);
+});
 test('stockage indisponible : avertissement distinct persistant et modèle exportable',()=>{
  const {context,get}=environment();context.localStorage={setItem(){throw Error('quota')},getItem(){return null}};
  loadFunctions(context);assert.equal(vm.runInContext('save()',context),false);
- vm.runInContext(section(ui,'function render(){','// Prévisualisation isolée'),Object.assign(context,{renderBankMatches(){},renderRecurrenceBacklog(){},renderTransferBacklog(){},renderTagCategories(){},editorApi:null,accounts:()=>[]}));
+ vm.runInContext(section(ui,'function render(){','// Prévisualisation isolée'),Object.assign(context,{activeView:'editor',editorPage:'journal',refreshForecastDates(){},renderBankMatches(){},renderTransferBacklog(){},editorApi:null,accounts:()=>[]}));
  vm.runInContext('render()',context);
  assert.equal(get('storageWarning').hidden,false);assert.match(get('storageWarning').textContent,/stockage|en mémoire/);
  assert.deepEqual(annotations.exportObject(context.model).manualRows,[]);
@@ -61,7 +79,7 @@ test('résumé : prévision et points de courbe viennent du moteur avec ses arro
  const m={rows:[1,2,3].map(v=>({id:String(v),bank:'BPS',date:'2026-11-0'+v,desc:'prévue',amount:0.1,nature:'planned'})),references:{BPS:{date:'2026-10-25',balance:0}},rules:{},accounts:[],excludedAccounts:[]};
  const {context,get}=environment(m);get('asof').value='2026-10-25';get('horizon').value='2026-11-30';let projected;
  Object.assign(context,{aggregateRows:()=>m.rows,historicBalance:()=>0,recurrenceEvents:()=>engine.recurrenceEvents(m,'2026-10-25','2026-11-30'),addMonths:()=>'',asDate:s=>new Date(s),dateStr:d=>d.toISOString().slice(0,10),QBudgetHistoryPlot:{points:()=>[]},drawChart:(past,future)=>{projected=future},renderVisuals(){}});
- vm.runInContext(section(ui,'function renderSummary(){','function clearBulkSelection()'),context);context.renderSummary();
+ vm.runInContext(section(ui,'const shortDate=','function clearBulkSelection()'),context);context.renderSummary();
  const forecast=engine.forecast(m,'2026-10-25','2026-11-30');assert.equal(get('projection').textContent,String(forecast.closing));assert.equal(projected.at(-1).v,forecast.closing);
 });
 test('dashboard : une date prévue antérieure à la consultation est refusée avant mutation',()=>{
@@ -79,7 +97,7 @@ test('transferts : un statut par proposition et contexte frais après mutation d
  let calls=0;const contexts=[];
  context.QBudgetTransfers={status(model,c,read){calls++;contexts.push(read);return c.evidence.every(e=>model.notes[read.rowsById.get(e.id).id]?.tags?.includes('transfert_intercomptes'))?'validated':'pending'}};
  get('editorScreen').hidden=true;
- vm.runInContext(section(ui,'function renderTransferBacklog(){',"$('detectTransfers').onclick="),context);
+ vm.runInContext(section(ui,'function renderTransferBacklog(){',"$('editorDetectTransfers').onclick="),context);
  context.renderTransferBacklog();assert.equal(get('transferBacklogCount').textContent,1);assert.equal(calls,1);
  context.model.notes.out={tags:['transfert_intercomptes']};context.model.notes.in={tags:['transfert_intercomptes']};
  context.renderTransferBacklog();assert.equal(get('transferBacklogCount').textContent,0);assert.equal(calls,2);assert.notStrictEqual(contexts[0],contexts[1]);
@@ -101,4 +119,33 @@ test('horizon UI : fin du mois cible conservée, distincte du mois anniversaire 
  assert.equal(context.addMonths('2028-01-31',1),'2028-02-29');
  assert.equal(engine.addMonths('2026-11-11',1),'2026-12-11');
  assert.equal(engine.addMonths('2027-01-31',1),'2027-02-28');
+});
+test('prévision : dernière date bancaire du périmètre, reprise après import et date manuelle conservée',()=>{
+ const {context,get}=environment();
+ const row=(bank,date,amount,extra)=>({bank,date,amount,...extra});
+ context.model.rows=[
+  row('A','2026-09-10',200),row('A','2026-09-08',-10),
+  row('B','2026-10-19',-10),row('Hors cumul','2026-12-10',300),
+  row('A','2026-12-01',100,{manual:true}),row('A','2026-12-04',0),
+  row('A','2027-01-02',-12,{forecast:true}),row('A','2026-10-05',-12,{nature:'planned'})
+ ];
+ context.model.excludedAccounts=['Hors cumul'];
+ Object.assign(context,{followBankDate:true,horizonMode:'month-end',updateHorizonShortcuts(){}});
+ vm.runInContext(section(ui,'function addMonths(iso,n){','function plotLayout('),context);
+ context.refreshForecastDates();
+ assert.equal(get('asof').value,'2026-10-19');
+ assert.equal(get('horizon').value,'2026-11-30');
+ context.selected='A';context.horizonMode=3;context.refreshForecastDates();
+ assert.equal(get('asof').value,'2026-09-10');
+ assert.equal(get('horizon').value,'2026-12-10');
+ context.model.rows.push(row('A','2026-09-30',-20));context.refreshForecastDates();
+ assert.equal(get('asof').value,'2026-09-30');
+ assert.equal(get('horizon').value,'2026-12-30');
+ context.followBankDate=false;get('asof').value='2026-08-03';context.refreshForecastDates();
+ assert.equal(get('asof').value,'2026-08-03');
+ assert.equal(get('useBankDate').hidden,false);
+ context.followBankDate=true;context.selected='Hors cumul';context.refreshForecastDates();
+ assert.equal(get('asof').value,'2026-12-10');
+ context.selected='Sans relevé';context.refreshForecastDates();
+ assert.equal(get('asof').value,context.today);
 });

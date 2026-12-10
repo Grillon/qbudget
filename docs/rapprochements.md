@@ -10,7 +10,7 @@ Le bandeau indique les rapprochements en attente. Le bouton **Voir les rapproche
 
 Les lignes importées restent comptées normalement dans les calculs financiers. Les statistiques par tags peuvent évoluer après rattachement des annotations ; le bandeau rappelle cette limite. Aucune ligne n’est fusionnée ou supprimée lors du traitement.
 
-La liste et les décisions sont conservées dans le navigateur et dans **Exporter les annotations JSON**, avec le registre d’identités. Un rechargement de page ne redemande pas de choix. Des lignes à nouveau indiscernables dans un autre relevé peuvent produire un nouveau dossier : l’ordre du CSV ne sert jamais à décider quels tags reprendre.
+La liste et les décisions sont conservées dans le navigateur et dans **Exporter annotations et saisies**, avec le registre d’identités. Un rechargement de page ne redemande pas de choix. Des lignes à nouveau indiscernables dans un autre relevé peuvent produire un nouveau dossier : l’ordre du CSV ne sert jamais à décider quels tags reprendre.
 
 Un import partiel conserve les annotations des opérations absentes. Les dossiers provisoires absents et sans annotation sont remplacés par ceux du nouvel import, pour éviter une accumulation de dossiers inutiles. Un dossier absent contenant des annotations manuelles reste consultable et est signalé comme tel.
 
@@ -22,4 +22,4 @@ Le CLI garde son comportement strict lorsqu’un CSV ambigu ne permet pas de ret
 2. Sur les deux lignes **Courses**, saisir respectivement les tags manuels `premier` et `second`.
 3. Importer `examples/rapprochements-ambigus.csv`. L’import se termine avec ses trois lignes ; le bandeau annonce deux rapprochements à traiter.
 4. Recharger la page : la liste est toujours disponible. Ouvrir les rapprochements et sélectionner l’ancienne opération voulue pour reprendre ses tags, ou confirmer une ligne distincte.
-5. Exporter les annotations JSON pour conserver aussi cette liste et les décisions prises.
+5. Dans **Options avancées**, utiliser **Exporter annotations et saisies** pour conserver aussi cette liste et les décisions prises.

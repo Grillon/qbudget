@@ -32,7 +32,7 @@ test('tags multiples ET/OU : même filtre sur opérations et prévisions',()=>{
 
 test('impact ne change ni le solde ni les données ; double dépense remboursement reste en attente',()=>{
  const m=example(),before=JSON.stringify(m),balance=e.forecast(m,at,until),
- effect=e.filteredImpact(m,{at,until,startDate:'2026-09-01',filter:{tags:['SASU']}});
+ effect=e.filteredImpact(m,{at,until,startDate:'2026-09-01',filter:{tags:['SASU','enCoursDeCreation']}});
  assert.equal(JSON.stringify(m),before);
  assert.deepEqual(e.forecast(m,at,until),balance);
  assert.equal(effect.actualCount,0);assert.equal(effect.futureCount,0);
@@ -46,9 +46,9 @@ test('impact réalisé : dépenses négatives, et compte hors cumul absent',()=>
  const effect=e.filteredImpact(m,{at,until,startDate:'2026-09-01',filter:{search:'Restaurant fictif'},includeRecurrences:false});
  assert.equal(effect.futureCount,0);
  assert.ok(effect.actualCount>=0);
- // Rechercher précisément l'identifiant libellé, sans présumer du contenu du CSV.
+ // La recherche trouve le libellé « Essence » et les écritures Carburant portant ce tag.
  const keyword='Essence';
- const source=m.rows.filter(r=>r.date>'2026-09-01'&&r.date<=at&&r.nature!=='planned'&&r.desc.toLocaleLowerCase('fr').includes(keyword.toLocaleLowerCase('fr')));
+ const source=m.rows.filter(r=>r.date>'2026-09-01'&&r.date<=at&&r.nature!=='planned'&&(r.desc==='Carburant'||r.desc.startsWith(keyword)));
  assert.ok(source.length>0);
  const fuel=e.filteredImpact(m,{at,until,startDate:'2026-09-01',filter:{search:keyword},includeRecurrences:false});
  near(fuel.opening,source.filter(x=>e.includedAccountNames(m).includes(x.bank)).reduce((sum,r)=>sum+r.amount,0));
@@ -94,5 +94,5 @@ test('interface : filtres reliés, tracé analytique sur axe secondaire, balance
  assert.match(html,/yaxis:'y2'/);
  assert.match(html,/overlaying:'y'/);
  assert.match(html,/QBudgetEngine\.hasOperationFilter\(operationFilter\(\)\)/);
- assert.match(html,/renderRows\(\);renderSummary\(\)/);
+ assert.match(html,/if\(analysisPage==='rows'\)renderRows\(\);\s*else renderVisuals\(\)/);
 });

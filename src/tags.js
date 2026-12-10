@@ -5,7 +5,7 @@
  root.QBudgetTags=api;
 })(typeof globalThis!=='undefined'?globalThis:this,function(root){
  'use strict';
- const version='0.20.4',defaultsVersion=3;
+ const version='0.21.0',defaultsVersion=3;
  // Dictionnaire d’exploration ; le schéma reste en version 1.
  const defaultData=[
   {name:'Entité',tags:['Micro','SASU','Perso','exploration'],source:'tags'},
@@ -141,7 +141,55 @@
   }
   const changed=JSON.stringify(tags)!==JSON.stringify(before);
   if(changed)model.notes={...model.notes,[id]:{...(model.notes?.[id]||{}),tags,tag:tags[0]||''}};
+  const poste=categories.find(category=>category.name==='Poste'&&category.source==='tags');
+  const values=poste?engine.tagsByCategory(model,row,poste):[];
+  const remembered=Object.fromEntries(Object.entries(choices).filter(([name])=>name!=='Poste'));
+  if(changed&&values.length===1&&Object.keys(remembered).length){
+   const key=fold(values[0]),previous=model.retagChoicesByPoste||{};
+   model.retagChoicesByPoste={...previous,[key]:{...previous[key],...remembered}};
+  }
   return {changed};
+ }
+ function retagGroup(model,ids,choices){
+  const updated={...model};
+  for(const id of ids){
+   try{retagOperation(updated,id,choices)}
+   catch(error){
+    const row=model.rows.find(item=>item.id===id);
+    throw Error((row?.desc||id)+' : '+error.message);
+   }
+  }
+  if(updated.notes!==model.notes)model.notes=updated.notes;
+  if(updated.retagChoicesByPoste!==model.retagChoicesByPoste)model.retagChoicesByPoste=updated.retagChoicesByPoste;
+ }
+ // Affinités métier du dictionnaire d’exploration.
+ const affinitiesByPoste={
+  vetements:{Entité:'Perso',Contexte:'quotidien',Finalité:'finalite_quotidien',Projet:''}
+ };
+ function retagAffinities(model,row,choices,{includeCurrent=false}={}){
+  const engine=root.QBudgetEngine||(typeof require==='function'?require('./engine.js'):null);
+  const categories=(model.tagCategories||[]).filter(category=>category.source!=='type');
+  const poste=categories.find(category=>category.name==='Poste');
+  const suggestions=new Map();
+  if(!poste)return suggestions;
+  const values=Object.hasOwn(choices,poste.name)?[choices[poste.name]]:engine.tagsByCategory(model,row,poste);
+  if(values.length!==1)return suggestions;
+  const key=values[0].toLocaleLowerCase('fr');
+  const rule={...(Object.hasOwn(affinitiesByPoste,key)?affinitiesByPoste[key]:{}),...model.retagChoicesByPoste?.[key]};
+  if(!Object.keys(rule).length)return suggestions;
+  const automatic=new Set(engine.automaticTagsFor(model,row).map(tag=>tag.toLocaleLowerCase('fr')));
+  for(const category of categories){
+   if(!Object.hasOwn(rule,category.name)||Object.hasOwn(choices,category.name))continue;
+   const value=rule[category.name];
+   if(typeof value!=='string')continue;
+   const tag=value===''?'':category.tags.find(option=>option.toLocaleLowerCase('fr')===value.toLocaleLowerCase('fr'));
+   if(tag===undefined)continue;
+   if(category.tags.some(value=>automatic.has(value.toLocaleLowerCase('fr'))))continue;
+   const current=engine.tagsByCategory(model,row,category);
+   if(!includeCurrent&&(tag?current.length===1&&current[0].toLocaleLowerCase('fr')===tag.toLocaleLowerCase('fr'):!current.length))continue;
+   suggestions.set(category.name,tag);
+  }
+  return suggestions;
  }
  // API historique : conserve la validation d'un seul tag.
  function addTag(model,ids,tag){
@@ -196,5 +244,5 @@
   if(changes.length){const notes={...model.notes};for(const {id,note} of changes){if(note===null)delete notes[id];else notes[id]=note}model.notes=notes}
   return result;
  }
- return Object.freeze({version,defaultsVersion,defaults,upgradeCategories,normalizePersonalTag,validate,exportJson,parseJson,retagOperation,moveCategory,parseTagList,addTag,addTags,removeTag,removeTagPreview,withoutTag});
+ return Object.freeze({version,defaultsVersion,defaults,upgradeCategories,normalizePersonalTag,validate,exportJson,parseJson,retagOperation,retagGroup,retagAffinities,moveCategory,parseTagList,addTag,addTags,removeTag,removeTagPreview,withoutTag});
 });

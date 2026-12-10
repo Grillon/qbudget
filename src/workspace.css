@@ -1,0 +1,439 @@
+/* Navigation, scope and actions shared by the budget workspaces. */
+:root {
+  --workspace-ink: #172945;
+  --workspace-blue: #1d527e;
+  --workspace-highlight: #e8f2f8;
+  --workspace-line: #d7e2eb;
+  --workspace-muted: #52677b;
+}
+
+.workspace-nav {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: #f9fbfd;
+  border-bottom: 1px solid var(--workspace-line);
+}
+
+.workspace-nav .main-tabs {
+  position: static;
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 8px clamp(12px, 3vw, 34px);
+  gap: 6px;
+  background: transparent;
+  border-bottom: 0;
+}
+
+.workspace-nav .main-tabs button {
+  background: transparent;
+  border-color: transparent;
+  color: var(--workspace-muted);
+  font-size: 14px;
+  padding: 8px 14px;
+}
+
+.workspace-nav .main-tabs button[aria-selected="true"],
+.workspace-nav .main-tabs button[aria-current="page"] {
+  background: var(--workspace-highlight);
+  border-color: #b7d4e5;
+  color: var(--workspace-blue);
+}
+
+.workspace-nav .main-tabs button:hover,
+.workspace-tab:hover,
+.workspace-shortcuts button:hover {
+  background: var(--workspace-highlight);
+  color: var(--workspace-blue);
+}
+
+.workspace-nav button:focus-visible,
+.workspace-tabs button:focus-visible,
+.workspace-context button:focus-visible,
+.workspace-actions button:focus-visible,
+.workspace-dialog button:focus-visible {
+  outline: 2px solid #23699c;
+  outline-offset: 3px;
+}
+
+.workspace-context {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px 16px;
+  padding: 12px 14px;
+  margin: 0 0 12px;
+  background: #fff;
+  border: 1px solid var(--workspace-line);
+  border-radius: 12px;
+}
+
+.workspace-context .workspace-fields {
+  flex: 1 1 450px;
+  width: auto;
+  display: grid;
+  grid-template-columns: minmax(140px, 1.4fr) repeat(2, minmax(125px, 1fr)) auto;
+  gap: 8px;
+}
+
+.workspace-fields .field {
+  min-width: 0;
+  gap: 4px;
+  color: var(--workspace-muted);
+}
+
+.workspace-fields .field input,
+.workspace-fields .field select {
+  width: 100%;
+}
+
+.workspace-shortcuts,
+.workspace-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.workspace-shortcuts button {
+  min-height: 36px;
+  padding: 7px 10px;
+  border: 1px solid var(--workspace-line);
+  background: #f6f9fc;
+  color: var(--workspace-blue);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.workspace-shortcuts button[aria-pressed="true"] {
+  border-color: #96bed7;
+  background: var(--workspace-highlight);
+}
+
+.workspace-actions {
+  margin: 0 0 12px;
+}
+
+.workspace-actions button {
+  padding: 8px 12px;
+  font-size: 14px;
+}
+
+.workspace-tabs,
+.operation-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 12px;
+}
+
+.workspace-tab {
+  background: #fff;
+  border: 1px solid var(--workspace-line);
+  color: var(--workspace-ink);
+  border-radius: 999px;
+  padding: 7px 13px;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.workspace-tab[aria-pressed="true"] {
+  background: var(--workspace-blue);
+  border-color: var(--workspace-blue);
+  color: #fff;
+}
+
+/* Pilotage. Keep the most useful numbers together above the balance and agenda. */
+#dashboard > .pilot-stat {
+  grid-column: span 4;
+  align-self: stretch;
+  padding: 14px 16px;
+  background: linear-gradient(160deg, #f8fbfd, #fff 60%);
+  border-color: var(--workspace-line);
+}
+
+.pilot-stat small {
+  display: block;
+  color: var(--workspace-muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.pilot-stat small:first-child {
+  font-weight: 700;
+}
+
+.pilot-stat .stat {
+  margin: 4px 0 5px;
+  color: var(--workspace-ink);
+  font-size: clamp(20px, 2.5vw, 34px);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -.025em;
+  line-height: 1.15;
+}
+
+.pilot-stat .stat.minus,
+.pilot-stat .stat.is-negative {
+  color: #a2253b;
+}
+
+#dashboard > .pilot-chart {
+  grid-column: span 8;
+}
+
+#dashboard > .pilot-agenda {
+  grid-column: span 4;
+}
+
+.pilot-chart h2,
+.pilot-agenda h2 {
+  margin: 0 0 8px;
+  color: var(--workspace-ink);
+}
+
+.pilot-chart .section,
+.pilot-agenda .section {
+  margin-bottom: 8px;
+}
+
+#agendaList {
+  list-style: none;
+  padding: 0;
+  margin: 7px 0 0;
+}
+
+.agenda-item {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid #e6edf3;
+}
+
+.agenda-item:last-child {
+  border-bottom: 0;
+}
+
+.agenda-detail {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.agenda-detail strong,
+.agenda-detail small {
+  display: block;
+}
+
+.agenda-detail small {
+  margin-top: 3px;
+  color: var(--workspace-muted);
+  font-size: 12px;
+}
+
+.agenda-amount {
+  padding-top: 1px;
+  font-size: 14px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Exploration and operations. */
+.analysis-filters {
+  margin: 0 0 12px;
+  padding: 11px 14px;
+  background: #fff;
+  border: 1px solid var(--workspace-line);
+  border-radius: 12px;
+}
+
+.analysis-filters .workspace-fields,
+.workspace-dialog .filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+  gap: 8px;
+}
+
+.analysis-filters > .workspace-fields {
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+}
+
+.analysis-filters details {
+  margin-top: 6px;
+}
+
+.analysis-filters details summary {
+  width: fit-content;
+  color: var(--workspace-blue);
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 650;
+  padding: 7px 0;
+}
+
+.analysis-filters details[open] .filters {
+  margin: 7px 0 0;
+}
+
+.analysis-expenses .workspace-tabs {
+  margin-top: 8px;
+  margin-bottom: 8px;
+}
+
+#editorTools {
+  margin: 8px 0 12px;
+  background: #fff;
+  border: 1px solid var(--workspace-line);
+  border-radius: 10px;
+}
+
+#editorTools > summary {
+  padding: 9px 12px;
+  color: var(--workspace-blue);
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+#editorTools[open] > summary {
+  border-bottom: 1px solid var(--workspace-line);
+}
+
+#editorTools > :not(summary) {
+  margin: 10px 12px;
+}
+
+.workspace-dialog {
+  width: min(620px, calc(100vw - 24px));
+  max-width: 100%;
+  max-height: calc(100dvh - 24px);
+  padding: 18px;
+  border: 1px solid var(--workspace-line);
+  border-radius: 14px;
+  color: var(--workspace-ink);
+  box-shadow: 0 16px 70px #11243e40;
+}
+
+.workspace-dialog::backdrop {
+  background: #17294566;
+}
+
+.workspace-dialog h2 {
+  margin: 0;
+}
+
+.workspace-dialog .filters {
+  margin-top: 12px;
+}
+
+.workspace-dialog .filters > button {
+  justify-self: start;
+  align-self: end;
+}
+
+@media (max-width: 1050px) {
+  #dashboard > .pilot-chart,
+  #dashboard > .pilot-agenda {
+    grid-column: span 12;
+  }
+}
+
+@media (max-width: 900px) {
+  .workspace-nav .main-tabs button,
+  .workspace-shortcuts button {
+    min-height: 44px;
+  }
+
+  .workspace-context .workspace-fields {
+    flex-basis: 100%;
+    grid-template-columns: minmax(140px, 1.4fr) repeat(2, minmax(125px, 1fr));
+  }
+
+  .workspace-context .workspace-shortcuts {
+    grid-column: 1 / -1;
+  }
+
+  .workspace-actions button {
+    flex: 1 1 120px;
+  }
+
+  #editorTools > summary {
+    padding: 11px 12px;
+  }
+}
+
+@media (max-width: 560px) {
+  .workspace-nav .main-tabs {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px;
+    padding: 4px 8px;
+  }
+
+  .workspace-nav .main-tabs button {
+    min-width: 0;
+    padding: 6px 2px;
+    font-size: 13px;
+  }
+
+  .workspace-context {
+    gap: 7px;
+    padding: 8px;
+  }
+
+  .workspace-context .workspace-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .workspace-fields .field:has(#account) {
+    grid-column: span 2;
+  }
+
+  .workspace-shortcuts {
+    width: 100%;
+  }
+
+  .workspace-shortcuts button {
+    flex: 1 1 0;
+  }
+
+  #dashboard > .pilot-stat {
+    grid-column: span 6;
+    padding: 10px;
+  }
+
+  #dashboard > .pilot-stat:has(#minBalance) {
+    grid-column: span 12;
+  }
+
+  .workspace-dialog {
+    padding: 12px;
+  }
+}
+
+#dashboard > #warning {
+  grid-column: 1 / -1;
+  display: block;
+}
+
+#dashboard .plot {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+}
+
+#dashboard .layout-tools {
+  display: none;
+}
+
+.layout-editing #dashboard .layout-tools {
+  display: flex;
+}
+
+#dashboard h2,
+#editorJournal h2 {
+  scroll-margin-top: 72px;
+}

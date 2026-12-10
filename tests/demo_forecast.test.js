@@ -4,6 +4,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
 const e=require('../src/engine.js');
+const tags=require('../src/tags.js');
 const dir=path.join(__dirname,'fixtures');
 const csv=e.readCsv(fs.readFileSync(path.join(dir,'life_2026_operations.csv'),'utf8'));
 const annotations=JSON.parse(fs.readFileSync(path.join(dir,'life_2026_annotations.json'),'utf8'));
@@ -16,10 +17,40 @@ test('démo : Qonto distinct avec référence et trois dépenses personnelles r�
  assert.deepEqual(m.references.Qonto,{date:at,balance:0});
  for(const [id,bank,amount] of [['PERSO-ESSENCE','BPS',-68.4],['PERSO-PEAGE','BPS',-28.1],['PERSO-RESTO','Revolut',-42.5]]){
   const r=byId(m,id);assert.equal(r.bank,bank);assert.equal(r.amount,amount);assert.equal(r.nature,'actual');assert.equal(e.isFloating(r),false);
-  assert.ok(r.date<=at);assert.ok(e.tagsFor(m,r).includes('personnel'));
+  assert.ok(r.date<=at);assert.ok(e.tagsFor(m,r).includes('Perso'));
  }
  assert.equal(m.rows.filter(r=>r.manual).length,7);
  assert.deepEqual(e.check(m),{ok:true,errors:[],warnings:[]});
+});
+test('démo : les huit catégories sont illustrées et chaque dépense a un classement cohérent',()=>{
+ const m=demo(),categories=tags.defaults();
+ const expenses=m.rows.filter(r=>r.amount<0&&!e.isFloating(r));
+ const values=(row,name)=>e.tagsByCategory(m,row,categories.find(c=>c.name===name));
+ for(const category of categories){
+  assert.ok(expenses.some(row=>e.tagsByCategory(m,row,category).length),category.name);
+  assert.ok(m.rows.every(row=>e.tagsByCategory(m,row,category).length<=1),category.name);
+ }
+ for(const row of expenses){
+  for(const name of ['Entité','Poste','Contexte','Finalité','Périodicité','Variabilité']){
+   assert.equal(values(row,name).length,1,`${row.desc} · ${name}`);
+  }
+ }
+ const groceries=expenses.filter(r=>r.desc==='Supermarché');
+ assert.equal(groceries.length,24);
+ for(const row of groceries){
+  assert.deepEqual(values(row,'Entité'),['Perso']);
+  assert.deepEqual(values(row,'Poste'),['courses']);
+  assert.deepEqual(values(row,'Contexte'),['quotidien']);
+  assert.deepEqual(values(row,'Finalité'),['finalite_quotidien']);
+  assert.deepEqual(values(row,'Projet'),[]);
+ }
+ assert.deepEqual([...new Set(expenses.flatMap(row=>values(row,'Projet')))].sort(),['levelup','microbudget','qbudget']);
+ for(const row of expenses.filter(r=>values(r,'Projet').length)){
+  assert.deepEqual(values(row,'Finalité'),['activité professionnelle']);
+  assert.deepEqual(values(row,'Contexte'),['mission']);
+ }
+ assert.deepEqual(values(expenses.find(r=>r.desc==='Netflix'),'Périodicité'),['Récurrent']);
+ assert.deepEqual(values(groceries[0],'Périodicité'),['Ponctuel']);
 });
 test('démo : IK et restaurant 2 contreparties chacune, flottantes et non comptabilisées',()=>{
  const m=demo();

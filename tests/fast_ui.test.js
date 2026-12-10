@@ -35,8 +35,12 @@ test('courbe rapide : opérations simultanées, montants réels, valeur d’ouve
  assert.deepEqual(history.points(rows,['2026-01-02'],null),[]);
 });
 test('vues séparées : aucun rendu de Plotly depuis l’éditeur et aucune reconstructions de l’éditeur pendant save',()=>{
- assert.match(ui,/if\(!\$\('editorScreen'\)\.hidden\)\{renderTagCategories\(\);editorApi\?\.render\(\)\}/);
- assert.match(ui,/else\{renderAccounts\(\);renderSummary\(\);renderRows\(\);renderPending\(\);renderRules\(\)\}/);
+ const render=ui.slice(ui.indexOf('function render(){'),ui.indexOf('// Prévisualisation isolée'));
+ const editorBranch=render.slice(render.indexOf("if(activeView==='editor')"),render.indexOf('renderAccounts()'));
+ assert.match(editorBranch,/editorApi\?\.render\(\)/);
+ assert.doesNotMatch(editorBranch,/renderSummary|renderVisuals/);
+ assert.match(render,/if\(activeView==='pilotage'\)renderPilotDetails\(renderSummary\(\)\)/);
+ assert.match(render,/if\(analysisPage==='rows'\)renderRows\(\);\s*else renderVisuals\(\)/);
  const save=ui.slice(ui.indexOf('function save()'),ui.indexOf('function load()'));
  assert.doesNotMatch(save,/editorApi\?\.render/);
  assert.match(ui,/QBudgetHistoryPlot\.points\(history,/);

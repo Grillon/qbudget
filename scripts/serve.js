@@ -4,14 +4,14 @@ const http=require('node:http');
 const fs=require('node:fs');
 const path=require('node:path');
 const root=path.resolve(__dirname,'..');
-const mime={'.html':'text/html; charset=utf-8','.js':'application/javascript; charset=utf-8','.json':'application/json; charset=utf-8','.csv':'text/csv; charset=utf-8','.md':'text/plain; charset=utf-8'};
+const mime={'.html':'text/html; charset=utf-8','.js':'application/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json; charset=utf-8','.csv':'text/csv; charset=utf-8','.md':'text/plain; charset=utf-8'};
 function startServer({directory=root,port=8000}={}){
  const base=fs.realpathSync(directory);
  const server=http.createServer((request,response)=>{
   try{
    let pathname=decodeURIComponent(new URL(request.url,'http://localhost').pathname);
    if(pathname==='/'||pathname==='/dev/')pathname+='index.html';
-   if(!/^\/(?:dev\/)?(?:index\.html|plotly\.min\.js|src\/[\w.-]+\.js|examples\/[\w.-]+\.(?:csv|json)|docs\/[\w.-]+\.md)$/.test(pathname))throw Error('Not found');
+   if(!/^\/(?:dev\/)?(?:index\.html|plotly\.min\.js|src\/[\w.-]+\.(?:js|css)|examples\/[\w.-]+\.(?:csv|json)|docs\/[\w.-]+\.md)$/.test(pathname))throw Error('Not found');
    const file=fs.realpathSync(path.join(base,pathname.slice(1)));
    if(!file.startsWith(base+path.sep)||!fs.statSync(file).isFile())throw Error('Not found');
    response.writeHead(200,{'Content-Type':mime[path.extname(file)]||'application/octet-stream','Cache-Control':'no-store'});

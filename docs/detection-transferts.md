@@ -19,7 +19,7 @@ Il n’existe aucun état « validé » indépendant des tags :
 
 **Ignorer** conserve une décision de ne pas proposer cette paire à chaque scan. **Réexaminer** permet de revenir sur cette décision. Une paire ignorée reste ignorée tant qu’elle n’a pas été réexaminée ; l’ajout effectif du tag sur les deux lignes est néanmoins reconnu comme un classement.
 
-Les propositions, les opérations observées et les décisions d’ignorer sont incluses dans **Exporter les annotations JSON** (`transferBacklog`). Les tags sont sauvegardés dans les notes habituelles. Les anciens fichiers restent compatibles. Les imports partiels conservent le backlog et les annotations sans réintroduire de lignes absentes ; une paire indisponible ne peut pas être taguée depuis le backlog.
+Les propositions, les opérations observées et les décisions d’ignorer sont incluses dans **Exporter annotations et saisies** (`transferBacklog`). Les tags sont sauvegardés dans les notes habituelles. Les anciens fichiers restent compatibles. Les imports partiels conservent le backlog et les annotations sans réintroduire de lignes absentes ; une paire indisponible ne peut pas être taguée depuis le backlog.
 
 ## Effets et limites
 

@@ -12,6 +12,6 @@ Les autres tags et annotations sont conservés, notamment les liens de récurren
 
 Les tags issus d’une **association de libellés** restent automatiques. L’aperçu et le résultat indiquent sur combien d’opérations le tag restera affiché par association. Pour changer ce classement, modifier ou supprimer l’association dans son panneau. Les valeurs affichées à partir du **type** (Récurrent/Ponctuel) restent également gérées par ce réglage.
 
-Le retrait est enregistré dans le navigateur. **Exporter les annotations JSON** sauvegarde la correction, avec le même format que les versions précédentes.
+Le retrait est enregistré dans le navigateur. **Exporter le classement** permet de conserver la correction dans un fichier.
 
 Depuis la version 0.19.8, ce même champ permet aussi d’**ajouter plusieurs tags** en une fois : `SASU, IK, mission`. Les virgules séparent les tags ; les espaces et éléments vides sont ignorés, les doublons sont évités sans tenir compte de la casse. Seuls les tags manquants sont ajoutés et les autres annotations sont conservées. Les compteurs indiquent les opérations modifiées, et non le nombre de tags ajoutés. Le retrait reste limité à un tag à la fois.

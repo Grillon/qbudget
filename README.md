@@ -1,8 +1,8 @@
-# qbudget V0.20.8 — Pilotage financier local
+# qbudget V0.21.0 — Pilotage financier local
 
 qbudget aide à explorer ses finances par les tags, suivre ses soldes, anticiper sa trésorerie et comparer des scénarios. Les opérations flottantes, prévisions et classifications restent souples. Les données sont locales ; aucun service ne reçoit les relevés.
 
-**0.20.8 :** sauvegarde complète réimportable en un fichier, avec les opérations bancaires, les saisies manuelles (réalisées, prévues et flottantes) et toutes les annotations. L’export séparé des annotations reste disponible ; le rapprochement automatique des récurrences reste retiré.
+**0.21.0** regroupe le pilotage, les analyses, les opérations et les réglages en quatre espaces. Le tableau de pilotage affiche le point bas prévu et les prochaines échéances. Le classement peut s’échanger séparément du budget, et le retagage assisté peut appliquer un choix à une sélection entière.
 
 [Notes de version et récapitulatif des évolutions](RELEASE_NOTES.md) · [Historique détaillé](CHANGELOG.md).
 
@@ -18,17 +18,24 @@ Ouvrir <http://127.0.0.1:8000/>. Le serveur n’expose que les fichiers de l’a
 
 Versions en ligne : [principale](https://grillon.github.io/qbudget/) et [développement](https://grillon.github.io/qbudget/dev/). Les données navigateur des deux versions sont séparées. [Publication Pages](docs/pages.md).
 
+## Se repérer
+
+- **Pilotage** rassemble le solde, la projection, le point bas et les prochaines échéances. Le départ de la prévision suit par défaut la dernière entrée ou sortie bancaire importée du compte affiché ou du cumul. Une date saisie manuellement peut être remplacée avec **Revenir à la dernière date bancaire**.
+- **Analyses** partage le compte, les dates et les filtres entre **Dépenses**, **Répartition**, **Flux mensuels** et **Écritures**. Cliquer sur une zone de répartition ouvre les écritures correspondantes.
+- **Opérations** donne accès au journal pour rechercher, modifier et retaguer les écritures, ainsi qu’à la liste **À dater** pour traiter les opérations en attente.
+- **Réglages** regroupe **Relevés**, **Comptes**, **Récurrences** et **Classement**.
+
 ## Importer et sauvegarder
 
-Le navigateur accepte les CSV bruts BoursoBank, BPS et Revolut, ou un CSV qbudget déjà normalisé. La configuration des banques vient de `banques.json` ; le module navigateur correspondant est généré depuis ce fichier. La prévisualisation précède l’import des CSV bruts. Une erreur de normalisation interrompt tout le lot.
+Dans **Réglages → Relevés**, le navigateur accepte les CSV bruts BoursoBank, BPS et Revolut, ou un CSV qbudget déjà normalisé. La configuration des banques vient de `banques.json` et le module navigateur correspondant est généré depuis ce fichier. La prévisualisation précède l’import des CSV bruts. Une erreur de normalisation interrompt tout le lot.
 
 Un import CSV remplace les opérations bancaires affichées. Il conserve les opérations manuelles, les annotations et les décisions utiles des lignes absentes. Aucune opération distincte n’est fusionnée automatiquement.
 
-**Exporter sauvegarde complète** produit `qbudget-sauvegarde.json`, qui contient toutes les opérations bancaires chargées, les opérations manuelles et les annotations. **Restaurer sauvegarde complète** réimporte cet ensemble sans CSV, après validation du fichier et confirmation du remplacement du budget local. Réimporter le même fichier ne crée pas de doublons. [Guide des sauvegardes](docs/sauvegardes.md).
+**Sauvegarder le budget** produit `qbudget-sauvegarde.json`, qui contient toutes les opérations bancaires chargées, les opérations manuelles et les annotations. **Restaurer le budget** réimporte cet ensemble sans CSV, après validation du fichier et confirmation du remplacement du budget local. Réimporter le même fichier ne crée pas de doublons. [Guide des sauvegardes](docs/sauvegardes.md).
 
 Les opérations ajoutées manuellement — réalisées, prévues ou flottantes — sont également conservées dans l’export séparé des annotations.
 
-**Exporter mes annotations** sauvegarde les notes, tags, règles, soldes de référence, catégories, associations, opérations manuelles et flottantes, ainsi que les backlogs et décisions. **Exporter annotations pour le CLI** utilise ce même format natif afin de conserver aussi les manuelles. Avec cet export séparé, garder le CSV bancaire et le JSON. La sauvegarde complète contient déjà les opérations bancaires et les annotations.
+**Exporter annotations et saisies** sauvegarde les notes, tags, règles, soldes de référence, catégories, associations, opérations manuelles et flottantes, ainsi que les backlogs et décisions. **Exporter pour le CLI** utilise ce même format natif afin de conserver aussi les manuelles. Avec cet export séparé, garder le CSV bancaire et le JSON. La sauvegarde complète contient déjà les opérations bancaires et les annotations.
 
 Le JSON d’annotations conserve le schéma natif `version:3`. La sauvegarde complète l’englobe avec les opérations bancaires dans le format `qbudget-backup`, version 1. Les anciens fichiers sont acceptés, y compris les anciens exports CLI qui plaçaient les manuelles dans `rows` ; seuls les champs manuels y sont repris, sans remplacer le CSV bancaire. Les champs supplémentaires sont reconnus ou conservés. Un import d’annotations remplace les annotations et manuelles locales après confirmation ; le fichier original sur disque n’est pas réécrit.
 

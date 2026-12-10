@@ -58,9 +58,9 @@ test('éditeur : les annotations orphelines apparaissent sans effacer les réfé
 test('HTML : une seule interface de catégories et deux vues du même produit',()=>{
  const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
  const ui=fs.readFileSync(path.join(root,'src/ui.js'),'utf8');
- for(const id of ['viewDashboard','viewEditor','dashboardScreen','editorScreen','editorDetail','editorCategoriesHost','editorCategoryOverview'])assert.match(html,new RegExp(`id="${id}"`));
+ for(const id of ['viewDashboard','viewAnalysis','viewEditor','viewSettings','dashboardScreen','editorScreen','editorDetail','editorCategoryOverview'])assert.match(html,new RegExp(`id="${id}"`));
  assert.equal((html.match(/id="tagCategoriesCard"/g)||[]).length,1);
- assert.match(ui,/\$\('editorCategoriesHost'\)\.append\(\$\('tagCategoriesCard'\)\)/);
+ assert.match(html,/id="tagCategoriesCard" data-workspace="classification"/);
  assert.match(ui,/QBudgetEditor\.mount\(\{getModel:\(\)=>model/);
  assert.match(ui,/QBudgetAnnotations\.exportJson\(model\)/);
  assert.match(ui,/QBudgetAnnotations\.importInto\(model/);

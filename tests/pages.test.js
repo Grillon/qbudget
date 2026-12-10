@@ -11,7 +11,9 @@ function fixture(){
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'qbudget-pages-'));
  for(const name of ['main','dev']){
   const source=path.join(dir,name);fs.mkdirSync(path.join(source,'src'),{recursive:true});
-  fs.writeFileSync(path.join(source,'index.html'),`<html><body>${name}<script src="./plotly.min.js"></script><script src="./src/ui.js"></script></body></html>`);
+  fs.writeFileSync(path.join(source,'index.html'),`<html><head><link href="./src/workspace.css" rel="stylesheet"></head><body>${name}<script src="./plotly.min.js"></script><script src="./src/ui.js"></script></body></html>`);
+  fs.writeFileSync(path.join(source,'src/workspace.css'),`/* ${name} */`);
+  fs.writeFileSync(path.join(source,'src/not-linked.css'),'NE_PAS_PUBLIER');
   fs.writeFileSync(path.join(source,'plotly.min.js'),'/* vendor */');
   fs.writeFileSync(path.join(source,'src/ui.js'),`const KEY='qbudget-mvp-1',LAYOUT_KEY='qbudget-layout-v1';localStorage.setItem(KEY,'${name}');localStorage.setItem(LAYOUT_KEY,'layout-${name}');`);
   fs.writeFileSync(path.join(source,'.env'),'NE_PAS_PUBLIER');
@@ -31,6 +33,8 @@ test('Pages : racine conservée, aperçu complet et stockage séparé sur la mê
   assert.deepEqual(Object.fromEntries(data),{'qbudget-mvp-1':'main','qbudget-layout-v1':'layout-main','qbudget-dev-mvp-1':'dev','qbudget-dev-layout-v1':'layout-dev'});
   for(const prefix of ['', 'dev/']){
    assert.ok(fs.existsSync(path.join(f.output,prefix,'plotly.min.js')));
+   assert.equal(fs.readFileSync(path.join(f.output,prefix,'src/workspace.css'),'utf8'),prefix?'/* dev */':'/* main */');
+   assert.ok(!fs.existsSync(path.join(f.output,prefix,'src/not-linked.css')));
    assert.ok(!fs.existsSync(path.join(f.output,prefix,'.env')));
    assert.ok(!fs.existsSync(path.join(f.output,prefix,'annotations.json')));
   }
@@ -42,6 +46,9 @@ test('Pages : chemins sortants et liens symboliques refusés',()=>{
  const f=fixture();
  try{
   fs.writeFileSync(path.join(f.dev,'index.html'),'<body><script src="../annotations.json"></script>');
+  assert.throws(()=>buildPages(f.main,f.dev,f.output),/non autorisé/);
+  fs.rmSync(f.output,{recursive:true,force:true});
+  fs.writeFileSync(path.join(f.dev,'index.html'),'<link rel="stylesheet" href="../styles.css">');
   assert.throws(()=>buildPages(f.main,f.dev,f.output),/non autorisé/);
   fs.rmSync(f.output,{recursive:true,force:true});
   fs.writeFileSync(path.join(f.dev,'index.html'),'<body><script src="./src/private.js"></script>');

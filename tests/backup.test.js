@@ -55,8 +55,8 @@ test('sauvegardes invalides refusées intégralement : version, contenu manquant
   b=>b.view.asof='2026-02-30',b=>b.annotations.references.Qonto.balance=null,b=>Object.values(b.annotations.rules)[0].frequency='inconnue',b=>b.annotations.recurrenceBacklog=[{id:'cassée'}]]){
   const b=structuredClone(template);change(b);assert.throws(()=>annotations.importBackup(b,tags));assert.equal(JSON.stringify(original),before);
  }
- assert.throws(()=>annotations.importBackup(annotations.exportObject(original),tags),/Importer mes annotations/);
- assert.throws(()=>annotations.importInto(original,template,tags),/Restaurer sauvegarde complète/);
+ assert.throws(()=>annotations.importBackup(annotations.exportObject(original),tags),/Importer annotations et saisies/);
+ assert.throws(()=>annotations.importInto(original,template,tags),/Restaurer le budget/);
 });
 test('budget vide ou uniquement manuel : sauvegarde et restauration sans fichier bancaire',()=>{
  for(const rows of [[],[{id:'f',manual:true,nature:'planned',bank:'',date:null,desc:'Flottante',amount:-25}]]){
