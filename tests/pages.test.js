@@ -9,7 +9,7 @@ const {buildPages}=require('../scripts/build-pages.js');
 
 function fixture(){
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'qbudget-pages-'));
- for(const name of ['main','dev']){
+ for(const name of ['main','dev','devC']){
   const source=path.join(dir,name);fs.mkdirSync(path.join(source,'src'),{recursive:true});
   fs.writeFileSync(path.join(source,'index.html'),`<html><head><link href="./src/workspace.css" rel="stylesheet"></head><body>${name}<script src="./plotly.min.js"></script><script src="./src/ui.js"></script></body></html>`);
   fs.writeFileSync(path.join(source,'src/workspace.css'),`/* ${name} */`);
@@ -19,7 +19,7 @@ function fixture(){
   fs.writeFileSync(path.join(source,'.env'),'NE_PAS_PUBLIER');
   fs.writeFileSync(path.join(source,'annotations.json'),'NE_PAS_PUBLIER');
  }
- return {dir,main:path.join(dir,'main'),dev:path.join(dir,'dev'),output:path.join(dir,'public')};
+ return {dir,main:path.join(dir,'main'),dev:path.join(dir,'dev'),devC:path.join(dir,'devC'),output:path.join(dir,'public')};
 }
 
 test('Pages : racine conservée, aperçu complet et stockage séparé sur la même origine',()=>{
@@ -65,4 +65,26 @@ test('Pages : ancienne interface avec stockage inline isolée également',()=>{
   assert.match(fs.readFileSync(path.join(f.output,'dev/index.html'),'utf8'),/qbudget-dev-mvp-1/);
   assert.match(fs.readFileSync(path.join(f.output,'dev/index.html'),'utf8'),/qbudget-dev-layout-v1/);
  }finally{fs.rmSync(f.dir,{recursive:true,force:true})}
+});
+
+test('Pages : devC publié dans /devC/ avec son stockage et son bandeau, sans toucher / ni /dev/',()=>{
+ const f=fixture();
+ try{
+  buildPages(f.main,f.dev,f.output,f.devC);
+  assert.equal(fs.readFileSync(path.join(f.output,'index.html'),'utf8'),fs.readFileSync(path.join(f.main,'index.html'),'utf8'));
+  assert.match(fs.readFileSync(path.join(f.output,'dev/index.html'),'utf8'),/Version de développement/);
+  const devC=fs.readFileSync(path.join(f.output,'devC/index.html'),'utf8');
+  assert.match(devC,/Version devC/);assert.match(devC,/href="\.\.\/"/);assert.match(devC,/href="\.\.\/dev\/"/);
+  const data=new Map(),localStorage={setItem:(k,v)=>data.set(k,v)};
+  for(const file of ['src/ui.js','dev/src/ui.js','devC/src/ui.js'])vm.runInNewContext(fs.readFileSync(path.join(f.output,file),'utf8'),{localStorage});
+  assert.deepEqual(Object.fromEntries(data),{'qbudget-mvp-1':'main','qbudget-layout-v1':'layout-main','qbudget-dev-mvp-1':'dev','qbudget-dev-layout-v1':'layout-dev','qbudget-devC-mvp-1':'devC','qbudget-devC-layout-v1':'layout-devC'});
+  assert.equal(fs.readFileSync(path.join(f.output,'devC/src/workspace.css'),'utf8'),'/* devC */');
+  for(const secret of ['.env','annotations.json','src/not-linked.css'])assert.ok(!fs.existsSync(path.join(f.output,'devC',secret)));
+ }finally{fs.rmSync(f.dir,{recursive:true,force:true})}
+});
+
+test('Pages : sans devC, la publication reste limitée à / et /dev/',()=>{
+ const f=fixture();
+ try{buildPages(f.main,f.dev,f.output);assert.ok(!fs.existsSync(path.join(f.output,'devC')))}
+ finally{fs.rmSync(f.dir,{recursive:true,force:true})}
 });

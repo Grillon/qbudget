@@ -138,6 +138,7 @@
   let currentTagReview=null,automaticTagValue=null;
   let selectedKeys=new Set(),selectionAnchor='';
   let retagSession=null,detailOpener=null;
+  let idFilter=null;
   const elt=(tag,text,cls)=>{const e=doc.createElement(tag);if(text!==undefined)e.textContent=String(text);if(cls)e.className=cls;return e};
   function field(parent,label,value,type='text',opts={}){
    const wrap=elt('label',undefined,'editor-field'),name=elt('span',label),input=elt(type==='select'?'select':type==='textarea'?'textarea':'input');
@@ -413,7 +414,7 @@
    const tag=input.value.trim(),term=byId('editorSearch').value.trim();
    byId('editorSelectedCount').textContent=`${count} opération(s) sélectionnée(s)`;
    byId('editorApplySelectedTag').disabled=!count||!tag||!!byId('editorSearchError').textContent;
-   byId('editorApplyTag').disabled=!matchingEditableIds.length||!(term||tagFilterActive()||['editorAmountMin','editorAmountMax','editorDateFrom','editorDateTo'].some(id=>byId(id).value.trim()))||!!byId('editorSearchError').textContent||!tag;
+   byId('editorApplyTag').disabled=!matchingEditableIds.length||!(term||idFilter||tagFilterActive()||['editorAmountMin','editorAmountMax','editorDateFrom','editorDateTo'].some(id=>byId(id).value.trim()))||!!byId('editorSearchError').textContent||!tag;
    byId('editorRemoveSelectedTag').disabled=byId('editorRemoveTag').disabled=true;
    if(tag.includes(','))byId('editorRemovePreview').textContent='Ajout : plusieurs tags séparés par des virgules. Pour un retrait, saisis un seul tag.';
    else if(tag&&!byId('editorSearchError').textContent){
@@ -450,6 +451,8 @@
    const visible=sortItems(model,all.filter(i=>{
     if(scope!=='all'&&i.kind!==scope)return false;
     if(searchError)return false;
+    if(idFilter&&!idFilter.ids.has(i.id))return false;
+    if(idFilter&&i.kind!=='bank'&&i.kind!=='manual')return false;
     if(hasTagFilter&&i.kind!=='bank'&&i.kind!=='manual')return false;
     if(!matchesTagReview(rowById.get(i.id),review,tagFilters))return false;
     if(bounds.active&&!matchesEditorFilters(rowById.get(i.id),bounds))return false;
@@ -464,7 +467,7 @@
    const editable=visible.filter(i=>i.kind==='manual'||i.kind==='bank');
    matchingEditableIds=editable.map(i=>i.id);
    matchingEditableKeys=editable.map(i=>i.key);
-   byId('editorCount').textContent=`${visible.length} / ${all.length} élément(s)`+(selectedTag?' · tag '+selectedTag:'')+(bounds.active?' · filtre montant/période':'')+(tagFilters.withoutTags?' · sans tags':'')+(tagFilters.partialTags?' · libellés partiellement tagués':'')+(visible.length>visibleLimit?` · ${visibleLimit} affichés`:'')+` · ${matchingEditableIds.length} opération(s) taguables`;
+   byId('editorCount').textContent=`${visible.length} / ${all.length} élément(s)`+(idFilter?' · '+idFilter.label:'')+(selectedTag?' · tag '+selectedTag:'')+(bounds.active?' · filtre montant/période':'')+(tagFilters.withoutTags?' · sans tags':'')+(tagFilters.partialTags?' · libellés partiellement tagués':'')+(visible.length>visibleLimit?` · ${visibleLimit} affichés`:'')+` · ${matchingEditableIds.length} opération(s) taguables`;
    byId('editorMobileSort').value=sorting.column;
    byId('editorMobileSortDirection').textContent=sorting.direction==='asc'?'Croissant ↑':'Décroissant ↓';
    byId('editorMobileSortDirection').disabled=!sorting.column;
@@ -555,7 +558,7 @@
   };
   byId('editorApplyTag').onclick=()=>{
    const ids=[...matchingEditableIds];
-   if(!byId('editorSearch').value.trim()&&!tagFilterActive()&&!['editorAmountMin','editorAmountMax','editorDateFrom','editorDateTo'].some(id=>byId(id).value.trim()))return;
+   if(!byId('editorSearch').value.trim()&&!idFilter&&!tagFilterActive()&&!['editorAmountMin','editorAmountMax','editorDateFrom','editorDateTo'].some(id=>byId(id).value.trim()))return;
    bulkTag(ids,'trouvée(s)');
   };
   byId('editorRemoveSelectedTag').onclick=()=>{
@@ -573,7 +576,19 @@
    for(const id of ['editorAmountMin','editorAmountMax','editorDateFrom','editorDateTo'])byId(id).value='';
    resetFilter();
   };
-  return Object.freeze({render});
+  // Filtre posé depuis un graphique : seules ces opérations restent visibles jusqu'à « Tout voir ».
+  function renderIdFilter(){
+   const banner=byId('editorIdFilter');if(!banner)return;
+   banner.hidden=!idFilter;
+   byId('editorIdFilterText').textContent=idFilter?`Filtré depuis ${idFilter.label} · ${idFilter.ids.size} opération(s)`:'';
+  }
+  function showIds(ids,label){
+   idFilter={ids:new Set(ids),label:String(label||'une sélection')};
+   selectedKey='';selectedTag='';selectedKeys.clear();selectionAnchor='';visibleLimit=pageSize;closeDetail();renderIdFilter();render();
+  }
+  function clearIds(){idFilter=null;renderIdFilter();resetFilter()}
+  if(byId('editorClearIdFilter'))byId('editorClearIdFilter').onclick=clearIds;
+  return Object.freeze({render,showIds,clearIds,hasIdFilter:()=>!!idFilter});
  }
  return Object.freeze({version,mount,itemList,commaTags,selectKeys,parseEditorFilters,matchesEditorFilters,tagReview,matchesTagReview,tagSuggestions,sortItems});
 });

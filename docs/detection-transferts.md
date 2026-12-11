@@ -1,6 +1,6 @@
 # Détecter les transferts intercomptes (0.19.11)
 
-Dans le tableau de bord, section **Opérations datées et annotations**, cliquer sur **Détecter les transferts**. Le backlog reste accessible depuis **Éditeur → Transferts intercomptes**. Le scan analyse toutes les lignes bancaires chargées, indépendamment des filtres.
+Ouvrir **Classer → Transferts** et cliquer sur **Lancer la détection**. Le nombre de propositions à examiner apparaît aussi dans la carte **À faire** du pilotage. Le scan analyse toutes les lignes bancaires chargées, indépendamment des filtres.
 
 Une proposition exige la même date, la même devise, des montants exactement opposés et deux comptes distincts. Les comptes sources peuvent être deux comptes d’une même banque, par exemple LDD et Courant, s’ils sont renseignés dans le CSV. Aucune tolérance de date, arrondi de montant ou conversion de devise n’est appliquée. Les libellés sont affichés pour vérification ; ils n’ont pas à contenir « virement ».
 

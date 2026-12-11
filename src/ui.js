@@ -3,12 +3,14 @@
 const UI_VERSION='0.21.0';
 globalThis.QBudgetUI=Object.freeze({version:UI_VERSION});
 const $=id=>document.getElementById(id),KEY='qbudget-mvp-1',LAYOUT_KEY='qbudget-layout-v1';
-$('headerActionsToggle').onclick=()=>{const button=$('headerActionsToggle');button.setAttribute('aria-expanded',String(button.getAttribute('aria-expanded')!=='true'))};
 $('appVersion').textContent='V'+QBudgetVersion.version;document.title='qbudget V'+QBudgetVersion.version+' — tableau de bord & éditeur';let model={rows:[],notes:{},references:{},rules:{},accounts:[],excludedAccounts:[],labelAssociations:[],tagCategories:QBudgetTags.defaults(),donutCategory:'',sunburstDepth:2,hierarchyView:'sunburst',excludeTransfersFromCharts:true,tagDefaultsVersion:QBudgetTags.defaultsVersion};let selected='';const selectedRowIds=new Set();let displayedEditableIds=[];let tableRowLimit=150;let editorApi=null;let chartSelection=null;let breakdownSnapshot=null;const currencyFormatter=new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}),decimalFormatter=new Intl.NumberFormat('fr-FR');const amount=n=>currencyFormatter.format(n);const numeric=v=>{const x=String(v??'').trim().replace(/\s/g,'').replace(',','.');return x===''?null:Number.isFinite(Number(x))?Number(x):null};const dateStr=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;const asDate=s=>new Date(s+'T12:00:00');const today=dateStr(new Date());$('asof').value=today;
-const views={pilotage:'viewDashboard',analysis:'viewAnalysis',editor:'viewEditor',settings:'viewSettings'};
+const views={pilotage:'viewDashboard',imports:'viewImports',editor:'viewEditor',analysis:'viewAnalysis',settings:'viewSettings'};
 const analysisTabs={expenses:'analysisExpenses',breakdown:'analysisBreakdown',flows:'analysisFlows',rows:'analysisRows'};
-const settingsTabs={imports:'settingsImports',accounts:'settingsAccounts',rules:'settingsRules',classification:'settingsClassification'};
-let activeView='pilotage',analysisPage='expenses',settingsPage='imports',editorPage='journal';
+const settingsTabs={accounts:'settingsAccounts',rules:'settingsRules',files:'settingsFiles'};
+// Classer : chaque tâche de classement a son onglet ; « Sans tags » est un journal pré-filtré.
+const editorTabs={journal:'editorJournalTab',pending:'editorPendingTab',matches:'editorOpenBankMatches',transfers:'editorOpenTransfers',associations:'openLabelAssociations',categories:'editorCategoriesTab'};
+const editorHosts={journal:'editorJournal',pending:'editorPendingHost',matches:'editorMatchesHost',transfers:'editorTransfersHost',associations:'editorAssociationsHost',categories:'editorCategoriesHost'};
+let activeView='pilotage',analysisPage='expenses',settingsPage='accounts',editorPage='journal';
 let followBankDate=true,horizonMode='month-end';
 const readCsv=QBudgetEngine.readCsv;
 let labelAssociationEditIndex=-1,labelAssociationPreviewLimit=100;
@@ -138,11 +140,38 @@ function chooseGraphRows(kind,source,label,nodeId=''){
  chartSelection={ids:new Set(result.ids),source,label,total:result.total,count:result.count};
  $('chartDrilldownText').textContent=`${source} · ${label} · ${result.count} opération(s), réalisées ou prévues · ${amount(result.total)} de dépenses. Somme vérifiable dans le tableau.`;
  $('chartDrilldown').classList.remove('hidden');
+ if(analysisPage!=='rows')drilldownFrom=analysisPage;
  clearBulkSelection();showView('analysis','rows');
  $('chartDrilldown').focus({preventScroll:true});
  $('chartDrilldown').scrollIntoView({block:'nearest'});
 }
 $('clearChartDrilldown').onclick=()=>{clearChartSelection();clearBulkSelection();renderRows()};
+// Depuis le détail d'un graphique : revenir au graphique ou classer ses opérations réelles dans le journal.
+let drilldownFrom='expenses';
+$('backToChart').onclick=()=>{clearChartSelection();clearBulkSelection();showView('analysis',drilldownFrom,false)};
+$('classifyChartSelection').onclick=()=>{
+ if(!chartSelection)return;
+ const known=new Set(model.rows.map(r=>r.id)),ids=[...chartSelection.ids].filter(id=>known.has(id));
+ editorApi?.showIds(ids,`${chartSelection.source} · ${chartSelection.label}`);
+ showView('editor','journal');
+};
+// Pilotage : ce qui reste à traiter, avec un accès direct à chaque file.
+function renderTodo(pending){
+ const matches=Number($('bankMatchesCount').textContent)||0,transfers=Number($('transferBacklogCount').textContent)||0;
+ const untagged=model.rows.length?QBudgetEditor.tagReview(model).untagged.size:0,hasRows=model.rows.some(r=>!r.manual);
+ const items=[['todoMatches','todoMatchesCount',matches],['todoTransfers','todoTransfersCount',transfers],['todoUntagged','todoUntaggedCount',untagged],['pilotOpenPending','pilotPendingCount',pending]];
+ for(const [item,count,value] of items){$(item).hidden=!value;$(count).textContent=String(value)}
+ $('todoImportCount').textContent='⇪';
+ $('todoImportText').textContent=hasRows?'Importer de nouveaux relevés':'Importer des relevés pour commencer';
+ $('pilotOpenImports').classList.toggle('todo-primary',!hasRows);
+ const total=matches+transfers+untagged+pending;
+ $('todoDone').hidden=!hasRows||total>0;
+ $('todoSummary').textContent=total?`${total} élément(s) à traiter`:'';
+ $('navTodoCount').hidden=!total;$('navTodoCount').textContent=total>999?'999+':String(total);
+ $('navTodoCount').title=`${total} élément(s) à classer ou vérifier`;
+ $('editorUntaggedCount').textContent=untagged?String(untagged):'';
+ $('editorMatchesCount').textContent=matches?String(matches):'';
+}
 function bindBreakdownClick(element,kind){
  const chart=$(element);
  if(chart.__qbudgetClickBound)return;
@@ -404,7 +433,7 @@ function renderLabelAssociations(){
  });
  renderLabelAssociationPreview();
 }
-$('openLabelAssociations').onclick=()=>{$('labelAssociationsDetails').open=true;$('labelAssociationsCard').scrollIntoView({behavior:'smooth',block:'start'})};
+$('openLabelAssociations').onclick=()=>showView('editor','associations');
 for(const id of ['labelAssociationTag','labelAssociationPatterns'])$(id).addEventListener('input',()=>{labelAssociationPreviewLimit=100;renderLabelAssociationPreview()});
 $('moreLabelAssociationPreview').onclick=()=>{labelAssociationPreviewLimit+=100;renderLabelAssociationPreview()};
 $('cancelLabelAssociation').onclick=()=>{resetLabelAssociationEditor();renderLabelAssociationPreview()};
@@ -666,17 +695,19 @@ function render(){
  renderBankMatches();renderTransferBacklog();
  const pending=model.rows.filter(QBudgetEngine.isFloating).length;
  for(const id of ['pilotPendingCount','editorPendingCount'])$(id).textContent=pending?String(pending):'';
+ renderTodo(pending);
  if(activeView==='editor'){
   if(editorPage==='pending')renderPending();
-  else{if($('editorTools').open)renderLabelAssociations();editorApi?.render()}
+  else if(editorPage==='associations')renderLabelAssociations();
+  else if(editorPage==='categories')renderTagCategories();
+  else if(editorPage==='journal')editorApi?.render();
  }else{
   renderAccounts();
   if(activeView==='pilotage')renderPilotDetails(renderSummary());
   else if(activeView==='analysis'){
    if(analysisPage==='rows')renderRows();
    else renderVisuals();
-  }else if(settingsPage==='rules')renderRules();
-  else if(settingsPage==='classification')renderTagCategories();
+  }else if(activeView==='settings'&&settingsPage==='rules')renderRules();
  }
  $('importStatus').textContent=`${model.rows.length} opérations chargées · ${accounts().length} compte(s) · ${$('storageWarning').hidden?'stockage local au navigateur':'modifications en mémoire'}`;
 }
@@ -711,7 +742,7 @@ $('normalizeRaw').onclick=async()=>{
 // Les ambiguïtés sont conservées dans le registre ; aucune question pendant l’import.
 function resolveBankIdentity(){return 'defer'}
 function openBankMatches(){
- showView('editor','journal');$('editorTools').open=true;$('bankMatchesDetails').open=true;renderBankMatches();$('bankMatchesCard').scrollIntoView({behavior:'smooth',block:'start'});
+ showView('editor','matches');
 }
 function renderBankMatches(){
  const pending=(model.bankIdentities||[]).filter(e=>e.pendingMatch),ids=new Set(model.rows.map(r=>r.id));
@@ -786,7 +817,7 @@ function renderClassificationMatches(host){
 $('openBankMatches').onclick=$('editorOpenBankMatches').onclick=openBankMatches;
 $('bankMatchesDetails').addEventListener('toggle',()=>{if($('bankMatchesDetails').open)renderBankMatches()});
 function openTransferBacklog(){
- showView('editor','journal');$('editorTools').open=true;$('transferBacklogDetails').open=true;renderTransferBacklog();$('transferBacklogCard').scrollIntoView({behavior:'smooth',block:'start'});
+ showView('editor','transfers');
 }
 function detectTransfers(){
  try{
@@ -802,7 +833,7 @@ function tagTransfers(ids){
 }
 function renderTransferBacklog(){
  const context=QBudgetEngine.createReadContext(model),backlog=model.transferBacklog||[],states=new Map(backlog.map(c=>[c.id,QBudgetTransfers.status(model,c,context)])),pending=backlog.filter(c=>states.get(c.id)==='pending'),reviewed=backlog.filter(c=>states.get(c.id)!=='pending');
- $('transferBacklogCount').textContent=pending.length;$('editorOpenTransfers').textContent=`Transferts intercomptes · ${pending.length}`;$('transferReviewedCount').textContent=reviewed.length;
+ $('transferBacklogCount').textContent=pending.length;$('editorOpenTransfers').textContent=pending.length?`Transferts · ${pending.length}`:'Transferts';$('transferReviewedCount').textContent=reviewed.length;
  if(!$('transferBacklogDetails').open||$('editorScreen').hidden)return;
  const analysis=QBudgetTransfers.analyze(model,context),fresh=new Map(analysis.candidates.map(c=>[c.id,c]));
  const ready=c=>fresh.has(c.id)&&JSON.stringify(fresh.get(c.id).evidence)===JSON.stringify(c.evidence);
@@ -898,7 +929,7 @@ function exportAuditCsv(){
 }
 $('downloadAudit').onclick=exportAuditCsv;
 $('exportAudit').onclick=()=>{
- showView('settings','imports');
+ showView('settings','files');
  const card=$('auditCard');
  card.querySelector('details').open=true;
  card.querySelector('summary').focus();
@@ -1052,19 +1083,20 @@ function showView(name,page,scroll=true){
 }
 function updateWorkspace(){
  const editor=activeView==='editor',analysis=activeView==='analysis',settings=activeView==='settings',pilotage=activeView==='pilotage';
+ document.body.dataset.view=activeView;
  const panel=analysis?analysisPage:settings?settingsPage:activeView;
  $('dashboardScreen').hidden=editor;
  $('editorScreen').hidden=!editor;
  $('workspaceContext').hidden=!(pilotage||analysis||settings&&['accounts','rules'].includes(panel));
- $('pilotActions').hidden=!pilotage;
  $('analysisNav').hidden=!analysis;
  $('analysisFilters').hidden=!analysis;
  $('analysisExpenseScope').hidden=!(analysis&&['expenses','breakdown'].includes(panel));
  $('settingsNav').hidden=!settings;
- $('editorJournal').hidden=editorPage!=='journal';
- $('editorPendingHost').hidden=editorPage!=='pending';
- $('editorJournalTab').setAttribute('aria-pressed',String(editorPage==='journal'));
- $('editorPendingTab').setAttribute('aria-pressed',String(editorPage==='pending'));
+ const untaggedOnly=editorPage==='journal'&&$('editorWithoutTags').checked;
+ for(const [name,id] of Object.entries(editorHosts))$(id).hidden=name!==editorPage;
+ for(const [name,id] of Object.entries(editorTabs))$(id).setAttribute('aria-pressed',String(name===editorPage&&!(name==='journal'&&untaggedOnly)));
+ $('editorUntaggedTab').setAttribute('aria-pressed',String(untaggedOnly));
+ for(const details of ['bankMatchesDetails','transferBacklogDetails','labelAssociationsDetails'])$(details).open=true;
  for(const [name,id] of Object.entries(views))$(id).setAttribute('aria-selected',String(name===activeView));
  for(const [name,id] of Object.entries(analysisTabs))$(id).setAttribute('aria-pressed',String(name===analysisPage));
  for(const [name,id] of Object.entries(settingsTabs))$(id).setAttribute('aria-pressed',String(name===settingsPage));
@@ -1081,13 +1113,17 @@ function updateHorizonShortcuts(){
 for(const [name,id] of Object.entries(views))$(id).onclick=()=>showView(name);
 for(const [name,id] of Object.entries(analysisTabs))$(id).onclick=()=>showView('analysis',name,false);
 for(const [name,id] of Object.entries(settingsTabs))$(id).onclick=()=>showView('settings',name,false);
-$('editorJournalTab').onclick=()=>showView('editor','journal');
+$('editorJournalTab').onclick=()=>{if($('editorWithoutTags').checked){$('editorWithoutTags').checked=false;$('editorWithoutTags').dispatchEvent(new Event('change'))}showView('editor','journal')};
+$('editorUntaggedTab').onclick=$('todoUntagged').onclick=()=>{editorApi?.clearIds();if(!$('editorWithoutTags').checked){$('editorWithoutTags').checked=true;$('editorPartialTags').checked=false;$('editorWithoutTags').dispatchEvent(new Event('change'))}showView('editor','journal')};
+$('editorWithoutTags').addEventListener('change',()=>{if(activeView==='editor')updateWorkspace()});
 $('editorPendingTab').onclick=$('pilotOpenPending').onclick=()=>showView('editor','pending');
-$('pilotOpenImports').onclick=()=>showView('settings','imports');
+$('editorCategoriesTab').onclick=()=>showView('editor','categories');
+$('todoMatches').onclick=openBankMatches;
+$('todoTransfers').onclick=()=>showView('editor','transfers');
+$('pilotOpenImports').onclick=()=>showView('imports');
 $('pilotOpenAccounts').onclick=()=>showView('settings','accounts');
 $('pilotOpenRules').onclick=()=>showView('settings','rules');
-$('pilotOpenAnalysisFilters').onclick=()=>showView('analysis','rows');
-$('editorTools').addEventListener('toggle',()=>{if($('editorTools').open)renderLabelAssociations()});
+$('pilotOpenAnalysisFilters').onclick=()=>showView('analysis');
 $('openManual').onclick=$('editorOpenManual').onclick=()=>{
  renderAccounts();
  if(selected)$('manualAccount').value=selected;

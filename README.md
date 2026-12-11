@@ -16,18 +16,21 @@ node scripts/serve.js
 
 Ouvrir <http://127.0.0.1:8000/>. Le serveur n’expose que les fichiers de l’application, de documentation et d’exemples, et écoute uniquement sur la machine locale. On peut également ouvrir `index.html` directement dans un navigateur récent. Conserver ensemble `index.html`, `plotly.min.js` et le dossier `src/`.
 
-Versions en ligne : [principale](https://grillon.github.io/qbudget/) et [développement](https://grillon.github.io/qbudget/dev/). Les données navigateur des deux versions sont séparées. [Publication Pages](docs/pages.md).
+Versions en ligne : [principale](https://grillon.github.io/qbudget/), [développement](https://grillon.github.io/qbudget/dev/) et [proposition d’interface devC](https://grillon.github.io/qbudget/devC/). Les données navigateur des versions sont séparées. [Publication Pages](docs/pages.md).
 
 ## Se repérer
 
-- **Pilotage** rassemble le solde, la projection, le point bas et les prochaines échéances. Le départ de la prévision suit par défaut la dernière entrée ou sortie bancaire importée du compte affiché ou du cumul. Une date saisie manuellement peut être remplacée avec **Revenir à la dernière date bancaire**.
-- **Analyses** partage le compte, les dates et les filtres entre **Dépenses**, **Répartition**, **Flux mensuels** et **Écritures**. Cliquer sur une zone de répartition ouvre les écritures correspondantes.
-- **Opérations** donne accès au journal pour rechercher, modifier et retaguer les écritures, ainsi qu’à la liste **À dater** pour traiter les opérations en attente.
-- **Réglages** regroupe **Relevés**, **Comptes**, **Récurrences** et **Classement**.
+La barre de gauche (en bas sur mobile) suit le cycle **importer → classer → piloter → analyser**. **+ Ajouter une opération** et **Sauvegarder le budget** y restent toujours accessibles.
+
+- **Pilotage** rassemble le solde, la projection, le point bas et les prochaines échéances. La carte **À faire** compte les rapprochements, les transferts à examiner, les opérations sans tags et celles à dater ; chaque compteur ouvre directement la bonne liste. Le badge de **Classer** reprend ce total. Le départ de la prévision suit par défaut la dernière entrée ou sortie bancaire importée du compte affiché ou du cumul. Une date saisie manuellement peut être remplacée avec **Revenir à la dernière date bancaire**.
+- **Importer** réunit les relevés CSV bruts ou normalisés, la démo fictive et **Restaurer le budget**.
+- **Classer** regroupe tout le classement : **Journal**, **Sans tags**, **À dater**, **Rapprochements**, **Transferts**, **Associations** et **Catégories** (avec l’échange du classement).
+- **Analyser** partage le compte, les dates et les filtres entre **Dépenses**, **Répartition** et **Flux mensuels**. Cliquer sur une zone ouvre les écritures correspondantes, avec **← Retour au graphique** et **Classer ces opérations**, qui ouvre le journal limité à ces opérations. **Écritures filtrées →** affiche la liste correspondant aux filtres.
+- **Réglages** regroupe **Comptes**, **Récurrences** et **Fichiers et affichage** (formats séparés, CLI, audit, effacement, disposition, versions des modules).
 
 ## Importer et sauvegarder
 
-Dans **Réglages → Relevés**, le navigateur accepte les CSV bruts BoursoBank, BPS et Revolut, ou un CSV qbudget déjà normalisé. La configuration des banques vient de `banques.json` et le module navigateur correspondant est généré depuis ce fichier. La prévisualisation précède l’import des CSV bruts. Une erreur de normalisation interrompt tout le lot.
+Dans **Importer**, le navigateur accepte les CSV bruts BoursoBank, BPS et Revolut, ou un CSV qbudget déjà normalisé. La configuration des banques vient de `banques.json` et le module navigateur correspondant est généré depuis ce fichier. La prévisualisation précède l’import des CSV bruts. Une erreur de normalisation interrompt tout le lot.
 
 Un import CSV remplace les opérations bancaires affichées. Il conserve les opérations manuelles, les annotations et les décisions utiles des lignes absentes. Aucune opération distincte n’est fusionnée automatiquement.
 
@@ -125,7 +128,7 @@ npm run test:browser
 
 La première commande vérifie la syntaxe, les générateurs, les tests métier, l’importateur, le CLI et les assets. La seconde lance de vrais parcours Firefox sur des données fictives : export/relecture des manuelles, sauvegarde indisponible, noms de comptes, transferts, tri, pagination, retagage, formats mobiles, relecture des anciennes annotations de récurrence et sauvegarde/restauration complète après saisie manuelle. Firefox doit être installé ; `FIREFOX_BIN` permet d’indiquer son chemin. Les profils de test sont indépendants du navigateur personnel et supprimés après exécution.
 
-Les deux workflows GitHub exécutent les contrôles avant publication. Pages assemble `main` à la racine et `dev` dans `/dev/` sans publier les relevés, annotations ou autres données personnelles.
+Les deux workflows GitHub exécutent les contrôles avant publication. Pages assemble `main` à la racine, `dev` dans `/dev/` et `devC` dans `/devC/` sans publier les relevés, annotations ou autres données personnelles.
 
 `package.json` est la source de vérité de la version. Après modification des sources générées :
 

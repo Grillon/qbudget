@@ -42,7 +42,7 @@ test('import du classement seul : annulation puis confirmation via le champ de f
 test('stockage indisponible : avertissement distinct persistant et modèle exportable',()=>{
  const {context,get}=environment();context.localStorage={setItem(){throw Error('quota')},getItem(){return null}};
  loadFunctions(context);assert.equal(vm.runInContext('save()',context),false);
- vm.runInContext(section(ui,'function render(){','// Prévisualisation isolée'),Object.assign(context,{activeView:'editor',editorPage:'journal',refreshForecastDates(){},renderBankMatches(){},renderTransferBacklog(){},editorApi:null,accounts:()=>[]}));
+ vm.runInContext(section(ui,'function render(){','// Prévisualisation isolée'),Object.assign(context,{activeView:'editor',editorPage:'journal',refreshForecastDates(){},renderBankMatches(){},renderTransferBacklog(){},renderTodo(){},editorApi:null,accounts:()=>[]}));
  vm.runInContext('render()',context);
  assert.equal(get('storageWarning').hidden,false);assert.match(get('storageWarning').textContent,/stockage|en mémoire/);
  assert.deepEqual(annotations.exportObject(context.model).manualRows,[]);

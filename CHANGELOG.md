@@ -1,3 +1,15 @@
+# qbudget devC — Proposition d’interface (branche `devC`, publiée sur /devC/)
+
+- Navigation latérale (barre d’onglets en bas sur mobile) qui suit le cycle importer → classer → piloter → analyser. **+ Ajouter une opération** et **Sauvegarder le budget** restent toujours accessibles.
+- Pilotage : carte **À faire** avec les rapprochements, transferts, opérations sans tags et à dater. Chaque compteur ouvre la liste concernée, et le badge de **Classer** reprend le total.
+- **Importer** devient un espace à part entière : relevés, démo et restauration de sauvegarde.
+- **Classer** remplace Opérations et réunit Journal, Sans tags, À dater, Rapprochements, Transferts, Associations et Catégories, sans volet replié.
+- Analyser : depuis un graphique, **Classer ces opérations** ouvre le journal limité aux opérations sélectionnées, et **← Retour au graphique** revient à la vue d’origine.
+- Réglages : Comptes, Récurrences, Fichiers et affichage. Les textes d’aide longs sont repliés derrière un « ? ».
+- Publication Pages : `/devC/` utilise ses propres clés de stockage et son bandeau ; moteur et formats de fichiers inchangés.
+
+---
+
 # qbudget V0.21.0 — Pilotage et classement
 
 - Quatre espaces dédiés. Pilotage rassemble le solde, la projection, le point bas et les prochaines échéances, avec choix du compte et raccourcis d’horizon à un, trois et douze mois.

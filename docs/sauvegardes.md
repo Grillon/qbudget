@@ -2,7 +2,7 @@
 
 ## Sauvegarde complète : un fichier pour tout restaurer
 
-Dans **Fichiers du budget**, cliquer sur **Sauvegarder le budget**. Le fichier `qbudget-sauvegarde.json` contient :
+Cliquer sur **Sauvegarder le budget**, toujours présent dans la barre de navigation. Le fichier `qbudget-sauvegarde.json` contient :
 
 - Toutes les opérations bancaires actuellement chargées, avec leurs identifiants et comptes sources.
 - Toutes les opérations ajoutées manuellement : réalisées, prévues et flottantes, même sans compte ou sans date.
@@ -11,7 +11,7 @@ Dans **Fichiers du budget**, cliquer sur **Sauvegarder le budget**. Le fichier `
 - Les identités et rapprochements à traiter, ainsi que les archives des anciennes propositions de récurrences.
 - Les préférences des graphiques enregistrées dans le modèle et les dates de consultation et de prévision.
 
-Pour restaurer ce fichier, cliquer sur **Restaurer le budget**, puis le sélectionner. Aucun CSV complémentaire n’est nécessaire. Si un budget est déjà chargé, le nombre d’opérations à restaurer est présenté avant confirmation de son remplacement. Les opérations du fichier remplacent le budget local ; elles ne s’ajoutent pas à celui-ci, ce qui évite les doublons lors d’une restauration répétée.
+Pour restaurer ce fichier, ouvrir **Importer** et cliquer sur **Restaurer le budget**, puis le sélectionner. Aucun CSV complémentaire n’est nécessaire. Si un budget est déjà chargé, le nombre d’opérations à restaurer est présenté avant confirmation de son remplacement. Les opérations du fichier remplacent le budget local ; elles ne s’ajoutent pas à celui-ci, ce qui évite les doublons lors d’une restauration répétée.
 
 Le fichier est validé avant confirmation et avant toute modification du budget. Annuler ou sélectionner un fichier invalide laisse les données locales intactes. Si le stockage du navigateur est indisponible, le budget restauré reste en mémoire et un avertissement demande d’exporter avant de fermer la page.
 
