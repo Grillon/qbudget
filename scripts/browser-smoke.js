@@ -231,6 +231,7 @@ async function main(){
   check(await evaluate(`return $('editorDetailBackdrop').contains(document.activeElement)&&document.activeElement!==$('editorClose');`),'navigation clavier maintenue dans le panneau de retagage');
   await send('input.performActions',{context,actions:[{type:'key',id:'retag-keyboard',actions:[{type:'keyDown',value:'\uE00C'},{type:'keyUp',value:'\uE00C'}]}]});
   check(await evaluate(`return $('editorDetailBackdrop').hidden;`),'Échap ferme le parcours de retagage');
+  check(await evaluate(`$('editorRetag').focus();$('editorRetag').click();await new Promise(r=>setTimeout(r,100));$('editorClose').click();const field=$('editorSearch'),before=field.value;field.focus();field.value=before+'x';field.dispatchEvent(new Event('input',{bubbles:true}));const kept=document.activeElement===field;field.value=before;field.dispatchEvent(new Event('input',{bubbles:true}));return kept&&document.activeElement===field;`),'après la fermeture du retagage, la recherche du journal garde le focus à chaque frappe');
   check(await evaluate(`return !$('detectRecurrences')&&!$('editorOpenRecurrences')&&!$('recurrenceBacklogCard')&&typeof QBudgetRecurrences.scan==='undefined'&&!!$('editorOpenTransfers')&&!!$('rules');`),'rapprochement automatique des récurrences retiré ; règles manuelles et transferts disponibles');
   await protect();await click('clearData');
   const retiredFixture=JSON.parse(fs.readFileSync(path.join(root,'tests/fixtures/recurrences_retired.json'),'utf8'));

@@ -156,6 +156,10 @@ $('classifyChartSelection').onclick=()=>{
  showView('editor','journal');
 };
 // Pilotage : ce qui reste à traiter, avec un accès direct à chaque file.
+// Le repérage des opérations sans tags parcourt tout l'historique : il est calculé après l'affichage,
+// une seule fois pour une rafale de modifications, afin de ne jamais ralentir la saisie.
+let todoTimer=0,todoPending=0;
+function scheduleTodo(pending){todoPending=pending;clearTimeout(todoTimer);todoTimer=setTimeout(()=>renderTodo(todoPending),activeView==='pilotage'?0:250)}
 function renderTodo(pending){
  const matches=Number($('bankMatchesCount').textContent)||0,transfers=Number($('transferBacklogCount').textContent)||0;
  const untagged=model.rows.length?QBudgetEditor.tagReview(model).untagged.size:0,hasRows=model.rows.some(r=>!r.manual);
@@ -695,7 +699,7 @@ function render(){
  renderBankMatches();renderTransferBacklog();
  const pending=model.rows.filter(QBudgetEngine.isFloating).length;
  for(const id of ['pilotPendingCount','editorPendingCount'])$(id).textContent=pending?String(pending):'';
- renderTodo(pending);
+ scheduleTodo(pending);
  if(activeView==='editor'){
   if(editorPage==='pending')renderPending();
   else if(editorPage==='associations')renderLabelAssociations();

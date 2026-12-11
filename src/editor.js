@@ -376,7 +376,8 @@
    renderRetag();doc.body.classList.add('editor-dialog-open');byId('editorDetailBackdrop').hidden=false;byId('editorDetail').parentElement.scrollTop=0;byId('editorRetagSave').focus();
   };
   function detailOpen(){return !byId('editorDetailBackdrop').hidden}
-  function closeDetail(){doc.body.classList.remove('editor-dialog-open');byId('editorDetailBackdrop').hidden=true;retagSession=null;detailOpener?.focus()}
+  // Le focus ne revient au bouton d'origine qu'à la fermeture réelle d'un panneau, jamais pendant la saisie d'un filtre.
+  function closeDetail(){const wasOpen=detailOpen();doc.body.classList.remove('editor-dialog-open');byId('editorDetailBackdrop').hidden=true;retagSession=null;const opener=detailOpener;detailOpener=null;if(wasOpen&&opener?.isConnected)opener.focus()}
   function openDetail(key){
    retagSession=null;detailOpener=doc.activeElement;byId('editorDetailTitle').textContent='Modifier l’élément';
    selectedKey=key;
