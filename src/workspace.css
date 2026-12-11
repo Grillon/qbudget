@@ -808,3 +808,75 @@ details.help > p {
     min-height: 44px;
   }
 }
+
+/* Rapprochements groupés. */
+.bank-match-bulk {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 10px 0 14px;
+  padding: 12px;
+  border: 1px solid #bfdbfe;
+  border-radius: 10px;
+  background: #eff6ff;
+}
+
+.bank-match-bulk p {
+  flex: 1 1 220px;
+  margin: 0;
+  font-weight: 650;
+  color: var(--workspace-ink);
+}
+
+.bank-match-bulk details.help {
+  margin: 0;
+}
+
+.bank-match-bulk details.help[open] {
+  flex-basis: 100%;
+}
+
+.bank-match-group {
+  margin: 8px 0;
+  border: 1px solid var(--workspace-line);
+  border-radius: 10px;
+  background: #fff;
+}
+
+.bank-match-group > summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  padding: 11px 14px;
+  cursor: pointer;
+}
+
+.bank-match-group[open] > summary {
+  border-bottom: 1px solid var(--workspace-line);
+}
+
+.bank-match-group > :not(summary) {
+  margin-left: 14px;
+  margin-right: 14px;
+}
+
+.bank-match-group-actions {
+  margin-top: 10px;
+  margin-bottom: 4px;
+}
+
+.bank-match-safe {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #dcfce7;
+  color: #14532d;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.bank-match-item.is-safe {
+  border-color: #86efac;
+  box-shadow: inset 3px 0 0 #22c55e;
+}

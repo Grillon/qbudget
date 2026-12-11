@@ -67,6 +67,53 @@
   const rows=(model.rows||[]).map(r=>r.id===retired.id?{...r,id:winner.id,identityConfirmed:true}:r);
   return {...model,rows,notes,bankIdentities:entries.filter(e=>e!==retired)};
  }
+ // Rapprochements sans risque : quel que soit le candidat repris, le résultat est identique.
+ // Les candidats portent tous la même annotation, sans conflit avec la ligne importée ;
+ // si la ligne importée a sa propre référence bancaire, les candidats doivent aussi partager la leur.
+ // Sans aucun candidat, « opération distincte » est la seule issue possible.
+ const canonical=value=>JSON.stringify(value,(k,x)=>x&&typeof x==='object'&&!Array.isArray(x)?Object.fromEntries(Object.keys(x).sort().map(n=>[n,x[n]])):x);
+ function noteKey(model,id){
+  const note=model.notes?.[id];
+  return note&&typeof note==='object'&&Object.keys(note).length?canonical(note):null;
+ }
+ function safeChoice(model,issue){
+  if(!issue.candidates.length)return 'new';
+  const notes=new Set(issue.candidates.map(c=>noteKey(model,c.id))),references=new Set(issue.candidates.map(c=>c.reference||''));
+  if(notes.size!==1||issue.row.bankReference&&references.size!==1)return null;
+  const [shared]=notes,own=noteKey(model,issue.id);
+  if(own!==null&&shared!==null&&own!==shared)return null;
+  return issue.candidates[0].id;
+ }
+ // Traite les cas sans risque (tous, ou ceux de ids) en un seul passage sur le registre :
+ // même règle et mêmes contrôles que resolvePending, candidats déjà repris retirés au fur et à mesure.
+ function resolveSafe(model,ids=null){
+  const wanted=ids?new Set(ids):null,entries=copyEntries(model),byId=new Map(entries.map(e=>[e.id,e]));
+  const notes={...(model.notes||{})},view={notes},used=new Set(),renamed=new Map(),retired=new Set(),done=new Set();
+  let attached=0,distinct=0,skipped=0,progress=true;
+  const issues=pendingMatches(model);
+  while(progress){
+   progress=false;
+   for(const issue of issues){
+    if(done.has(issue.id)||wanted&&!wanted.has(issue.id))continue;
+    const candidates=issue.candidates.filter(c=>!used.has(c.id)),choice=safeChoice(view,{...issue,candidates});
+    if(choice===null)continue;
+    done.add(issue.id);progress=true;
+    const source=byId.get(issue.id);
+    if(choice==='new'){delete source.pendingMatch;distinct++;continue}
+    const target=byId.get(choice);
+    if(!target||target.key!==source.key&&(!target.accountUnknown||withoutAccount(target.key)!==withoutAccount(source.key))){skipped++;continue}
+    const winner=target.key===source.key?target:source,loser=winner===target?source:target;
+    try{moveNote(notes,loser.id,winner.id)}catch{skipped++;continue}
+    winner.aliases=[...new Set([...winner.aliases,...loser.aliases,loser.id])];
+    winner.reference=winner.reference||loser.reference;delete winner.pendingMatch;
+    used.add(choice);retired.add(loser);renamed.set(loser.id,winner.id);attached++;
+   }
+  }
+  if(!attached&&!distinct)return {model,attached,distinct,skipped,remaining:issues.length};
+  const rows=(model.rows||[]).map(r=>renamed.has(r.id)?{...r,id:renamed.get(r.id),identityConfirmed:true}:r);
+  const result={...model,rows,notes,bankIdentities:entries.filter(e=>!retired.has(e))};
+  return {model:result,attached,distinct,skipped,remaining:pendingMatches(result).length};
+ }
  function prepare(rows){
   const result=new Map();
   for(const [k,list] of groups(rows)){
@@ -256,5 +303,5 @@
   for(const r of [...bank,...other,...manual]){if(usedIds.has(r.id))throw Error('Collision d’identifiants dans le modèle');usedIds.add(r.id)}
   return {...model,rows:[...bank,...other,...manual],notes,bankIdentities:entries};
  }
- return Object.freeze({key,prepare,reconcile,moveNote,canonicalAmount,pendingMatches,resolvePending});
+ return Object.freeze({key,prepare,reconcile,moveNote,canonicalAmount,pendingMatches,resolvePending,safeChoice,resolveSafe});
 });

@@ -753,7 +753,7 @@ function renderBankMatches(){
  const present=pending.filter(e=>ids.has(e.id)).length;
  const classificationCount=model.pendingClassifications?.length||0;
  $('bankMatchesCount').textContent=pending.length+classificationCount;
- $('bankMatchesNotice').hidden=pending.length+classificationCount===0;
+ $('bankMatchesNotice').hidden=pending.length+classificationCount===0||activeView==='editor'&&editorPage==='matches';
  $('bankMatchesNoticeText').textContent=[
   pending.length?`${pending.length} rapprochement(s) bancaire(s) · ${present} dans l’import actuel${pending.length>present?' · '+(pending.length-present)+' hors du dernier import':''}`:'',
   classificationCount?`${classificationCount} classement(s) à rattacher`:''
@@ -762,8 +762,73 @@ function renderBankMatches(){
  const host=$('bankMatchesList');host.replaceChildren();
  if(!pending.length&&!classificationCount){host.textContent='Aucun rapprochement en attente.';return}
  const describe=n=>[...(n.tags||[]),...(n.tag?String(n.tag).split(','):[])].filter((v,i,all)=>all.indexOf(v)===i).join(', ')||'aucun tag manuel';
- for(const issue of QBudgetEngine.pendingBankMatches(model)){
-  const row=issue.row,card=document.createElement('div');card.className='bank-match-item';
+ const issues=QBudgetEngine.pendingBankMatches(model);
+ if(issues.length)renderBankMatchGroups(host,issues,describe);
+ if(classificationCount)renderClassificationMatches(host);
+}
+// Rapprochements groupés : un traitement global des cas sans risque, puis des groupes par compte, libellé et montant.
+const openMatchGroups=new Set();
+function applyBankMatches(update,message){
+ try{
+  model=QBudgetAnnotations.reconcileClassification(update(model));clearChartSelection();clearBulkSelection();
+  const saved=save();render();showOrphanAnnotations();
+  $('bankMatchesStatus').textContent=message+(saved?' Les montants restent inchangés.':' Traité en mémoire : exporte tes annotations pour le conserver.');
+ }catch(error){$('bankMatchesStatus').textContent=error.message}
+}
+function resolveSafeMatches(ids,scope){
+ const preview=ids?ids.length:QBudgetEngine.pendingBankMatches(model).filter(i=>QBudgetEngine.safeBankMatchChoice(model,i)!==null).length;
+ if(!preview||!confirm(`Traiter ${preview} rapprochement(s) sans risque${scope}?\nChaque ligne reprend une opération connue dont les annotations sont identiques à celles des autres candidats, ou est confirmée distincte s’il n’existe aucun candidat. Les cas qui demandent un choix restent dans la liste.`))return;
+ let summary=null;
+ applyBankMatches(current=>{const result=QBudgetEngine.resolveSafeBankMatches(current,ids);summary=result;return result.model},'');
+ if(summary)$('bankMatchesStatus').textContent=`${summary.attached} identité(s) reprise(s) · ${summary.distinct} confirmée(s) distincte(s)${summary.skipped?' · '+summary.skipped+' ignorée(s) pour conflit':''} · ${summary.remaining} rapprochement(s) restant(s). `+$('bankMatchesStatus').textContent;
+}
+function confirmGroupDistinct(ids,label){
+ if(!confirm(`Confirmer ${ids.length} rapprochement(s) « ${label} » comme opérations distinctes ?\nAucune annotation d’une opération connue ne sera reprise. Les lignes restent comptées normalement.`))return;
+ applyBankMatches(current=>ids.reduce((next,id)=>QBudgetEngine.resolveBankMatch(next,id,'new'),current),`${ids.length} rapprochement(s) confirmé(s) distinct(s).`);
+}
+function renderBankMatchGroups(host,issues,describe){
+ const safe=new Set(issues.filter(i=>QBudgetEngine.safeBankMatchChoice(model,i)!==null).map(i=>i.id));
+ const bar=document.createElement('div');bar.className='bank-match-bulk';
+ const summary=document.createElement('p');summary.textContent=`${issues.length} rapprochement(s) bancaire(s) · ${safe.size} sans risque`;
+ const all=document.createElement('button');all.type='button';all.id='resolveSafeMatches';all.textContent=`Traiter les ${safe.size} cas sans risque`;all.disabled=!safe.size;
+ all.onclick=()=>resolveSafeMatches(null,' ');
+ const help=document.createElement('details');help.className='help';help.innerHTML='<summary title="Aide" aria-label="Aide">?</summary>';
+ const helpText=document.createElement('p');helpText.className='mutednote';helpText.textContent='Sans risque : toutes les opérations connues proposées portent exactement les mêmes annotations, sans conflit avec la ligne importée. Reprendre l’une ou l’autre donne donc le même résultat. S’il n’existe aucun candidat, la ligne est confirmée distincte. Les autres cas restent à choisir ci-dessous, groupe par groupe.';help.append(helpText);
+ bar.append(summary,all,help);host.append(bar);
+ const groups=new Map();
+ for(const issue of issues){
+  const r=issue.row,key=JSON.stringify([r.bank,r.sourceAccount||'',String(r.desc||'').trim().toLocaleLowerCase('fr'),Number(r.amount),r.currency||'EUR']);
+  if(!groups.has(key))groups.set(key,[]);groups.get(key).push(issue);
+ }
+ const ordered=[...groups.entries()].sort((a,b)=>b[1].length-a[1].length||a[0].localeCompare(b[0]));
+ for(const [key,list] of ordered){
+  const r=list[0].row,dates=list.map(i=>i.row.date).filter(Boolean).sort(),groupSafe=list.filter(i=>safe.has(i.id));
+  const account=r.sourceAccount&&r.sourceAccount!==r.bank?r.bank+' · '+r.sourceAccount:r.bank;
+  const group=document.createElement('details');group.className='bank-match-group';group.dataset.group=key;
+  const head=document.createElement('summary');
+  const title=document.createElement('strong');title.textContent=`${r.desc} · ${(r.currency||'EUR')==='EUR'?amount(Number(r.amount)):decimalFormatter.format(Number(r.amount))+' '+r.currency}`;
+  const meta=document.createElement('span');meta.className='mutednote';
+  meta.textContent=` ${account} · ${list.length} rapprochement(s)${dates.length?' · '+(dates[0]===dates.at(-1)?dates[0]:dates[0]+' → '+dates.at(-1)):''}`;
+  head.append(title,meta);
+  if(groupSafe.length){const badge=document.createElement('span');badge.className='bank-match-safe';badge.textContent=groupSafe.length===list.length?'tout sans risque':groupSafe.length+' sans risque';head.append(badge)}
+  group.append(head);
+  const fill=()=>{
+   if(group.dataset.filled)return;group.dataset.filled='1';
+   const actions=document.createElement('div');actions.className='toolbar bank-match-group-actions';
+   const safeButton=document.createElement('button');safeButton.type='button';safeButton.textContent=`Traiter les ${groupSafe.length} cas sans risque du groupe`;safeButton.disabled=!groupSafe.length;
+   safeButton.onclick=()=>resolveSafeMatches(groupSafe.map(i=>i.id),` du groupe « ${r.desc} » `);
+   const distinctButton=document.createElement('button');distinctButton.type='button';distinctButton.className='secondary';distinctButton.textContent=`Confirmer les ${list.length} comme distinctes`;
+   distinctButton.onclick=()=>confirmGroupDistinct(list.map(i=>i.id),r.desc);
+   if(groupSafe.length)actions.append(safeButton);actions.append(distinctButton);group.append(actions);
+   for(const issue of list)group.append(bankMatchCard(issue,describe,safe.has(issue.id)));
+  };
+  group.addEventListener('toggle',()=>{if(group.open){openMatchGroups.add(key);fill()}else openMatchGroups.delete(key)});
+  if(openMatchGroups.has(key)||ordered.length<=3){group.open=true;fill()}
+  host.append(group);
+ }
+}
+function bankMatchCard(issue,describe,isSafe){
+  const row=issue.row,card=document.createElement('div');card.className='bank-match-item'+(isSafe?' is-safe':'');
   const account=row.sourceAccount&&row.sourceAccount!==row.bank?row.bank+' · '+row.sourceAccount:row.bank;
   const title=document.createElement('strong');title.textContent=`${row.date} · ${account} · ${row.desc} · ${decimalFormatter.format(Number(row.amount))} ${row.currency||'EUR'}`;card.append(title);
   const info=document.createElement('p');info.className='mutednote';info.textContent=(issue.present?'Ligne présente dans l’import actuel.':'Opération absente du dernier import ; annotations conservées.')+' Tags actuels : '+describe(model.notes[issue.id]||{});card.append(info);
@@ -779,9 +844,8 @@ function renderBankMatches(){
    catch(error){$('bankMatchesStatus').textContent=error.message.startsWith('Conflit d’annotations')?'Les deux opérations portent des annotations différentes. Rien n’a été écrasé : corrige-les dans l’éditeur ou conserve l’opération distincte.':error.message}
   };
   attach.onclick=()=>decide(select.value);distinct.onclick=()=>decide('new');
-  label.append(select);controls.append(label,attach,distinct);card.append(controls);host.append(card);
- }
- if(classificationCount)renderClassificationMatches(host);
+  label.append(select);controls.append(label,attach,distinct);card.append(controls);
+  return card;
 }
 function renderClassificationMatches(host){
  const matches=QBudgetAnnotations.pendingClassificationMatches(model);

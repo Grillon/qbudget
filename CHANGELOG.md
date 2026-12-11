@@ -6,6 +6,8 @@
 - **Classer** remplace Opérations et réunit Journal, Sans tags, À dater, Rapprochements, Transferts, Associations et Catégories, sans volet replié.
 - Analyser : depuis un graphique, **Classer ces opérations** ouvre le journal limité aux opérations sélectionnées, et **← Retour au graphique** revient à la vue d’origine.
 - Réglages : Comptes, Récurrences, Fichiers et affichage. Les textes d’aide longs sont repliés derrière un « ? ».
+- Rapprochements groupés : regroupement par compte, libellé et montant ; **Traiter les cas sans risque** (global ou par groupe) reprend les identités dont tous les candidats portent les mêmes annotations ; **Confirmer comme distinctes** pour un groupe entier. 1 000 rapprochements sont traités en quelques dizaines de millisecondes.
+- Le focus reste dans les filtres du journal après la fermeture d’un retagage ou d’une fiche, et le décompte « À faire » ne ralentit plus les rafraîchissements.
 - Publication Pages : `/devC/` utilise ses propres clés de stockage et son bandeau ; moteur et formats de fichiers inchangés.
 
 ---

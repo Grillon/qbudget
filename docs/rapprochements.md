@@ -8,6 +8,16 @@ Le bandeau indique les rapprochements en attente. Le bouton **Voir les rapproche
 - **Confirmer comme opération distincte** : conserver la ligne et son identifiant, sans lui attribuer les annotations d’une autre opération.
 - Si les deux opérations portent des annotations différentes, le rattachement est refusé sans écrasement. Les annotations peuvent être corrigées dans l’éditeur, ou les opérations conservées distinctes.
 
+## Traitement groupé
+
+Dans **Classer → Rapprochements**, les rapprochements sont regroupés par compte, libellé et montant, du groupe le plus fourni au moins fourni.
+
+- **Traiter les cas sans risque** traite en une fois tous les rapprochements dont le choix ne change rien : toutes les opérations connues proposées portent exactement les mêmes annotations, sans conflit avec celles de la ligne importée. Si la ligne importée a sa propre référence bancaire, les candidats doivent aussi partager la même. Quand il ne reste aucun candidat, la ligne est confirmée distincte, seule issue possible. Une confirmation précède le traitement et un bilan l’accompagne : identités reprises, lignes distinctes, conflits ignorés, rapprochements restants.
+- Dans chaque groupe, **Traiter les cas sans risque du groupe** limite ce traitement au groupe ouvert, et **Confirmer comme distinctes** conserve toutes ses lignes sans reprendre d’annotation.
+- Les cas qui demandent un vrai choix, par exemple deux anciennes opérations aux tags différents, restent à traiter un par un dans le groupe. Les fiches sans risque sont signalées par un liseré vert.
+
+Le traitement groupé applique les mêmes contrôles qu’un choix manuel et donne le même résultat qu’une suite de choix un par un. Rien n’est fusionné ni supprimé, et l’ordre du CSV n’intervient jamais.
+
 Les lignes importées restent comptées normalement dans les calculs financiers. Les statistiques par tags peuvent évoluer après rattachement des annotations ; le bandeau rappelle cette limite. Aucune ligne n’est fusionnée ou supprimée lors du traitement.
 
 La liste et les décisions sont conservées dans le navigateur et dans **Exporter annotations et saisies**, avec le registre d’identités. Un rechargement de page ne redemande pas de choix. Des lignes à nouveau indiscernables dans un autre relevé peuvent produire un nouveau dossier : l’ordre du CSV ne sert jamais à décider quels tags reprendre.
