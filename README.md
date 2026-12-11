@@ -14,7 +14,7 @@ node scripts/serve.js
 
 Ouvrir <http://127.0.0.1:8000/>. Le serveur n’expose que les fichiers de l’application, de documentation et d’exemples, et écoute uniquement sur la machine locale. On peut également ouvrir `index.html` directement dans un navigateur récent. Conserver ensemble `index.html`, `plotly.min.js` et le dossier `src/`.
 
-Versions en ligne : [principale](https://grillon.github.io/qbudget/) et [développement](https://grillon.github.io/qbudget/dev/). Les données navigateur des deux versions sont séparées. [Publication Pages](docs/pages.md).
+Versions en ligne : [principale](https://grillon.github.io/qbudget/), [développement](https://grillon.github.io/qbudget/dev/) et [proposition d’interface devC](https://grillon.github.io/qbudget/devC/). Les données navigateur des versions sont séparées. [Publication Pages](docs/pages.md).
 
 ## Importer et sauvegarder
 
@@ -107,7 +107,7 @@ npm run test:browser
 
 La première commande vérifie la syntaxe, les générateurs, les tests métier, l’importateur, le CLI et les assets. La seconde lance de vrais parcours Firefox sur des données fictives : export/relecture des manuelles, sauvegarde indisponible, noms de comptes, brouillons de récurrence, transferts, tri, pagination et taggage groupé. Firefox doit être installé ; `FIREFOX_BIN` permet d’indiquer son chemin. Les profils de test sont indépendants du navigateur personnel et supprimés après exécution.
 
-Les deux workflows GitHub exécutent les contrôles avant publication. Pages assemble `main` à la racine et `dev` dans `/dev/` sans publier les relevés, annotations ou autres données personnelles.
+Les deux workflows GitHub exécutent les contrôles avant publication. Pages assemble `main` à la racine, `dev` dans `/dev/` et `devC` dans `/devC/` sans publier les relevés, annotations ou autres données personnelles.
 
 `package.json` est la source de vérité de la version. Après modification des sources générées :
 
