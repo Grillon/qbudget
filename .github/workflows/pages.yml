@@ -1,7 +1,7 @@
 name: Deploy qbudget (static)
 on:
   push:
-    branches: [main, dev]
+    branches: [main, dev, devC]
   workflow_dispatch:
 permissions:
   contents: read
@@ -16,7 +16,7 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - name: Checkout main
         uses: actions/checkout@v4
@@ -28,6 +28,11 @@ jobs:
         with:
           ref: ${{ github.ref_name == 'dev' && github.sha || 'dev' }}
           path: versions/dev
+      - name: Checkout devC
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name == 'devC' && github.sha || 'devC' }}
+          path: versions/devC
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -37,11 +42,17 @@ jobs:
       - name: Vérifier la version de développement
         working-directory: versions/dev
         run: ./run-tests.sh
+      - name: Vérifier la version devC
+        working-directory: versions/devC
+        run: ./run-tests.sh
       - name: Vérifier l’interface de développement dans Firefox
         working-directory: versions/dev
         run: npm run test:browser
-      - name: Préparer la racine et le sous-dossier dev
-        run: node versions/dev/scripts/build-pages.js versions/main versions/dev public-site
+      - name: Vérifier l’interface devC dans Firefox
+        working-directory: versions/devC
+        run: npm run test:browser
+      - name: Préparer la racine et les sous-dossiers dev et devC
+        run: node versions/devC/scripts/build-pages.js versions/main versions/dev public-site versions/devC
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
