@@ -5,7 +5,7 @@
  root.QBudgetEditor=api;
 })(typeof globalThis!=='undefined'?globalThis:this,function(root){
  'use strict';
- const version='0.21.0';
+ const version='0.21.1';
  const lower=x=>String(x??'').toLocaleLowerCase('fr');
  const commaTags=text=>[...new Map(String(text||'').split(',').map(t=>t.trim()).filter(Boolean).map(t=>[lower(t),t])).values()];
  const matchesTag=(model,row,tag)=>{const category=(model.tagCategories||[]).find(c=>(c.tags||[]).some(t=>lower(t)===lower(tag)));return (category?root.QBudgetEngine.tagsByCategory(model,row,category):root.QBudgetEngine.tagsFor(model,row)).some(t=>lower(t)===lower(tag))};
@@ -94,6 +94,30 @@
    amount:row?Number(row.amount):rule?Number(rule.amount):null,tags:tags.join(' · ')};
  }
  const amountFormatter=new Intl.NumberFormat('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2});
+ // Totaux du journal : somme signée des opérations (dépenses négatives), devise par devise.
+ // Les règles, comptes et annotations orphelines n'ont pas de montant réalisé et ne comptent pas.
+ function operationTotals(rows){
+  const cents=v=>Math.round(Number(v)*100);
+  const totals={count:0,net:0,debit:0,credit:0,other:{}};
+  for(const row of rows){
+   if(!row||!Number.isFinite(Number(row.amount)))continue;
+   const value=cents(row.amount),currency=row.currency&&row.currency!=='EUR'?row.currency:'';
+   totals.count++;
+   if(currency){totals.other[currency]=(totals.other[currency]||0)+value;continue}
+   totals.net+=value;if(value<0)totals.debit+=value;else totals.credit+=value;
+  }
+  for(const key of ['net','debit','credit'])totals[key]/=100;
+  for(const key of Object.keys(totals.other))totals.other[key]/=100;
+  return totals;
+ }
+ function formatTotals(totals){
+  const money=(v,currency='€')=>(v>0?'+':v<0?'−':'')+amountFormatter.format(Math.abs(v))+' '+currency;
+  if(!totals.count)return '';
+  let text='total '+money(totals.net);
+  if(totals.debit&&totals.credit)text+=` (${money(totals.debit)} de dépenses / ${money(totals.credit)} de recettes)`;
+  for(const [currency,value] of Object.entries(totals.other).sort())text+=' · '+money(value,currency);
+  return text;
+ }
  const textOrder=new Intl.Collator('fr',{numeric:true,sensitivity:'base'});
  function sortItems(model,items,{column='',direction='asc'}={}){
   if(!['date','account','label','amount','tags'].includes(column))return [...items];
@@ -413,7 +437,8 @@
    if(allowSuggestion&&(!input.value.trim()||automaticTagValue!==null&&input.value===automaticTagValue)){input.value=suggestion;automaticTagValue=suggestion}
    byId('editorTagSuggestion').textContent=suggestion?`Suggestion ${selectedIds.length?'pour la sélection':'pour toutes les correspondances'} : ${suggestion} · tags communs aux opérations similaires déjà taguées. À vérifier avant application.`:currentTagReview&&matchingEditableIds.length?'Aucune suggestion commune pour ces correspondances. La saisie reste libre.':'';
    const tag=input.value.trim(),term=byId('editorSearch').value.trim();
-   byId('editorSelectedCount').textContent=`${count} opération(s) sélectionnée(s)`;
+   const selectedTotal=count?formatTotals(operationTotals((ids=>{const rows=getModel().rows||[];return rows.filter(r=>ids.has(r.id))})(new Set(selectedIds)))):'';
+   byId('editorSelectedCount').textContent=`${count} opération(s) sélectionnée(s)`+(selectedTotal?' · '+selectedTotal:'');
    byId('editorApplySelectedTag').disabled=!count||!tag||!!byId('editorSearchError').textContent;
    byId('editorApplyTag').disabled=!matchingEditableIds.length||!(term||idFilter||tagFilterActive()||['editorAmountMin','editorAmountMax','editorDateFrom','editorDateTo'].some(id=>byId(id).value.trim()))||!!byId('editorSearchError').textContent||!tag;
    byId('editorRemoveSelectedTag').disabled=byId('editorRemoveTag').disabled=true;
@@ -468,7 +493,8 @@
    const editable=visible.filter(i=>i.kind==='manual'||i.kind==='bank');
    matchingEditableIds=editable.map(i=>i.id);
    matchingEditableKeys=editable.map(i=>i.key);
-   byId('editorCount').textContent=`${visible.length} / ${all.length} élément(s)`+(idFilter?' · '+idFilter.label:'')+(selectedTag?' · tag '+selectedTag:'')+(bounds.active?' · filtre montant/période':'')+(tagFilters.withoutTags?' · sans tags':'')+(tagFilters.partialTags?' · libellés partiellement tagués':'')+(visible.length>visibleLimit?` · ${visibleLimit} affichés`:'')+` · ${matchingEditableIds.length} opération(s) taguables`;
+   const filteredTotal=formatTotals(operationTotals(matchingEditableIds.map(id=>rowById.get(id))));
+   byId('editorCount').textContent=`${visible.length} / ${all.length} élément(s)`+(idFilter?' · '+idFilter.label:'')+(selectedTag?' · tag '+selectedTag:'')+(bounds.active?' · filtre montant/période':'')+(tagFilters.withoutTags?' · sans tags':'')+(tagFilters.partialTags?' · libellés partiellement tagués':'')+(filteredTotal?' · '+filteredTotal:'')+(visible.length>visibleLimit?` · ${visibleLimit} affichés`:'')+` · ${matchingEditableIds.length} opération(s) taguables`;
    byId('editorMobileSort').value=sorting.column;
    byId('editorMobileSortDirection').textContent=sorting.direction==='asc'?'Croissant ↑':'Décroissant ↓';
    byId('editorMobileSortDirection').disabled=!sorting.column;
@@ -591,5 +617,5 @@
   if(byId('editorClearIdFilter'))byId('editorClearIdFilter').onclick=clearIds;
   return Object.freeze({render,showIds,clearIds,hasIdFilter:()=>!!idFilter});
  }
- return Object.freeze({version,mount,itemList,commaTags,selectKeys,parseEditorFilters,matchesEditorFilters,tagReview,matchesTagReview,tagSuggestions,sortItems});
+ return Object.freeze({version,mount,itemList,commaTags,selectKeys,parseEditorFilters,matchesEditorFilters,tagReview,matchesTagReview,tagSuggestions,sortItems,operationTotals,formatTotals});
 });

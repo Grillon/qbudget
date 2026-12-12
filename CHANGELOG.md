@@ -1,3 +1,11 @@
+# qbudget V0.21.1 — Recettes et totaux du journal
+
+- Analyser : nouveaux onglets **Recettes** (sunburst ou treemap) et **Répartition des recettes** (anneau par catégorie). Mêmes dimensions, filtres et exclusion des transferts intercomptes que pour les dépenses ; un clic ouvre les écritures correspondantes.
+- Classer › Journal : le compteur affiche le **total signé** de tous les résultats filtrés, et la sélection affiche le **total des opérations cochées**. Le détail dépenses / recettes apparaît quand le filtre mélange les deux ; les autres devises sont totalisées à part.
+- Interface uniquement : le moteur de calcul et les formats de fichiers sont inchangés.
+
+---
+
 # qbudget devC — Proposition d’interface (branche `devC`, publiée sur /devC/)
 
 - Navigation latérale (barre d’onglets en bas sur mobile) qui suit le cycle importer → classer → piloter → analyser. **+ Ajouter une opération** et **Sauvegarder le budget** restent toujours accessibles.

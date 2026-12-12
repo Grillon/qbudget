@@ -6,7 +6,7 @@
  root.QBudgetAnnotations=api;
 })(typeof globalThis!=='undefined'?globalThis:this,function(root){
  'use strict';
- const version='0.21.0';
+ const version='0.21.1';
  const fields=['transferBacklog','recurrenceBacklog','labelAssociations','bankIdentities','pendingClassifications','version','notes','references','rules','accounts','excludedAccounts','tagCategories','donutCategory','sunburstDepth','hierarchyView','hierarchyDimensions','excludeTransfersFromCharts','tagDefaultsVersion','manualRows'];
  const plain=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
  const bankId=/^[a-f0-9]{64}-\d{4,}$/;

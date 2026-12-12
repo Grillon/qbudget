@@ -2,6 +2,10 @@
 
 Le [README](README.md) décrit l’utilisation actuelle. Le [CHANGELOG](CHANGELOG.md) conserve le détail historique.
 
+## 0.21.1 — Recettes et totaux du journal
+
+**Analyser** ajoute les onglets **Recettes** et **Répartition des recettes**, construits comme leurs équivalents pour les dépenses. Dans **Classer › Journal**, le compteur indique le total des opérations filtrées et celui des opérations sélectionnées.
+
 ## 0.21.0 — Un tableau de bord centré sur la trésorerie
 
 **Pilotage** présente le solde actuel, la projection, le point bas et les cinq prochaines échéances. Le compte et l’horizon restent à portée de main. **Analyses** partage ses filtres entre graphiques et écritures, tandis que **Opérations** donne accès au journal, aux opérations à dater et à la saisie rapide. Les imports et réglages courants ont leur espace dédié.

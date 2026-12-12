@@ -1,8 +1,8 @@
-# qbudget V0.21.0 — Pilotage financier local
+# qbudget V0.21.1 — Pilotage financier local
 
 qbudget aide à explorer ses finances par les tags, suivre ses soldes, anticiper sa trésorerie et comparer des scénarios. Les opérations flottantes, prévisions et classifications restent souples. Les données sont locales ; aucun service ne reçoit les relevés.
 
-**0.21.0** regroupe le pilotage, les analyses, les opérations et les réglages en quatre espaces. Le tableau de pilotage affiche le point bas prévu et les prochaines échéances. Le classement peut s’échanger séparément du budget, et le retagage assisté peut appliquer un choix à une sélection entière.
+**0.21.1** ajoute les analyses de recettes et les totaux du journal. **0.21.0** regroupe le pilotage, les analyses, les opérations et les réglages en quatre espaces. Le tableau de pilotage affiche le point bas prévu et les prochaines échéances. Le classement peut s’échanger séparément du budget, et le retagage assisté peut appliquer un choix à une sélection entière.
 
 [Notes de version et récapitulatif des évolutions](RELEASE_NOTES.md) · [Historique détaillé](CHANGELOG.md).
 
@@ -24,8 +24,8 @@ La barre de gauche (en bas sur mobile) suit le cycle **importer → classer → 
 
 - **Pilotage** rassemble le solde, la projection, le point bas et les prochaines échéances. La carte **À faire** compte les rapprochements, les transferts à examiner, les opérations sans tags et celles à dater ; chaque compteur ouvre directement la bonne liste. Le badge de **Classer** reprend ce total. Le départ de la prévision suit par défaut la dernière entrée ou sortie bancaire importée du compte affiché ou du cumul. Une date saisie manuellement peut être remplacée avec **Revenir à la dernière date bancaire**.
 - **Importer** réunit les relevés CSV bruts ou normalisés, la démo fictive et **Restaurer le budget**.
-- **Classer** regroupe tout le classement : **Journal**, **Sans tags**, **À dater**, **Rapprochements**, **Transferts**, **Associations** et **Catégories** (avec l’échange du classement).
-- **Analyser** partage le compte, les dates et les filtres entre **Dépenses**, **Répartition** et **Flux mensuels**. Cliquer sur une zone ouvre les écritures correspondantes, avec **← Retour au graphique** et **Classer ces opérations**, qui ouvre le journal limité à ces opérations. **Écritures filtrées →** affiche la liste correspondant aux filtres.
+- **Classer** regroupe tout le classement : **Journal**, **Sans tags**, **À dater**, **Rapprochements**, **Transferts**, **Associations** et **Catégories** (avec l’échange du classement). Le journal indique le total des opérations filtrées et celui des opérations cochées.
+- **Analyser** partage le compte, les dates et les filtres entre **Dépenses**, **Répartition**, **Recettes**, **Répartition des recettes** et **Flux mensuels**. Cliquer sur une zone ouvre les écritures correspondantes, avec **← Retour au graphique** et **Classer ces opérations**, qui ouvre le journal limité à ces opérations. **Écritures filtrées →** affiche la liste correspondant aux filtres.
 - **Réglages** regroupe **Comptes**, **Récurrences** et **Fichiers et affichage** (formats séparés, CLI, audit, effacement, disposition, versions des modules).
 
 ## Importer et sauvegarder

@@ -73,6 +73,18 @@ async function main(){
   await evaluate(`const chart=$('donutChart');for(let i=0;i<60;i++){const label=chart.data?.[0]?.labels[0];if(label&&chart.__qbudgetClickBound){chart.emit('plotly_click',{points:[{label}]});return;}await new Promise(r=>setTimeout(r,25));}throw Error('Le camembert n’a pas été rendu');`);
   await click('backToChart');
   check(await evaluate(`return $('analysisBreakdown').getAttribute('aria-pressed')==='true'&&$('donutChart').getClientRects().length>0&&!chartSelection;`),'« Retour au graphique » revient à la répartition');
+  await click('analysisIncome');
+  check(await evaluate(`for(let i=0;i<60;i++){if($('sunburstChart').layout?.annotations?.[0])break;await new Promise(r=>setTimeout(r,25));}return $('sunburstChart').layout.annotations?.[0]?.text==='Aucune recette pour la période';`),'Recettes : message explicite quand le compte n’a aucune recette');
+  await choose('account','');
+  check(await evaluate(`const chart=$('sunburstChart');for(let i=0;i<60;i++){if(chart.data?.[0]?.labels?.[0])break;await new Promise(r=>setTimeout(r,25));}const d=chart.data[0],income=model.rows.filter(r=>!QBudgetEngine.isFloating(r)&&r.amount>0);return $('analysisIncome').getAttribute('aria-pressed')==='true'&&chart.getClientRects().length>0&&d.labels[0]==='Recettes'&&d.values[0]>0&&$('expensesTitle').textContent==='Explorer les recettes'&&$('excludeTransfersDonut').getClientRects().length>0&&income.length>0;`),'Recettes : sunburst des montants positifs avec le filtre de transferts');
+  await click('analysisIncomeBreakdown');
+  await evaluate(`const chart=$('donutChart');for(let i=0;i<60;i++){const label=chart.data?.[0]?.labels[0];if(label&&chart.__qbudgetClickBound&&$('breakdownTitle').textContent.includes('recettes')){chart.emit('plotly_click',{points:[{label}]});return;}await new Promise(r=>setTimeout(r,25));}throw Error('Le camembert des recettes n’a pas été rendu');`);
+  check(await evaluate(`return chartSelection?.count>0&&[...chartSelection.ids].every(id=>{const r=model.rows.find(x=>x.id===id);return !r||r.amount>0})&&/de recettes/.test($('chartDrilldownText').textContent);`),'Répartition des recettes : un clic ouvre uniquement des recettes');
+  await click('backToChart');
+  check(await evaluate(`return $('analysisIncomeBreakdown').getAttribute('aria-pressed')==='true'&&$('donutChart').getClientRects().length>0;`),'« Retour au graphique » revient à la répartition des recettes');
+  await click('analysisExpenses');
+  check(await evaluate(`for(let i=0;i<60;i++){if($('sunburstChart').data?.[0]?.labels?.[0]==='Dépenses')break;await new Promise(r=>setTimeout(r,25));}return $('sunburstChart').data[0].labels[0]==='Dépenses'&&$('expensesTitle').textContent==='Explorer les dépenses';`),'Dépenses : le sunburst revient aux dépenses');
+  await choose('account','BPS');
   await click('viewSettings');await click('settingsAccounts');
   check(await evaluate(`return $('account').getClientRects().length>0&&$('account').value==='BPS'&&$('newAccountName').getClientRects().length>0;`),'la gestion des comptes reprend le compte sélectionné');
   await click('viewDashboard');await choose('account','');
@@ -194,6 +206,7 @@ async function main(){
   await choose('editorPageSize','250');check(await evaluate(`return $('editorItems').querySelectorAll('tr[data-key]').length===204;`),'pagination réglable au-delà de 120 lignes');
   await choose('editorPageSize','120');await evaluate(`document.querySelector('[data-editor-sort="amount"]').click();`);
   const selected=await evaluate(`const rows=[...$('editorItems').querySelectorAll('tr[data-key]')].slice(0,2);for(const row of rows){const box=row.querySelector('.editor-checkbox');box.checked=true;box.dispatchEvent(new Event('change',{bubbles:true}));}return rows.map(r=>r.dataset.key.slice(4));`);
+  check(await evaluate(`const sp=s=>s.replace(/[  ]/g,' ');return sp($('editorSelectedCount').textContent).includes('2 opération(s) sélectionnée(s) · total −24,07 €')&&/total −[\\d ]+,\\d\\d €/.test(sp($('editorCount').textContent));`),'journal : total des résultats filtrés et total de la sélection');
   await evaluate(`document.querySelector('[data-editor-sort="amount"]').click();`);await input('editorBulkTag','courses, selection-test');await click('editorApplySelectedTag');
   const tagged=await evaluate(`return model.rows.filter(r=>QBudgetEngine.manualTagsFor(model,r).includes('selection-test')).map(r=>r.id);`);
   check([...tagged].sort().join('|')===[...selected].sort().join('|'),'tri puis taggage : sélection conservée sur les bonnes opérations');

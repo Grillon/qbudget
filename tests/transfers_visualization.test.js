@@ -72,7 +72,8 @@ test('les deux graphiques se synchronisent via la même préférence, qui est ex
  const js=fs.readFileSync(path.join(root,'src/ui.js'),'utf8');
  assert.equal((html.match(/id="excludeTransfersDonut"/g)||[]).length,1);
  assert.doesNotMatch(html,/id="excludeTransfersSunburst"/);
- assert.match(js,/const breakdownRows=exclude\?QBudgetTags\.withoutTag/);
+ assert.match(js,/const scopedRows=exclude\?QBudgetTags\.withoutTag/);
+ assert.match(js,/const breakdownRows=income\?mirroredIncome\(scopedRows\):scopedRows/);
  assert.match(js,/expenseCategoryTotals\(model,breakdownRows/);
  assert.match(js,/expenseBreakdown\(model,breakdownRows/);
  const ann=fs.readFileSync(path.join(root,'src/annotations.js'),'utf8');

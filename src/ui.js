@@ -1,11 +1,16 @@
 // Interface navigateur, comportement et disposition.
 'use strict';
-const UI_VERSION='0.21.0';
+const UI_VERSION='0.21.1';
 globalThis.QBudgetUI=Object.freeze({version:UI_VERSION});
 const $=id=>document.getElementById(id),KEY='qbudget-mvp-1',LAYOUT_KEY='qbudget-layout-v1';
 $('appVersion').textContent='V'+QBudgetVersion.version;document.title='qbudget V'+QBudgetVersion.version+' — tableau de bord & éditeur';let model={rows:[],notes:{},references:{},rules:{},accounts:[],excludedAccounts:[],labelAssociations:[],tagCategories:QBudgetTags.defaults(),donutCategory:'',sunburstDepth:2,hierarchyView:'sunburst',excludeTransfersFromCharts:true,tagDefaultsVersion:QBudgetTags.defaultsVersion};let selected='';const selectedRowIds=new Set();let displayedEditableIds=[];let tableRowLimit=150;let editorApi=null;let chartSelection=null;let breakdownSnapshot=null;const currencyFormatter=new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}),decimalFormatter=new Intl.NumberFormat('fr-FR');const amount=n=>currencyFormatter.format(n);const numeric=v=>{const x=String(v??'').trim().replace(/\s/g,'').replace(',','.');return x===''?null:Number.isFinite(Number(x))?Number(x):null};const dateStr=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;const asDate=s=>new Date(s+'T12:00:00');const today=dateStr(new Date());$('asof').value=today;
 const views={pilotage:'viewDashboard',imports:'viewImports',editor:'viewEditor',analysis:'viewAnalysis',settings:'viewSettings'};
-const analysisTabs={expenses:'analysisExpenses',breakdown:'analysisBreakdown',flows:'analysisFlows',rows:'analysisRows'};
+const analysisTabs={expenses:'analysisExpenses',breakdown:'analysisBreakdown',income:'analysisIncome',incomeBreakdown:'analysisIncomeBreakdown',flows:'analysisFlows',rows:'analysisRows'};
+// Les vues Recettes réutilisent les cartes Dépenses / Répartition : même moteur, appliqué aux montants positifs.
+const incomePages={income:'expenses',incomeBreakdown:'breakdown'};
+const isIncomePage=page=>Object.hasOwn(incomePages,page);
+// Le moteur ventile les montants négatifs : les recettes lui sont présentées en miroir (même id, montant opposé).
+const mirroredIncome=rows=>rows.filter(r=>Number(r.amount)>0).map(r=>({...r,amount:-Number(r.amount)}));
 const settingsTabs={accounts:'settingsAccounts',rules:'settingsRules',files:'settingsFiles'};
 // Classer : chaque tâche de classement a son onglet ; « Sans tags » est un journal pré-filtré.
 const editorTabs={journal:'editorJournalTab',pending:'editorPendingTab',matches:'editorOpenBankMatches',transfers:'editorOpenTransfers',associations:'openLabelAssociations',categories:'editorCategoriesTab'};
@@ -138,7 +143,7 @@ function chooseGraphRows(kind,source,label,nodeId=''){
  });
  if(!result||!result.count)return;
  chartSelection={ids:new Set(result.ids),source,label,total:result.total,count:result.count};
- $('chartDrilldownText').textContent=`${source} · ${label} · ${result.count} opération(s), réalisées ou prévues · ${amount(result.total)} de dépenses. Somme vérifiable dans le tableau.`;
+ $('chartDrilldownText').textContent=`${source} · ${label} · ${result.count} opération(s), réalisées ou prévues · ${amount(result.total)} de ${breakdownSnapshot.income?'recettes':'dépenses'}. Somme vérifiable dans le tableau.`;
  $('chartDrilldown').classList.remove('hidden');
  if(analysisPage!=='rows')drilldownFrom=analysisPage;
  clearBulkSelection();showView('analysis','rows');
@@ -186,7 +191,7 @@ function bindBreakdownClick(element,kind){
   else {
    const nodeId=point.id||point.data?.ids?.[point.pointNumber]||point.data?.ids?.[point.pointIndex];
    if(!nodeId)return;
-   const name=point.label||point.data?.labels?.[point.pointNumber]||'Dépenses';
+   const name=point.label||point.data?.labels?.[point.pointNumber]||(isIncomePage(analysisPage)?'Recettes':'Dépenses');
    chooseGraphRows('hierarchy',model.hierarchyView==='treemap'?'Treemap':'Sunburst',name,nodeId);
   }
  });
@@ -248,15 +253,19 @@ function renderVisuals(){
  const analysis=QBudgetVisualSelect.analysisRows(model,{at,until,account:selected,filter:operationFilter()});
  const scopeText=`Jusqu’au ${displayDate(analysis.end)} · ${analysis.actualCount} réalisées · ${analysis.plannedCount} prévues · ${analysis.forecastCount} échéances calculées.`;
  $('analysisScopeInfo').textContent=scopeText;
- const noData={annotations:[{text:'Aucune dépense pour la période',showarrow:false,x:.5,y:.5,xref:'paper',yref:'paper'}]};
+ const income=isIncomePage(analysisPage),page=incomePages[analysisPage]||analysisPage;
+ $('expensesTitle').textContent=income?'Explorer les recettes':'Explorer les dépenses';
+ $('breakdownTitle').textContent=income?'Répartition des recettes par catégorie':'Répartition des dépenses par catégorie';
+ const noData={annotations:[{text:income?'Aucune recette pour la période':'Aucune dépense pour la période',showarrow:false,x:.5,y:.5,xref:'paper',yref:'paper'}]};
  // Écarter les virements internes SEULEMENT des graphiques de répartition.
  // Les soldes, le tableau, l'impact filtré et les flux mensuels gardent toutes les écritures.
  const exclude=model.excludeTransfersFromCharts!==false;
- const breakdownRows=exclude?QBudgetTags.withoutTag(model,analysis.rows,'transfert_intercomptes'):analysis.rows;
+ const scopedRows=exclude?QBudgetTags.withoutTag(model,analysis.rows,'transfert_intercomptes'):analysis.rows;
+ const breakdownRows=income?mirroredIncome(scopedRows):scopedRows;
  $('excludeTransfersDonut').checked=exclude;
- if(analysisPage==='breakdown'){
+ if(page==='breakdown'){
   const category=selectedDonutCategory();
-  breakdownSnapshot={rows:breakdownRows,category,dimensions:[]};
+  breakdownSnapshot={rows:breakdownRows,category,dimensions:[],income};
   renderDonutRadios();
   const pie=QBudgetEngine.expenseCategoryTotals(model,breakdownRows,category);
   Plotly.react('donutChart',pie.length?[{type:'pie',hole:.57,labels:pie.map(x=>x[0]),values:pie.map(x=>x[1]),textinfo:'percent',hovertemplate:'%{label}<br>%{value:,.2f} €<extra></extra>'}]:[],plotLayout({height:340,margin:{l:12,r:12,t:12,b:12},showlegend:true,legend:{orientation:'h',y:-.1},...(pie.length?{}:noData)}),{responsive:true,displaylogo:false,locale:'fr'}).then(()=>bindBreakdownClick('donutChart','pie'));
@@ -270,9 +279,10 @@ function renderVisuals(){
  $('sunburstDimensions').textContent=names.length?names.join(' → ')+(categories.length<depth?' · profondeur limitée aux catégories disponibles':''):'Aucune dimension sélectionnée';
  const tree=QBudgetEngine.expenseBreakdown(model,breakdownRows,names);
  const hasExpenses=names.length>0&&tree.values[0]>0;
- if(!names.length)noData.annotations[0].text='Choisis au moins une dimension pour explorer tes dépenses';
+ if(income&&tree.labels.length)tree.labels[0]='Recettes';
+ if(!names.length)noData.annotations[0].text=income?'Choisis au moins une dimension pour explorer tes recettes':'Choisis au moins une dimension pour explorer tes dépenses';
  // Sunburst et Treemap utilisent EXACTEMENT la même arborescence et les mêmes montants.
- breakdownSnapshot={rows:breakdownRows,category:selectedDonutCategory(),dimensions:names};
+ breakdownSnapshot={rows:breakdownRows,category:selectedDonutCategory(),dimensions:names,income};
  const chartType=model.hierarchyView==='treemap'?'treemap':'sunburst';
  for(const radio of document.querySelectorAll('input[name="hierarchyView"]'))radio.checked=radio.value===chartType;
  Plotly.react('sunburstChart',hasExpenses?[{type:chartType,ids:tree.ids,labels:tree.labels,parents:tree.parents,values:tree.values,branchvalues:'total',maxdepth:depth+1,hovertemplate:'%{label}<br>%{value:,.2f} €<extra></extra>'}]:[],plotLayout({height:410,margin:{l:12,r:12,t:15,b:12},...(hasExpenses?{}:noData)}),{responsive:true,displaylogo:false,locale:'fr'}).then(()=>bindBreakdownClick('sunburstChart','hierarchy'));
@@ -1152,7 +1162,7 @@ function showView(name,page,scroll=true){
 function updateWorkspace(){
  const editor=activeView==='editor',analysis=activeView==='analysis',settings=activeView==='settings',pilotage=activeView==='pilotage';
  document.body.dataset.view=activeView;
- const panel=analysis?analysisPage:settings?settingsPage:activeView;
+ const panel=analysis?(incomePages[analysisPage]||analysisPage):settings?settingsPage:activeView;
  $('dashboardScreen').hidden=editor;
  $('editorScreen').hidden=!editor;
  $('workspaceContext').hidden=!(pilotage||analysis||settings&&['accounts','rules'].includes(panel));
