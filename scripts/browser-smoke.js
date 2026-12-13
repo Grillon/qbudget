@@ -55,6 +55,34 @@ async function main(){
   check(await evaluate(`return $('viewEditor').getAttribute('aria-selected')==='true'&&$('editorUntaggedTab').getAttribute('aria-pressed')==='true'&&$('editorJournalTab').getAttribute('aria-pressed')==='false'&&$('editorWithoutTags').checked&&$('editorItems').children.length===Math.min(QBudgetEditor.tagReview(model).untagged.size,120);`),'« À faire » ouvre Classer › Sans tags, déjà filtré');
   await click('editorJournalTab');
   check(await evaluate(`return !$('editorWithoutTags').checked&&$('editorJournalTab').getAttribute('aria-pressed')==='true';`),'Classer › Journal retire le filtre Sans tags');
+  check(await evaluate(`
+   const host=$('editorCategoryOverview'),details=host.querySelector('details');details.open=true;details.dispatchEvent(new Event('toggle'));
+   const low=t=>String(t).toLocaleLowerCase('fr'),tagsOf=r=>QBudgetEngine.tagsFor(model,r).map(low);
+   const visibleCount=()=>Number($('editorCount').textContent.split(' / ')[0]);
+   const buttons=()=>[...$('editorCategoryOverview').querySelectorAll('button[data-tag]')];
+   const btn=t=>buttons().find(b=>b.dataset.tag===t);
+   const known=buttons().map(b=>b.dataset.tag);let A='',B='';
+   for(const r of model.rows){const t=tagsOf(r).filter(x=>known.includes(x));if(t.length>=2){A=t[0];B=t[1];break}}
+   if(!A)return 'pas de paire de tags';
+   const withA=model.rows.filter(r=>tagsOf(r).includes(A)),withB=model.rows.filter(r=>tagsOf(r).includes(B));
+   const out=[];
+   btn(A).click();out.push(btn(A).classList.contains('editor-tag-include')&&visibleCount()===withA.length);
+   btn(B).click();out.push(visibleCount()===model.rows.filter(r=>tagsOf(r).some(t=>t===A||t===B)).length);
+   $('editorTagCombine').value='all';$('editorTagCombine').dispatchEvent(new Event('change'));
+   out.push(visibleCount()===withA.filter(r=>tagsOf(r).includes(B)).length);
+   $('editorTagCombine').value='any';$('editorTagCombine').dispatchEvent(new Event('change'));
+   btn(B).click();out.push(btn(B).classList.contains('editor-tag-exclude')&&document.activeElement===btn(B)&&visibleCount()===withA.filter(r=>!tagsOf(r).includes(B)).length&&/✕/.test($('editorCount').textContent));
+   $('editorTagCompose').checked=true;$('editorTagCompose').dispatchEvent(new Event('change'));
+   out.push(visibleCount()===withA.length);
+   $('editorTagCompose').checked=false;$('editorTagCompose').dispatchEvent(new Event('change'));
+   $('editorSearch').value='zzz-introuvable';$('editorSearch').dispatchEvent(new Event('input'));
+   out.push(visibleCount()===0&&btn(A).classList.contains('editor-tag-include'));
+   $('editorSearch').value='';$('editorSearch').dispatchEvent(new Event('input'));
+   btn(B).click();out.push(!btn(B).classList.contains('editor-tag-exclude')&&!btn(B).classList.contains('editor-tag-include'));
+   [...$('editorCategoryOverview').querySelectorAll('button')].find(b=>b.textContent==='Voir tout').click();
+   out.push(!buttons().some(b=>b.getAttribute('aria-pressed')==='true')&&visibleCount()>withA.length);
+   return out.every(Boolean)||JSON.stringify(out);
+  `)===true,'tags à trois états : OU, ET, exclusion prioritaire, compositions, combinaison avec la recherche, focus conservé');
   await evaluate(`model.rows=model.rows.filter(r=>r.desc!=='Achat sans tag');save();render();`);
   await click('viewDashboard');
   check(await evaluate(`const horizon=$('horizon').value,at=$('asof').value;const dates=[1,3,12].map(months=>{document.querySelector('[data-horizon="'+months+'"]').click();return $('horizon').value===QBudgetEngine.addMonths(at,months)});$('horizon').value=horizon;$('horizon').dispatchEvent(new Event('change',{bubbles:true}));return dates.every(Boolean);`),'les raccourcis 1, 3 et 12 mois calculent l’horizon depuis la date de consultation');

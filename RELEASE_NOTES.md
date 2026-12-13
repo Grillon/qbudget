@@ -2,6 +2,10 @@
 
 Le [README](README.md) décrit l’utilisation actuelle. Le [CHANGELOG](CHANGELOG.md) conserve le détail historique.
 
+## 0.21.3 — Tags à trois états
+
+Dans **Classer › Journal**, les tags cliquables se sélectionnent (bleu), s'excluent (rouge) ou reviennent à neutre. Les tags sélectionnés se combinent en OU ou en ET ; l'exclusion prime, sauf avec l'option **Accepter les compositions**.
+
 ## 0.21.2 — Filtres de montant signés
 
 Dans **Classer › Journal**, les filtres de montant acceptent des valeurs signées (dépenses négatives). La case **Valeur absolue** compare les montants sans leur signe, comme auparavant.

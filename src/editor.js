@@ -5,7 +5,7 @@
  root.QBudgetEditor=api;
 })(typeof globalThis!=='undefined'?globalThis:this,function(root){
  'use strict';
- const version='0.21.2';
+ const version='0.21.3';
  const lower=x=>String(x??'').toLocaleLowerCase('fr');
  const commaTags=text=>[...new Map(String(text||'').split(',').map(t=>t.trim()).filter(Boolean).map(t=>[lower(t),t])).values()];
  const matchesTag=(model,row,tag)=>{const category=(model.tagCategories||[]).find(c=>(c.tags||[]).some(t=>lower(t)===lower(tag)));return (category?root.QBudgetEngine.tagsByCategory(model,row,category):root.QBudgetEngine.tagsFor(model,row)).some(t=>lower(t)===lower(tag))};
@@ -77,6 +77,13 @@
    if(group.tags?.length)suggestions.set(id,group.tags);
   }
   return {untagged,partiallyTagged,suggestions};
+ }
+ // Tags à trois états : sélectionné (inclus) ou exclu. Par défaut un tag exclu l'emporte toujours ;
+ // avec « compose », une opération qui porte aussi un tag sélectionné reste affichée.
+ function matchesTagStates(has,{include=[],exclude=[],combine='any',compose=false}={}){
+  if(include.length&&!(combine==='all'?include.every(has):include.some(has)))return false;
+  if(!exclude.some(has))return true;
+  return !!(compose&&include.length);
  }
  function matchesTagReview(row,review,{withoutTags=false,partialTags=false}={}){
   if(!withoutTags&&!partialTags)return true;
@@ -159,7 +166,12 @@
   const doc=root.document,host=doc.getElementById('editorScreen');
   if(!host)throw Error('Vue éditeur introuvable');
   const byId=id=>doc.getElementById(id),getModel=options.getModel;
-  let selectedKey='',selectedTag='',categoryOverviewOpen=false,pageSize=120,visibleLimit=pageSize;
+  let selectedKey='',categoryOverviewOpen=false,tagFocus='';
+  // État des tags cliquables : lower(tag) → {tag,state:'include'|'exclude'}. Survit aux autres filtres.
+  const tagStates=new Map(),tagOptions={combine:'any',compose:false};
+  const tagSelection=()=>{const list=[...tagStates.values()];return {include:list.filter(t=>t.state==='include').map(t=>t.tag),exclude:list.filter(t=>t.state==='exclude').map(t=>t.tag),combine:tagOptions.combine,compose:tagOptions.compose}};
+  const tagSelectionActive=()=>tagStates.size>0;
+  let pageSize=120,visibleLimit=pageSize;
   let sorting={column:'',direction:'asc'};
   let matchingEditableIds=[],matchingEditableKeys=[],visibleItems=[];
   let currentTagReview=null,automaticTagValue=null;
@@ -175,7 +187,7 @@
    if(opts.step)input.step=opts.step;if(opts.readOnly)input.readOnly=true;
    wrap.append(name,input);parent.append(wrap);return input;
   }
-  function link(parent,label,key){const b=elt('button',label,'secondary editor-link');b.type='button';b.onclick=()=>{byId('editorScope').value='all';byId('editorSearch').value='';selectedTag='';render();openDetail(key)};parent.append(b)}
+  function link(parent,label,key){const b=elt('button',label,'secondary editor-link');b.type='button';b.onclick=()=>{byId('editorScope').value='all';byId('editorSearch').value='';tagStates.clear();render();openDetail(key)};parent.append(b)}
   function status(text,failed=false){const e=byId('editorStatus');e.textContent=text;e.classList.toggle('editor-error',failed)}
   function commit(change){try{change(getModel());const saved=options.onChange();if(saved===false)status('Modifications conservées en mémoire. Le stockage est indisponible : sauvegarde le budget avant de fermer la page.',true);else status('Modifications enregistrées dans ce navigateur.')}catch(e){status(e.message,true)}}
   function renderDetail(list){
@@ -271,6 +283,15 @@
    // Les liens sont calculés UNIQUEMENT si la rubrique est ouverte.
    // Un seul parcours de chaque opération remplace un parcours par tag.
    if(!categoryOverviewOpen){host.append(details);return}
+   const options=elt('div',undefined,'editor-tag-options');
+   const combine=elt('label');const select=doc.createElement('select');select.id='editorTagCombine';
+   for(const [value,label] of [['any','Au moins un (OU, +)'],['all','Tous (ET, ×)']]){const o=doc.createElement('option');o.value=value;o.textContent=label;select.append(o)}
+   select.value=tagOptions.combine;select.onchange=()=>{tagOptions.combine=select.value;visibleLimit=pageSize;render()};
+   combine.append(doc.createTextNode('Tags sélectionnés : '),select);
+   const compose=elt('label');const box=doc.createElement('input');box.type='checkbox';box.id='editorTagCompose';box.checked=tagOptions.compose;
+   box.onchange=()=>{tagOptions.compose=box.checked;visibleLimit=pageSize;render()};
+   compose.append(box,doc.createTextNode(' Accepter les compositions (un tag sélectionné l’emporte sur un tag exclu)'));
+   options.append(combine,compose);
    const counts=new Map();
    const categories=model.tagCategories||[];
    for(const row of model.rows||[]){
@@ -279,18 +300,29 @@
      for(const tag of unique)counts.set(tag,(counts.get(tag)||0)+1);
     }
    }
-   const buttonWrap=elt('p',undefined,'mutednote');buttonWrap.append(elt('span','Choisis un tag pour afficher exactement les opérations annotées avec celui-ci. '));
-   const clear=elt('button','Voir tout','secondary editor-link');clear.onclick=()=>{selectedTag='';byId('editorSearch').value='';visibleLimit=pageSize;selectedKeys.clear();selectionAnchor='';render()};buttonWrap.append(clear);details.append(buttonWrap);
+   const buttonWrap=elt('p',undefined,'mutednote');buttonWrap.append(elt('span','Clic sur un tag : 1er clic ✓ sélectionné (bleu), 2e clic ✕ exclu (rouge), 3e clic neutre. Les tags se combinent avec la recherche et les autres filtres. '));
+   const clear=elt('button','Voir tout','secondary editor-link');clear.onclick=()=>{tagStates.clear();byId('editorSearch').value='';visibleLimit=pageSize;selectedKeys.clear();selectionAnchor='';render()};buttonWrap.append(clear);details.append(buttonWrap);
    for(const category of categories){
     const line=elt('div',undefined,'editor-category-line');line.append(elt('strong',category.name));
     for(const tag of category.tags||[]){
-     const b=elt('button',tag+' ('+(counts.get(lower(tag))||0)+')','secondary editor-link');b.type='button';
-     b.onclick=()=>{selectedTag=tag;selectedKey='';selectedKeys.clear();selectionAnchor='';visibleLimit=pageSize;byId('editorScope').value='all';byId('editorSearch').value='';render();byId('editorItems').scrollIntoView({behavior:'smooth',block:'nearest'})};
+     const state=tagStates.get(lower(tag))?.state||'';
+     const mark=state==='include'?'✓ ':state==='exclude'?'✕ ':'';
+     const b=elt('button',mark+tag+' ('+(counts.get(lower(tag))||0)+')','secondary editor-link'+(state?' editor-tag-'+state:''));b.type='button';
+     b.dataset.tag=lower(tag);b.setAttribute('aria-pressed',String(!!state));
+     b.title=state==='include'?'Sélectionné · clic pour exclure':state==='exclude'?'Exclu · clic pour revenir à neutre':'Neutre · clic pour sélectionner';
+     b.setAttribute('aria-label',`${tag}, ${counts.get(lower(tag))||0} opération(s), ${state==='include'?'sélectionné':state==='exclude'?'exclu':'neutre'}`);
+     b.onclick=()=>{
+      const key=lower(tag),next=state===''?'include':state==='include'?'exclude':'';
+      if(next)tagStates.set(key,{tag,state:next});else tagStates.delete(key);
+      tagFocus=key;selectedKey='';selectedKeys.clear();selectionAnchor='';visibleLimit=pageSize;render();
+     };
      line.append(b);
     }
     details.append(line);
    }
+   details.insertBefore(options,details.children[2]||null);
    host.append(details);
+   if(tagFocus){const target=[...details.querySelectorAll('button[data-tag]')].find(b=>b.dataset.tag===tagFocus);tagFocus='';target?.focus({preventScroll:true})}
   }
   function renderRetag(){
    const panel=byId('editorDetail');panel.replaceChildren();
@@ -443,7 +475,7 @@
    const selectedTotal=count?formatTotals(operationTotals((ids=>{const rows=getModel().rows||[];return rows.filter(r=>ids.has(r.id))})(new Set(selectedIds)))):'';
    byId('editorSelectedCount').textContent=`${count} opération(s) sélectionnée(s)`+(selectedTotal?' · '+selectedTotal:'');
    byId('editorApplySelectedTag').disabled=!count||!tag||!!byId('editorSearchError').textContent;
-   byId('editorApplyTag').disabled=!matchingEditableIds.length||!(term||idFilter||tagFilterActive()||['editorAmountMin','editorAmountMax','editorDateFrom','editorDateTo'].some(id=>byId(id).value.trim()))||!!byId('editorSearchError').textContent||!tag;
+   byId('editorApplyTag').disabled=!matchingEditableIds.length||!(term||idFilter||tagFilterActive()||tagSelectionActive()||['editorAmountMin','editorAmountMax','editorDateFrom','editorDateTo'].some(id=>byId(id).value.trim()))||!!byId('editorSearchError').textContent||!tag;
    byId('editorRemoveSelectedTag').disabled=byId('editorRemoveTag').disabled=true;
    if(tag.includes(','))byId('editorRemovePreview').textContent='Ajout : plusieurs tags séparés par des virgules. Pour un retrait, saisis un seul tag.';
    else if(tag&&!byId('editorSearchError').textContent){
@@ -477,6 +509,7 @@
    const all=itemList(model),rowById=new Map((model.rows||[]).map(r=>[r.id,r]));
    const tagFilters={withoutTags:byId('editorWithoutTags').checked,partialTags:byId('editorPartialTags').checked},hasTagFilter=tagFilterActive(),review=hasTagFilter?tagReview(model):null;
    currentTagReview=review;
+   const tags=tagSelection(),tagsActive=tagSelectionActive();
    const visible=sortItems(model,all.filter(i=>{
     if(scope!=='all'&&i.kind!==scope)return false;
     if(searchError)return false;
@@ -486,10 +519,10 @@
     if(!matchesTagReview(rowById.get(i.id),review,tagFilters))return false;
     if(bounds.active&&!matchesEditorFilters(rowById.get(i.id),bounds))return false;
     if(term){const content=[i.label,i.detail,i.search].join(' ');if(mode==='regex'?!regex.test(content):!lower(content).includes(lower(term)))return false}
-    if(!selectedTag)return true;
+    if(!tagsActive)return true;
     const row=rowById.get(i.id);
-    if(row)return matchesTag(model,row,selectedTag);
-    if(i.kind==='orphan')return (model.notes[i.id]?.tags||[]).some(t=>lower(t)===lower(selectedTag));
+    if(row)return matchesTagStates(tag=>matchesTag(model,row,tag),tags);
+    if(i.kind==='orphan'){const own=(model.notes[i.id]?.tags||[]).map(lower);return matchesTagStates(tag=>own.includes(lower(tag)),tags)}
     return false;
    }),sorting);
    visibleItems=visible;
@@ -497,7 +530,7 @@
    matchingEditableIds=editable.map(i=>i.id);
    matchingEditableKeys=editable.map(i=>i.key);
    const filteredTotal=formatTotals(operationTotals(matchingEditableIds.map(id=>rowById.get(id))));
-   byId('editorCount').textContent=`${visible.length} / ${all.length} élément(s)`+(idFilter?' · '+idFilter.label:'')+(selectedTag?' · tag '+selectedTag:'')+(bounds.active?' · filtre montant/période':'')+(tagFilters.withoutTags?' · sans tags':'')+(tagFilters.partialTags?' · libellés partiellement tagués':'')+(filteredTotal?' · '+filteredTotal:'')+(visible.length>visibleLimit?` · ${visibleLimit} affichés`:'')+` · ${matchingEditableIds.length} opération(s) taguables`;
+   byId('editorCount').textContent=`${visible.length} / ${all.length} élément(s)`+(idFilter?' · '+idFilter.label:'')+(tagsActive?' · tags'+(tags.include.length?' ✓ '+tags.include.join(tags.combine==='all'?' × ':' + '):'')+(tags.exclude.length?' ✕ '+tags.exclude.join(', '):'')+(tags.compose&&tags.exclude.length&&tags.include.length?' (compositions acceptées)':''):'')+(bounds.active?' · filtre montant/période':'')+(tagFilters.withoutTags?' · sans tags':'')+(tagFilters.partialTags?' · libellés partiellement tagués':'')+(filteredTotal?' · '+filteredTotal:'')+(visible.length>visibleLimit?` · ${visibleLimit} affichés`:'')+` · ${matchingEditableIds.length} opération(s) taguables`;
    byId('editorMobileSort').value=sorting.column;
    byId('editorMobileSortDirection').textContent=sorting.direction==='asc'?'Croissant ↑':'Décroissant ↓';
    byId('editorMobileSortDirection').disabled=!sorting.column;
@@ -588,7 +621,7 @@
   };
   byId('editorApplyTag').onclick=()=>{
    const ids=[...matchingEditableIds];
-   if(!byId('editorSearch').value.trim()&&!idFilter&&!tagFilterActive()&&!['editorAmountMin','editorAmountMax','editorDateFrom','editorDateTo'].some(id=>byId(id).value.trim()))return;
+   if(!byId('editorSearch').value.trim()&&!idFilter&&!tagFilterActive()&&!tagSelectionActive()&&!['editorAmountMin','editorAmountMax','editorDateFrom','editorDateTo'].some(id=>byId(id).value.trim()))return;
    bulkTag(ids,'trouvée(s)');
   };
   byId('editorRemoveSelectedTag').onclick=()=>{
@@ -596,7 +629,7 @@
    bulkRemoveTag(ids,'sélectionnée(s)');
   };
   byId('editorRemoveTag').onclick=()=>bulkRemoveTag([...matchingEditableIds],'correspondant aux filtres actuels');
-  function resetFilter(){selectedKey='';selectedTag='';selectedKeys.clear();selectionAnchor='';visibleLimit=pageSize;closeDetail();render()}
+  function resetFilter(){selectedKey='';selectedKeys.clear();selectionAnchor='';visibleLimit=pageSize;closeDetail();render()}
   byId('editorScope').onchange=resetFilter;
   byId('editorSearchMode').onchange=resetFilter;
   byId('editorSearch').oninput=resetFilter;
@@ -615,11 +648,11 @@
   }
   function showIds(ids,label){
    idFilter={ids:new Set(ids),label:String(label||'une sélection')};
-   selectedKey='';selectedTag='';selectedKeys.clear();selectionAnchor='';visibleLimit=pageSize;closeDetail();renderIdFilter();render();
+   selectedKey='';tagStates.clear();selectedKeys.clear();selectionAnchor='';visibleLimit=pageSize;closeDetail();renderIdFilter();render();
   }
   function clearIds(){idFilter=null;renderIdFilter();resetFilter()}
   if(byId('editorClearIdFilter'))byId('editorClearIdFilter').onclick=clearIds;
   return Object.freeze({render,showIds,clearIds,hasIdFilter:()=>!!idFilter});
  }
- return Object.freeze({version,mount,itemList,commaTags,selectKeys,parseEditorFilters,matchesEditorFilters,tagReview,matchesTagReview,tagSuggestions,sortItems,operationTotals,formatTotals});
+ return Object.freeze({version,mount,itemList,commaTags,selectKeys,parseEditorFilters,matchesEditorFilters,tagReview,matchesTagReview,tagSuggestions,sortItems,operationTotals,formatTotals,matchesTagStates});
 });

@@ -1,3 +1,13 @@
+# qbudget V0.21.3 — Tags à trois états dans le journal
+
+- Classer › Journal › **Catégories → tags → opérations** : chaque tag cliquable a trois états. 1er clic **✓ sélectionné** (bleu), 2e clic **✕ exclu** (rouge), 3e clic neutre. Plusieurs tags peuvent être choisis ; « Voir tout » remet tout à neutre.
+- Tags sélectionnés combinés en **Au moins un (OU, +)** par défaut, ou **Tous (ET, ×)** en option.
+- Par défaut l’**exclusion prime** : une opération portant un tag exclu est masquée même si elle porte un tag sélectionné. L’option **Accepter les compositions** garde les opérations qui portent aussi un tag sélectionné (famille + epargne reste visible, epargne seul est masqué).
+- Les tags se combinent désormais avec la recherche, les montants et les dates au lieu de les effacer ; le compteur, le total et « Taguer toutes les correspondances » suivent ce résultat.
+- Interface uniquement : moteur et formats de fichiers inchangés.
+
+---
+
 # qbudget V0.21.2 — Filtres de montant signés
 
 - Classer › Journal › Filtres avancés : les bornes **Montant min / max** sont désormais **signées** par défaut (les dépenses sont négatives : de -200 à -50 pour les dépenses entre 50 et 200 €). La case **Valeur absolue** retrouve l’ancien comportement (débits et crédits sans leur signe).
