@@ -57,17 +57,18 @@ async function main(){
   check(await evaluate(`return !$('editorWithoutTags').checked&&$('editorJournalTab').getAttribute('aria-pressed')==='true';`),'Classer › Journal retire le filtre Sans tags');
   check(await evaluate(`
    const host=$('editorCategoryOverview'),details=host.querySelector('details');details.open=true;details.dispatchEvent(new Event('toggle'));
-   const low=t=>String(t).toLocaleLowerCase('fr'),tagsOf=r=>QBudgetEngine.tagsFor(model,r).map(low);
+   const low=t=>String(t).toLocaleLowerCase('fr'),tagsOf=r=>(r.forecast?r.tags||[]:QBudgetEngine.tagsFor(model,r)).map(low);
+   const shown=[...model.rows,...QBudgetEngine.recurrencePreview(model,$('asof').value,$('horizon').value,'')];
    const visibleCount=()=>Number($('editorCount').textContent.split(' / ')[0]);
    const buttons=()=>[...$('editorCategoryOverview').querySelectorAll('button[data-tag]')];
    const btn=t=>buttons().find(b=>b.dataset.tag===t);
    const known=buttons().map(b=>b.dataset.tag);let A='',B='';
    for(const r of model.rows){const t=tagsOf(r).filter(x=>known.includes(x));if(t.length>=2){A=t[0];B=t[1];break}}
    if(!A)return 'pas de paire de tags';
-   const withA=model.rows.filter(r=>tagsOf(r).includes(A)),withB=model.rows.filter(r=>tagsOf(r).includes(B));
+   const withA=shown.filter(r=>tagsOf(r).includes(A)),withB=shown.filter(r=>tagsOf(r).includes(B));
    const out=[];
    btn(A).click();out.push(btn(A).classList.contains('editor-tag-include')&&visibleCount()===withA.length);
-   btn(B).click();out.push(visibleCount()===model.rows.filter(r=>tagsOf(r).some(t=>t===A||t===B)).length);
+   btn(B).click();out.push(visibleCount()===shown.filter(r=>tagsOf(r).some(t=>t===A||t===B)).length);
    $('editorTagCombine').value='all';$('editorTagCombine').dispatchEvent(new Event('change'));
    out.push(visibleCount()===withA.filter(r=>tagsOf(r).includes(B)).length);
    $('editorTagCombine').value='any';$('editorTagCombine').dispatchEvent(new Event('change'));
@@ -437,6 +438,23 @@ async function main(){
    $('newRuleAccount').value='BPS';$('newRuleDesc').value='Mutuelle';$('newRuleAmount').value='-42';$('newRuleFreq').value='mensuel';$('newRuleAnchor').value='2026-12-05';
    $('addRule').click();const rule=Object.values(model.rules).find(r=>r.desc==='Mutuelle');
    return refused&&!!rule&&rule.account==='BPS'&&rule.amount===-42&&rule.anchor==='2026-12-05'&&[...$('rules').querySelectorAll('td')].some(td=>td.textContent==='Mutuelle');`),'Réglages : « Ajouter une récurrence » crée une règle complète, refuse un formulaire vide');
+  // 0.22.3 : prévisions jaunes dans le journal et dans les opérations filtrées, jusqu'à la fin de prévision.
+  await choose('account','');await click('viewEditor');await click('editorJournalTab');
+  const yellow=await evaluate(`
+   const at=$('asof').value,until=$('horizon').value,expected=QBudgetEngine.recurrencePreview(model,at,until,'');
+   $('editorScope').value='forecast';$('editorScope').dispatchEvent(new Event('change'));await new Promise(r=>setTimeout(r,150));
+   const rows=[...document.querySelectorAll('#editorItems tr.editor-forecast')];
+   const out={expected:expected.length,shown:rows.length,readonly:rows.every(r=>r.querySelector('.editor-checkbox').disabled),badge:rows.every(r=>/Prévision/.test(r.textContent)),
+    counted:/prévision\\(s\\) en jaune/.test($('editorCount').textContent),beyondPeriod:expected.some(r=>r.date>$('editorDateTo').value)};
+   const first=rows[0];first.click();await new Promise(r=>setTimeout(r,120));
+   out.opensRule=!$('editorDetailBackdrop').hidden&&$('editorDetailTitle').textContent==='Modifier la récurrence';$('editorClose').click();
+   $('editorScope').value='all';$('editorScope').dispatchEvent(new Event('change'));
+   return out;`);
+  check(yellow.expected>0&&yellow.shown===yellow.expected&&yellow.beyondPeriod,'journal : toutes les prévisions jusqu’à la fin de prévision, au-delà de la période');
+  check(yellow.readonly&&yellow.badge&&yellow.counted,'journal : prévisions en lecture seule, marquées et comptées à part');
+  check(yellow.opensRule,'journal : un clic sur une prévision ouvre sa récurrence');
+  await click('viewAnalysis');await click('analysisRows');
+  check(await evaluate(`const n=QBudgetEngine.recurrencePreview(model,$('asof').value,$('horizon').value,selected).length;return n>0&&document.querySelectorAll('#rows tr.operation-main.forecast-row').length===n&&!$('periodForecast').checked;`),'opérations filtrées : prévisions jaunes sans cocher « Prolonger », comme avant la 0.22.0');
   assert.deepEqual(errors.filter(e=>e.source?.context===context&&e.type==='javascript'),[]);check(true,'aucune erreur JavaScript applicative');
   console.log(`${checks} contrôles navigateur réussis.`);
  }catch(error){if(logs)console.error(logs);throw error}

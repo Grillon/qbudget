@@ -1,3 +1,10 @@
+# qbudget V0.22.3 — Prévisions en jaune dans les tableaux
+
+- Régression corrigée (depuis 0.22.0) : Analyser › Opérations filtrées n'affichait plus les prévisions, car elles suivaient la période d'analyse qui s'arrête à la date bancaire. Elles reviennent en jaune jusqu'à la **fin de prévision**, comme avant, sans cocher « Prolonger » ; les graphiques d'analyse restent sur le réalisé.
+- Le journal de Classer affiche aussi les prévisions en jaune (badge « Prévision »), de la date bancaire à la fin de prévision, tous comptes du cumul, même au-delà de la fin de période. Elles sont en lecture seule : non sélectionnables, jamais taguées en lot ; « Modifier » ou un clic ouvre leur récurrence. Filtre **Afficher › Prévisions**.
+- Le total du journal ne change pas : les prévisions sont annoncées à part (« N prévision(s) en jaune jusqu'au …, non comptée(s) »). La recherche, les tags et les montants les filtrent comme les opérations ; « Sans tags » et « Libellés partiellement tagués » les masquent.
+- Filet de non-régression : seules les situations attendues changent (lignes du journal et des opérations filtrées) ; tous les montants existants restent identiques.
+
 # qbudget V0.22.2 — Une seule langue, un seul format
 
 - Graphiques en français : mois (« 6 sept. », « oct. 2026 »), espaces des milliers (7 000), virgule décimale (28,2 %), infobulles de la barre d'outils. La traduction Plotly (`src/plotly-fr.js`) n'était jamais chargée : `locale:'fr'` retombait sur l'anglais.

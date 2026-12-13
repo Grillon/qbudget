@@ -5,7 +5,7 @@
  root.QBudgetEditor=api;
 })(typeof globalThis!=='undefined'?globalThis:this,function(root){
  'use strict';
- const version='0.22.2';
+ const version='0.22.3';
  const NEW_RULE='__new_rule__';
  const lower=x=>String(x??'').toLocaleLowerCase('fr');
  const commaTags=text=>[...new Map(String(text||'').split(',').map(t=>t.trim()).filter(Boolean).map(t=>[lower(t),t])).values()];
@@ -97,7 +97,7 @@
  // Valeurs visibles communes à l'affichage et au tri, sans modifier le modèle.
  function tableValues(model,item,row){
   const rule=item.kind==='rule'?model.rules?.[item.id]:null;
-  const tags=row?root.QBudgetEngine.tagsFor(model,row):item.kind==='orphan'?root.QBudgetEngine.manualTagsFor(model,{id:item.id}):[];
+  const tags=row?.forecast?(row.tags||[]):row?root.QBudgetEngine.tagsFor(model,row):item.kind==='orphan'?root.QBudgetEngine.manualTagsFor(model,{id:item.id}):[];
   return {date:row?.date||'',account:row?.bank||rule?.account||'',label:item.label,
    amount:row?Number(row.amount):rule?Number(rule.amount):null,tags:tags.join(' · ')};
  }
@@ -131,7 +131,7 @@
   if(!['date','account','label','amount','tags'].includes(column))return [...items];
   const rows=new Map((model.rows||[]).map(r=>[r.id,r]));
   const values=items.map((item,index)=>{
-   const row=item.kind==='bank'||item.kind==='manual'?rows.get(item.id):null;
+   const row=item.kind==='bank'||item.kind==='manual'?rows.get(item.id):item.kind==='forecast'?item.row:null;
    let value=tableValues(model,item,row)[column];
    value=typeof value==='number'?(Number.isFinite(value)?value:null):(String(value??'').trim().normalize('NFC')||null);
    return {item,index,value};
@@ -144,7 +144,8 @@
   return values.map(v=>v.item);
  }
 
- function itemList(model){
+ // forecast : prévisions calculées (lecture seule), jamais enregistrées dans le modèle.
+ function itemList(model,forecast=[]){
   const list=[];
   const rowIds=new Set();
   for(const r of model.rows||[]){
@@ -157,11 +158,14 @@
   }
   for(const [id,r] of Object.entries(model.rules||{}))list.push({key:'rule:'+id,kind:'rule',id,label:r.desc||'Règle sans nom',detail:`${r.account||'Sans compte'} · ${r.frequency||'—'} · ${amountFormatter.format(Number(r.amount))} €`,search:[id,r.desc,r.account,r.frequency].join(' ')});
   const accounts=root.QBudgetEngine?.accountNames?.(model)||[...(model.accounts||[])];
+  for(const r of forecast)list.push({key:'forecast:'+r.id,kind:'forecast',id:r.id,row:r,label:r.desc||'Prévision',detail:`${r.bank||'Sans compte'} · ${frDate(r.date)} · ${amountFormatter.format(Number(r.amount))} € · prévision`,search:[r.desc,r.bank,r.date,r.amount,'prévision',...(r.tags||[])].join(' ')});
   for(const name of accounts)list.push({key:'account:'+name,kind:'account',id:name,label:name,detail:model.references?.[name]?'Solde de référence : '+model.references[name].balance+' €':'Sans solde de référence',search:name});
   return list;
  }
  function mount(options){
   const doc=root.document,host=doc.getElementById('editorScreen');
+  // Prévisions jaunes du journal : fournies par l'interface (date bancaire → fin de prévision).
+  const forecastFor=model=>{try{return options.getForecast?.(model)||[]}catch{return []}};
   if(!host)throw Error('Vue éditeur introuvable');
   const byId=id=>doc.getElementById(id),getModel=options.getModel;
   let selectedKey='',categoryOverviewOpen=false,tagFocus='';
@@ -450,7 +454,7 @@
   function openDetail(key){
    retagSession=null;detailOpener=doc.activeElement;byId('editorDetailTitle').textContent={rule:'Modifier la récurrence',account:'Modifier le compte',orphan:'Modifier l’annotation'}[String(key).split(':')[0]]||'Modifier l’opération';
    selectedKey=key;
-   renderDetail(itemList(getModel()));
+   renderDetail(itemList(getModel(),forecastFor(getModel())));
    doc.body.classList.add('editor-dialog-open');byId('editorDetailBackdrop').hidden=false;
    byId('editorClose').focus();
   }
@@ -523,7 +527,7 @@
    try{period=parseEditorFilters(rawPeriod)}catch(e){searchError=[searchError,e.message].filter(Boolean).join(' · ')}
    const outOfPeriod=row=>!!row?.date&&((period.from&&row.date<period.from)||(period.to&&row.date>period.to));
    byId('editorSearchError').textContent=searchError;
-   const all=itemList(model),rowById=new Map((model.rows||[]).map(r=>[r.id,r]));
+   const forecast=forecastFor(model),all=itemList(model,forecast),rowById=new Map([...(model.rows||[]),...forecast].map(r=>[r.id,r]));
    const tagFilters={withoutTags:byId('editorWithoutTags').checked,partialTags:byId('editorPartialTags').checked},hasTagFilter=tagFilterActive(),review=hasTagFilter?tagReview(model):null;
    currentTagReview=review;
    const tags=tagSelection(),tagsActive=tagSelectionActive(),readContext=tagsActive?root.QBudgetEngine.createReadContext(model):null;
@@ -534,7 +538,7 @@
     if(idFilter&&i.kind!=='bank'&&i.kind!=='manual')return false;
     if(hasTagFilter&&i.kind!=='bank'&&i.kind!=='manual')return false;
     if(!matchesTagReview(rowById.get(i.id),review,tagFilters))return false;
-    if(outOfPeriod(rowById.get(i.id)))return false;
+    if(i.kind==='forecast'?(period.from&&i.row.date<period.from):outOfPeriod(rowById.get(i.id)))return false;
     if(bounds.active&&!matchesEditorFilters(rowById.get(i.id),bounds))return false;
     if(term){const content=[i.label,i.detail,i.search].join(' ');if(mode==='regex'?!regex.test(content):!lower(content).includes(lower(term)))return false}
     if(!tagsActive)return true;
@@ -549,7 +553,8 @@
    matchingEditableKeys=editable.map(i=>i.key);
    // Total de la période : les opérations à dater n'ont pas de date, elles sont annoncées à part.
    const matchingRows=matchingEditableIds.map(id=>rowById.get(id)).filter(Boolean),undated=matchingRows.filter(r=>!r.date);
-   const filteredTotal=[formatTotals(operationTotals(matchingRows.filter(r=>r.date))),undated.length?`${undated.length} à dater non comptée(s) (${formatTotals(operationTotals(undated)).replace(/^total /,'')})`:''].filter(Boolean).join(' · ');
+   const forecastShown=visible.filter(i=>i.kind==='forecast').map(i=>i.row);
+   const filteredTotal=[formatTotals(operationTotals(matchingRows.filter(r=>r.date))),undated.length?`${undated.length} à dater non comptée(s) (${formatTotals(operationTotals(undated)).replace(/^total /,'')})`:'',forecastShown.length?`${forecastShown.length} prévision(s) en jaune jusqu’au ${frDate(forecastShown.reduce((d,r)=>r.date>d?r.date:d,''))}, non comptée(s) (${formatTotals(operationTotals(forecastShown)).replace(/^total /,'')})`:''].filter(Boolean).join(' · ');
    byId('editorCount').textContent=`${visible.length} / ${all.length} ligne(s)`+(idFilter?' · '+idFilter.label:'')+(tagsActive?' · tags'+(tags.include.length?' ✓ '+tags.include.join(tags.combine==='all'?' × ':' + '):'')+(tags.exclude.length?' ✕ '+tags.exclude.join(', '):'')+(tags.compose&&tags.exclude.length&&tags.include.length?' (compositions acceptées)':''):'')+(bounds.active?' · filtre montant':'')+(period.from||period.to?` · période ${period.from?'du '+frDate(period.from):'depuis le début'}${period.to?' au '+frDate(period.to):''}`:'')+(tagFilters.withoutTags&&review?(n=>n?` · ${n} sans tags hors période`:'')([...review.untagged].filter(id=>outOfPeriod(rowById.get(id))).length):'')+(tagFilters.withoutTags?' · sans tags':'')+(tagFilters.partialTags?' · libellés partiellement tagués':'')+(filteredTotal?' · '+filteredTotal:'')+(visible.length>visibleLimit?` · ${visibleLimit} affichés`:'')+` · ${matchingEditableIds.length} opération(s) taguables`;
    byId('editorMobileSort').value=sorting.column;
    byId('editorMobileSortDirection').textContent=sorting.direction==='asc'?'Croissant ↑':'Décroissant ↓';
@@ -558,8 +563,9 @@
    const host=byId('editorItems');host.replaceChildren();
    const fragment=doc.createDocumentFragment();
    for(const i of visible.slice(0,visibleLimit)){
-    const bankOrManual=i.kind==='bank'||i.kind==='manual',row=bankOrManual?rowById.get(i.id):null,values=tableValues(model,i,row);
-    const tr=elt('tr',undefined,'editor-item');tr.dataset.key=i.key;
+    const bankOrManual=i.kind==='bank'||i.kind==='manual',row=bankOrManual?rowById.get(i.id):i.kind==='forecast'?i.row:null,values=tableValues(model,i,row);
+    const ruleKey=i.kind==='forecast'&&model.rules?.[i.row.ruleId]?'rule:'+i.row.ruleId:'';
+    const tr=elt('tr',undefined,'editor-item'+(i.kind==='forecast'?' editor-forecast':''));tr.dataset.key=i.key;
     tr.tabIndex=0;tr.setAttribute('aria-label',i.label+' '+i.detail);tr.setAttribute('aria-selected','false');
     const checkCell=elt('td'),cb=elt('input',undefined,'editor-checkbox');cb.type='checkbox';cb.disabled=!bankOrManual;cb.setAttribute('aria-label','Sélectionner '+i.label);
     cb.addEventListener('click',event=>event.stopPropagation());
@@ -572,14 +578,15 @@
     if(i.kind==='rule')name.append(elt('span','Règle','editor-badge'));
     if(i.kind==='account')name.append(elt('span','Compte','editor-badge'));
     if(i.kind==='orphan')name.append(elt('span','Référence','editor-badge'));
+    if(i.kind==='forecast')name.append(elt('span','Prévision','editor-badge editor-badge-forecast'));
     tr.append(name);
     const amount=elt('td',values.amount===null?'—':amountFormatter.format(values.amount)+' €','editor-amount'+(values.amount<0?' negative':''));tr.append(amount);
     const tagCell=elt('td',values.tags||'—','editor-row-tags');tagCell.title=values.tags;tr.append(tagCell);
-    const editCell=elt('td');const edit=elt('button','Modifier','secondary editor-row-detail');edit.type='button';edit.onclick=event=>{event.stopPropagation();openDetail(i.key)};editCell.append(edit);tr.append(editCell);
-    tr.addEventListener('click',event=>{if(bankOrManual)selectVisible(i.key,{ctrl:event.ctrlKey||event.metaKey,shift:event.shiftKey});else openDetail(i.key)});
+    const editCell=elt('td');const edit=elt('button','Modifier','secondary editor-row-detail');edit.type='button';if(i.kind==='forecast'){edit.title='Prévision calculée : ouvre sa récurrence';edit.disabled=!ruleKey}edit.onclick=event=>{event.stopPropagation();openDetail(ruleKey||i.key)};editCell.append(edit);tr.append(editCell);
+    tr.addEventListener('click',event=>{if(bankOrManual)selectVisible(i.key,{ctrl:event.ctrlKey||event.metaKey,shift:event.shiftKey});else if(i.kind!=='forecast'||ruleKey)openDetail(ruleKey||i.key)});
     tr.addEventListener('keydown',event=>{
      if(event.target!==tr)return;
-     if(event.key==='Enter'||event.key===' '){event.preventDefault();if(bankOrManual)selectVisible(i.key,{ctrl:event.ctrlKey||event.metaKey,shift:event.shiftKey});else openDetail(i.key)}
+     if(event.key==='Enter'||event.key===' '){event.preventDefault();if(bankOrManual)selectVisible(i.key,{ctrl:event.ctrlKey||event.metaKey,shift:event.shiftKey});else if(i.kind!=='forecast'||ruleKey)openDetail(ruleKey||i.key)}
      if(event.key==='F2'){event.preventDefault();openDetail(i.key)}
     });
     fragment.append(tr);

@@ -2,6 +2,10 @@
 
 Le [README](README.md) décrit l’utilisation actuelle. Le [CHANGELOG](CHANGELOG.md) conserve le détail historique.
 
+## 0.22.3 — Les prévisions reviennent en jaune
+
+Le journal de **Classer** et **Analyser › Opérations filtrées** affichent de nouveau les prévisions en jaune, de la date bancaire à la fin de prévision. Elles sont en lecture seule et ne changent pas les totaux ; un clic ouvre leur récurrence.
+
 ## 0.22.2 — Tout en français
 
 Dates, nombres et graphiques sont au format français partout, et chaque notion n'a plus qu'un nom : opération, prévision, à dater, Périodicité, Réalisé ou prévu. Un filet de tests vérifie à chaque version que les chiffres affichés ne bougent pas et qu'aucun format anglais ne revient.

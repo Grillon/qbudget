@@ -35,10 +35,13 @@
    5645,
    0,
    -392.5,
-   392.5
+   392.5,
+   1637.72,
+   -1162.28,
+   2800
   ],
-  "journalRows": 115,
-  "tableRows": 115
+  "journalRows": 120,
+  "tableRows": 120
  },
  "classer sans tags": {
   "editorCount": [],
@@ -58,10 +61,13 @@
    5645,
    0,
    -392.5,
-   392.5
+   392.5,
+   1637.72,
+   -1162.28,
+   2800
   ],
-  "journalRows": 115,
-  "tableRows": 115
+  "journalRows": 120,
+  "tableRows": 120
  },
  "analyser dépenses": {
   "periodInfo": [],
@@ -134,8 +140,8 @@
  "analyser opérations": {
   "periodInfo": [],
   "tableInfo": [],
-  "analysisRows": 190,
-  "tableRows": 190
+  "analysisRows": 208,
+  "tableRows": 208
  },
  "réglages comptes": {
   "tableRows": 0

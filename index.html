@@ -88,7 +88,7 @@
 .editor-table .editor-checkbox{width:15px;height:15px;cursor:pointer}
 .editor-table .editor-checkbox:disabled{cursor:default}
 .editor-table .editor-row-desc{font-weight:600}
-.editor-table .editor-badge{display:inline-block;font-size:10px;font-weight:600;color:#526e91;padding:2px 5px;border:1px solid #d5e1f0;border-radius:4px;margin-right:4px}
+.editor-table .editor-badge{display:inline-block;font-size:10px;font-weight:600;color:#526e91;padding:2px 5px;border:1px solid #d5e1f0;border-radius:4px;margin-right:4px}.editor-table tr.editor-forecast td{background:#fffbeb;border-bottom:1px dashed #e8c78d;color:#6b4b00}.editor-table .editor-badge.editor-badge-forecast{background:#fef0ba;color:#765000;border:1px solid #e5c765}
 .more-rows{display:block;margin:10px 0 0;width:100%}.more-rows[hidden]{display:none}
 .editor-bulk{display:flex;flex-wrap:wrap;align-items:end;gap:8px;padding:10px;margin:9px 0;background:#f5f9ff;border:1px solid #cfdcf1;border-radius:8px}
 .editor-bulk .editor-field{min-width:170px;flex:1;margin:0}
@@ -354,7 +354,7 @@
 <p id="editorStatus" role="status" aria-live="polite"></p>
 <div class="editor-grid"><section class="editor-sidebar" aria-label="Tableau d'édition des opérations">
 <div class="editor-filterbar">
-<label class="editor-field"><span>Afficher</span><select id="editorScope"><option value="all">Tous</option><option value="bank">Annotations bancaires</option><option value="manual">Opérations manuelles</option><option value="rule">Récurrences</option><option value="account">Comptes</option><option value="orphan">Références non résolues</option></select></label>
+<label class="editor-field"><span>Afficher</span><select id="editorScope"><option value="all">Tous</option><option value="bank">Annotations bancaires</option><option value="manual">Opérations manuelles</option><option value="forecast">Prévisions</option><option value="rule">Récurrences</option><option value="account">Comptes</option><option value="orphan">Références non résolues</option></select></label>
 <label class="editor-field"><span>Rechercher</span><input id="editorSearch" placeholder="Libellé, compte, tag, montant…" autocomplete="off"></label>
 <label class="editor-field"><span>Recherche</span><select id="editorSearchMode"><option value="text">Texte</option><option value="regex">Regex</option></select></label>
 <label class="editor-field"><span>Période du</span><input id="editorDateFrom" type="date" title="Période partagée avec Analyser et Pilotage · vide : depuis la première opération"></label>
