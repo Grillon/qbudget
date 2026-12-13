@@ -1,3 +1,12 @@
+# qbudget V0.22.2 — Une seule langue, un seul format
+
+- Graphiques en français : mois (« 6 sept. », « oct. 2026 »), espaces des milliers (7 000), virgule décimale (28,2 %), infobulles de la barre d'outils. La traduction Plotly (`src/plotly-fr.js`) n'était jamais chargée : `locale:'fr'` retombait sur l'anglais.
+- Dates : 01/09/2026 dans les tableaux et listes (journal, formulaire Modifier, opérations filtrées, aperçu des associations), « 1 sept. 2026 » dans les phrases ; plus aucune date 2026-09-01 à l'écran.
+- Vocabulaire unique : **opération** (au lieu d'écriture / élément ; « ligne » pour le journal qui mêle opérations, récurrences et comptes), **prévision** (au lieu de FORECAST), **à dater** (au lieu d'en attente / flottante), **Périodicité** (au lieu de Type), **Réalisé ou prévu** (au lieu de Nature / État), badge **RÉALISÉ · importé**. Sunburst et Treemap gardent leur nom.
+- Correction : le graphique du Pilotage n'est plus rogné en bas après un redimensionnement de la fenêtre (dates de l'axe coupées).
+- Nouveau filet de non-régression `scripts/browser-guard.js` (lancé par `npm run test:browser`) : 27 situations (écrans, période, prévision, tags, compte) dont les montants affichés et les données des graphiques doivent rester identiques à `tests/fixtures/ui_golden.json`, et un contrôle de langue qui refuse dates ISO, mois anglais, décimales à point et mots bannis sur chaque écran.
+- Moteur, calculs, soldes, prévisions et formats de fichiers inchangés (vérifié par le filet).
+
 # qbudget V0.22.1 — Création des récurrences rétablie
 
 - Régression corrigée : dans Classer › Journal › Modifier, choisir Périodicité « Récurrent » enregistrait le type sans créer de règle, donc sans aucune prévision et sans avertissement. La création n’était plus accessible que depuis Analyser › Écritures filtrées.

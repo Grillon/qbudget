@@ -5,7 +5,7 @@
  root.QBudgetEditor=api;
 })(typeof globalThis!=='undefined'?globalThis:this,function(root){
  'use strict';
- const version='0.22.1';
+ const version='0.22.2';
  const NEW_RULE='__new_rule__';
  const lower=x=>String(x??'').toLocaleLowerCase('fr');
  const commaTags=text=>[...new Map(String(text||'').split(',').map(t=>t.trim()).filter(Boolean).map(t=>[lower(t),t])).values()];
@@ -149,13 +149,13 @@
   const rowIds=new Set();
   for(const r of model.rows||[]){
    rowIds.add(r.id);
-   list.push({key:'row:'+r.id,kind:r.manual?'manual':'bank',id:r.id,label:r.desc||'Sans libellé',detail:`${r.bank||'Sans compte'} · ${r.date||'En attente'} · ${Number(r.amount).toFixed(2)} €`,search:[r.desc,r.bank,r.date,r.amount,...root.QBudgetEngine.tagsFor(model,r)].join(' ')});
+   list.push({key:'row:'+r.id,kind:r.manual?'manual':'bank',id:r.id,label:r.desc||'Sans libellé',detail:`${r.bank||'Sans compte'} · ${r.date?frDate(r.date):'À dater'} · ${amountFormatter.format(Number(r.amount))} €`,search:[r.desc,r.bank,r.date,r.amount,...root.QBudgetEngine.tagsFor(model,r)].join(' ')});
   }
   for(const id of Object.keys(model.notes||{})){
    if(rowIds.has(id))continue;
    const n=model.notes[id];list.push({key:'orphan:'+id,kind:'orphan',id,label:'Annotation sans opération chargée',detail:'Référence '+id.slice(0,18)+'…',search:[id,n.tag,...(n.tags||[])].join(' ')});
   }
-  for(const [id,r] of Object.entries(model.rules||{}))list.push({key:'rule:'+id,kind:'rule',id,label:r.desc||'Règle sans nom',detail:`${r.account||'Sans compte'} · ${r.frequency||'—'} · ${Number(r.amount).toFixed(2)} €`,search:[id,r.desc,r.account,r.frequency].join(' ')});
+  for(const [id,r] of Object.entries(model.rules||{}))list.push({key:'rule:'+id,kind:'rule',id,label:r.desc||'Règle sans nom',detail:`${r.account||'Sans compte'} · ${r.frequency||'—'} · ${amountFormatter.format(Number(r.amount))} €`,search:[id,r.desc,r.account,r.frequency].join(' ')});
   const accounts=root.QBudgetEngine?.accountNames?.(model)||[...(model.accounts||[])];
   for(const name of accounts)list.push({key:'account:'+name,kind:'account',id:name,label:name,detail:model.references?.[name]?'Solde de référence : '+model.references[name].balance+' €':'Sans solde de référence',search:name});
   return list;
@@ -194,7 +194,7 @@
    if(retagSession){renderRetag();return}
    const panel=byId('editorDetail');panel.replaceChildren();const model=getModel();
    const item=list.find(i=>i.key===selectedKey);
-   if(!item){panel.append(elt('p','Sélectionne un élément du tableau pour voir et modifier ses propriétés.','mutednote'));return}
+   if(!item){panel.append(elt('p','Sélectionne une ligne du tableau pour voir et modifier ses propriétés.','mutednote'));return}
    panel.append(elt('h3',item.label));panel.append(elt('p',item.detail,'mutednote'));
    const form=elt('div',undefined,'editor-form');panel.append(form);
    const row=(item.kind==='manual'||item.kind==='bank')?(model.rows||[]).find(r=>r.id===item.id):null;
@@ -207,9 +207,9 @@
     if(row?.manual){
      desc=field(form,'Libellé',row.desc);
      amount=field(form,'Montant signé (€)',row.amount,'number',{step:'0.01'});
-     date=field(form,'Date (vide = flottante)',row.date||'','date');
-     account=field(form,'Compte',row.bank||'','select',{items:[['','Sans compte (en attente)'],...root.QBudgetEngine.accountNames(model).map(a=>[a,a])]});
-     nature=field(form,'État',row.nature==='actual'?'actual':'planned','select',{items:[['planned','Prévu'],['actual','Réalisé']]});
+     date=field(form,'Date (vide = à dater)',row.date||'','date');
+     account=field(form,'Compte',row.bank||'','select',{items:[['','Sans compte (à dater)'],...root.QBudgetEngine.accountNames(model).map(a=>[a,a])]});
+     nature=field(form,'Réalisé ou prévu',row.nature==='actual'?'actual':'planned','select',{items:[['planned','Prévu'],['actual','Réalisé']]});
     }
     const tags=field(form,'Tags manuels (séparés par des virgules)',root.QBudgetEngine.manualTagsFor(model,row||{id:item.id}).join(', '),'textarea');
     if(row){
@@ -227,7 +227,7 @@
     type.addEventListener('change',()=>{if(type.value==='recurrent'&&!rule.value&&canCreate)rule.value=NEW_RULE;if(type.value!=='recurrent'&&rule.value===NEW_RULE)rule.value=''});
     rule.addEventListener('change',()=>{if(rule.value)type.value='recurrent'});
     if(item.kind==='orphan'){
-     const target=field(form,'Rattacher cette annotation à une opération','', 'select',{items:[['','Choisir une opération'],...(model.rows||[]).map(r=>[r.id,`${r.date||'En attente'} · ${r.bank||'Sans compte'} · ${r.desc||''} · ${r.amount}`])]});
+     const target=field(form,'Rattacher cette annotation à une opération','', 'select',{items:[['','Choisir une opération'],...(model.rows||[]).map(r=>[r.id,`${r.date?frDate(r.date):'À dater'} · ${r.bank||'Sans compte'} · ${r.desc||''} · ${r.amount}`])]});
      const attach=elt('button','Rattacher l’annotation');attach.type='button';attach.onclick=()=>commit(m=>{
       const updated=root.QBudgetEngine.reassignAnnotation(m,item.id,target.value);
       m.notes=updated.notes;m.bankIdentities=updated.bankIdentities;selectedKey='row:'+target.value;
@@ -247,7 +247,7 @@
       if(!desc.value.trim()||amount.value.trim()===''||!Number.isFinite(val))throw Error('Libellé ou montant invalide');
       if(date.value&&!validDate(date.value))throw Error('Date invalide');
       if(date.value&&!account.value)throw Error('Attribue un compte à une opération datée');
-      if(!date.value&&nature.value==='actual')throw Error('Une opération flottante ne peut pas être réalisée');
+      if(!date.value&&nature.value==='actual')throw Error('Une opération à dater ne peut pas être réalisée');
       if(date.value&&nature.value==='planned'&&(date.value!==(r.date||'')||nature.value!==r.nature)&&date.value<=options.asOf())throw Error('Pour une opération prévue, choisis une date après la consultation ou passe-la en « Réalisé ».');
       r.desc=desc.value.trim();r.amount=val;r.date=date.value||null;r.bank=account.value;r.account=account.value;r.nature=nature.value;
      }
@@ -258,7 +258,7 @@
     const desc=field(form,'Libellé',r.desc),amount=field(form,'Montant signé (€)',r.amount,'number',{step:'0.01'}),account=field(form,'Compte',r.account,'select',{items:root.QBudgetEngine.accountNames(model).map(a=>[a,a])}),frequency=field(form,'Fréquence',r.frequency,'select',{items:['quotidien','hebdomadaire','mensuel','trimestriel','semestriel','annuel'].map(s=>[s,s])}),anchor=field(form,'Date de référence',r.anchor||r.start,'date'),end=field(form,'Fin facultative',r.end||'','date');
     const linked=(model.rows||[]).filter(row=>model.notes?.[row.id]?.ruleId===item.id);
     const connections=elt('div',undefined,'editor-connections');connections.append(elt('strong',`${linked.length} opération(s) liées`));
-    for(const row of linked.slice(0,12))link(connections,(row.desc||'Sans libellé')+' · '+(row.date||'en attente'),'row:'+row.id);form.append(connections);
+    for(const row of linked.slice(0,12))link(connections,(row.desc||'Sans libellé')+' · '+(row.date?frDate(row.date):'à dater'),'row:'+row.id);form.append(connections);
     const save=elt('button','Enregistrer la règle');save.type='button';save.onclick=()=>commit(m=>{
      const v=Number(amount.value);if(!desc.value.trim()||amount.value.trim()===''||!Number.isFinite(v)||!validDate(anchor.value)||!account.value)throw Error('Règle invalide : libellé, montant, date et compte nécessaires');
      if(end.value&&(!validDate(end.value)||end.value<anchor.value))throw Error('Date de fin invalide');
@@ -269,7 +269,7 @@
     form.append(elt('p','Le nom du compte n’est pas modifié ici pour ne pas casser ses liens avec les opérations.','mutednote'));
     const date=field(form,'Date du solde de référence',ref?.date||'','date'),balance=field(form,'Solde de référence (€)',ref?.balance??'','number',{step:'0.01'});
     const included=field(form,'Inclure dans le cumul', (model.excludedAccounts||[]).includes(item.id)?'no':'yes','select',{items:[['yes','Oui'],['no','Non · courbe séparée']]});
-    const linked=(model.rows||[]).filter(r=>r.bank===item.id);const connections=elt('div',undefined,'editor-connections');connections.append(elt('strong',linked.length+' opération(s) sur ce compte'));for(const row of linked.slice(0,12))link(connections,(row.desc||'Sans libellé')+' · '+(row.date||'en attente'),'row:'+row.id);form.append(connections);
+    const linked=(model.rows||[]).filter(r=>r.bank===item.id);const connections=elt('div',undefined,'editor-connections');connections.append(elt('strong',linked.length+' opération(s) sur ce compte'));for(const row of linked.slice(0,12))link(connections,(row.desc||'Sans libellé')+' · '+(row.date?frDate(row.date):'à dater'),'row:'+row.id);form.append(connections);
     const save=elt('button','Enregistrer le compte');save.type='button';save.onclick=()=>commit(m=>{
      if(date.value||balance.value!==''){
       if(!validDate(date.value)||balance.value===''||!Number.isFinite(Number(balance.value)))throw Error('Solde et date de référence nécessaires');
@@ -387,7 +387,7 @@
    };nav.append(save);
    if(!row){panel.append(elt('p','Cette opération n’est plus disponible. Tu peux passer à la suivante.','mutednote'));return}
    panel.append(elt('h3',row.desc||'Sans libellé'));
-   panel.append(elt('p',`${row.date||'Sans date'} · ${row.bank||'Sans compte'}${row.sourceAccount?' · '+row.sourceAccount:''} · ${amountFormatter.format(Number(row.amount))} ${row.currency||'EUR'}`,'mutednote'));
+   panel.append(elt('p',`${row.date?frDate(row.date):'Sans date'} · ${row.bank||'Sans compte'}${row.sourceAccount?' · '+row.sourceAccount:''} · ${amountFormatter.format(Number(row.amount))} ${row.currency||'EUR'}`,'mutednote'));
    panel.append(elt('p','Choisis au plus un tag par catégorie. Seules les catégories modifiées seront remplacées. Passer abandonne les choix de cette opération ; Fermer abandonne les choix non enregistrés.','mutednote'));
    const assistance=elt('label',undefined,'retag-option'),assist=elt('input');
    assist.type='checkbox';assist.checked=session.assisted;
@@ -448,7 +448,7 @@
   // Le focus ne revient au bouton d'origine qu'à la fermeture réelle d'un panneau, jamais pendant la saisie d'un filtre.
   function closeDetail(){const wasOpen=detailOpen();doc.body.classList.remove('editor-dialog-open');byId('editorDetailBackdrop').hidden=true;retagSession=null;const opener=detailOpener;detailOpener=null;if(wasOpen&&opener?.isConnected)opener.focus()}
   function openDetail(key){
-   retagSession=null;detailOpener=doc.activeElement;byId('editorDetailTitle').textContent='Modifier l’élément';
+   retagSession=null;detailOpener=doc.activeElement;byId('editorDetailTitle').textContent={rule:'Modifier la récurrence',account:'Modifier le compte',orphan:'Modifier l’annotation'}[String(key).split(':')[0]]||'Modifier l’opération';
    selectedKey=key;
    renderDetail(itemList(getModel()));
    doc.body.classList.add('editor-dialog-open');byId('editorDetailBackdrop').hidden=false;
@@ -550,7 +550,7 @@
    // Total de la période : les opérations à dater n'ont pas de date, elles sont annoncées à part.
    const matchingRows=matchingEditableIds.map(id=>rowById.get(id)).filter(Boolean),undated=matchingRows.filter(r=>!r.date);
    const filteredTotal=[formatTotals(operationTotals(matchingRows.filter(r=>r.date))),undated.length?`${undated.length} à dater non comptée(s) (${formatTotals(operationTotals(undated)).replace(/^total /,'')})`:''].filter(Boolean).join(' · ');
-   byId('editorCount').textContent=`${visible.length} / ${all.length} élément(s)`+(idFilter?' · '+idFilter.label:'')+(tagsActive?' · tags'+(tags.include.length?' ✓ '+tags.include.join(tags.combine==='all'?' × ':' + '):'')+(tags.exclude.length?' ✕ '+tags.exclude.join(', '):'')+(tags.compose&&tags.exclude.length&&tags.include.length?' (compositions acceptées)':''):'')+(bounds.active?' · filtre montant':'')+(period.from||period.to?` · période ${period.from?'du '+frDate(period.from):'depuis le début'}${period.to?' au '+frDate(period.to):''}`:'')+(tagFilters.withoutTags&&review?(n=>n?` · ${n} sans tags hors période`:'')([...review.untagged].filter(id=>outOfPeriod(rowById.get(id))).length):'')+(tagFilters.withoutTags?' · sans tags':'')+(tagFilters.partialTags?' · libellés partiellement tagués':'')+(filteredTotal?' · '+filteredTotal:'')+(visible.length>visibleLimit?` · ${visibleLimit} affichés`:'')+` · ${matchingEditableIds.length} opération(s) taguables`;
+   byId('editorCount').textContent=`${visible.length} / ${all.length} ligne(s)`+(idFilter?' · '+idFilter.label:'')+(tagsActive?' · tags'+(tags.include.length?' ✓ '+tags.include.join(tags.combine==='all'?' × ':' + '):'')+(tags.exclude.length?' ✕ '+tags.exclude.join(', '):'')+(tags.compose&&tags.exclude.length&&tags.include.length?' (compositions acceptées)':''):'')+(bounds.active?' · filtre montant':'')+(period.from||period.to?` · période ${period.from?'du '+frDate(period.from):'depuis le début'}${period.to?' au '+frDate(period.to):''}`:'')+(tagFilters.withoutTags&&review?(n=>n?` · ${n} sans tags hors période`:'')([...review.untagged].filter(id=>outOfPeriod(rowById.get(id))).length):'')+(tagFilters.withoutTags?' · sans tags':'')+(tagFilters.partialTags?' · libellés partiellement tagués':'')+(filteredTotal?' · '+filteredTotal:'')+(visible.length>visibleLimit?` · ${visibleLimit} affichés`:'')+` · ${matchingEditableIds.length} opération(s) taguables`;
    byId('editorMobileSort').value=sorting.column;
    byId('editorMobileSortDirection').textContent=sorting.direction==='asc'?'Croissant ↑':'Décroissant ↓';
    byId('editorMobileSortDirection').disabled=!sorting.column;
@@ -565,7 +565,7 @@
     cb.addEventListener('click',event=>event.stopPropagation());
     cb.addEventListener('change',()=>{if(!bankOrManual)return;selectVisible(i.key,{ctrl:true})});
     checkCell.append(cb);tr.append(checkCell);
-    const date=elt('td',values.date||'—');date.title=values.date||'Sans date';tr.append(date);
+    const date=elt('td',values.date?frDate(values.date):'—');date.title=values.date?frDate(values.date):'Sans date';tr.append(date);
     const account=elt('td',values.account||'—','editor-account-cell');account.title=account.textContent;tr.append(account);
     const name=elt('td',undefined,'editor-row-desc'),label=elt('span',i.label);label.title=i.label;
     name.append(label);if(i.kind==='manual')name.append(elt('span','Manuel','editor-badge'));
@@ -585,7 +585,7 @@
     fragment.append(tr);
    }
    host.append(fragment);
-   const more=byId('editorMore');more.hidden=visible.length<=visibleLimit;more.textContent=`Afficher ${pageSize} éléments supplémentaires`;
+   const more=byId('editorMore');more.hidden=visible.length<=visibleLimit;more.textContent=`Afficher ${pageSize} lignes supplémentaires`;
    for(const button of host.closest('table').querySelectorAll('[data-editor-sort]')){
     const active=button.dataset.editorSort===sorting.column;
     button.closest('th').setAttribute('aria-sort',active?(sorting.direction==='asc'?'ascending':'descending'):'none');
@@ -617,7 +617,7 @@
    if(!ids.length||!tag||byId('editorSearchError').textContent)return;
    try{
     const values=root.QBudgetTags.parseTagList(tag);
-    if(!root.confirm(`Ajouter les tags « ${values.join(', ')} » aux ${ids.length} opération(s) ${kind} ?\nLes tags existants sont conservés. Aucune prévision FORECAST ne sera modifiée.`))return;
+    if(!root.confirm(`Ajouter les tags « ${values.join(', ')} » aux ${ids.length} opération(s) ${kind} ?\nLes tags existants sont conservés. Aucune prévision ne sera modifiée.`))return;
     const result=root.QBudgetTags.addTags(getModel(),ids,tag);options.onChange();
     byId('editorBulkStatus').textContent=`Tags « ${values.join(', ')} » : ${result.changed} opération(s) modifiée(s) · ${result.alreadyPresent} avec tous ces tags déjà présents.`;
    }

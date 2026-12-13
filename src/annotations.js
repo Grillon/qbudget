@@ -6,7 +6,7 @@
  root.QBudgetAnnotations=api;
 })(typeof globalThis!=='undefined'?globalThis:this,function(root){
  'use strict';
- const version='0.22.1';
+ const version='0.22.2';
  const fields=['transferBacklog','recurrenceBacklog','labelAssociations','bankIdentities','pendingClassifications','version','notes','references','rules','accounts','excludedAccounts','tagCategories','donutCategory','sunburstDepth','hierarchyView','hierarchyDimensions','excludeTransfersFromCharts','tagDefaultsVersion','manualRows'];
  const plain=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
  const bankId=/^[a-f0-9]{64}-\d{4,}$/;
@@ -151,7 +151,7 @@
  }
  function resolveClassificationMatch(model,key,targetId){
   const match=pendingClassificationMatches(model).find(item=>item.key===key);
-  if(!match)throw Error('Classement en attente introuvable');
+  if(!match)throw Error('Classement à traiter introuvable');
   const row=match.candidates.find(item=>item.id===targetId);
   if(targetId&&!row)throw Error('Correspondance indisponible');
   const notes={...model.notes};

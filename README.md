@@ -1,8 +1,8 @@
-# qbudget V0.22.1 — Pilotage financier local
+# qbudget V0.22.2 — Pilotage financier local
 
-qbudget aide à explorer ses finances par les tags, suivre ses soldes, anticiper sa trésorerie et comparer des scénarios. Les opérations flottantes, prévisions et classifications restent souples. Les données sont locales ; aucun service ne reçoit les relevés.
+qbudget aide à explorer ses finances par les tags, suivre ses soldes, anticiper sa trésorerie et comparer des scénarios. Les opérations à dater, prévisions et classifications restent souples. Les données sont locales ; aucun service ne reçoit les relevés.
 
-**0.22.1** corrige la création des récurrences : depuis le journal (Classer › Modifier › « Créer une récurrence ») et depuis Réglages › Récurrences (« Ajouter une récurrence »). **0.22.0** introduit un référentiel unique : une période d’analyse (du … au …) et une sélection de tags partagées par Classer, Analyser et l’impact filtré du Pilotage. **0.21.3** ajoute les tags à trois états (sélectionné, exclu, neutre) dans le journal. **0.21.2** rend les filtres de montant signés (valeur absolue en option). **0.21.1** ajoute les analyses de recettes et les totaux du journal. **0.21.0** regroupe le pilotage, les analyses, les opérations et les réglages en quatre espaces. Le tableau de pilotage affiche le point bas prévu et les prochaines échéances. Le classement peut s’échanger séparément du budget, et le retagage assisté peut appliquer un choix à une sélection entière.
+**0.22.2** parle une seule langue : dates, nombres et graphiques au format français, un seul mot par notion (opération, prévision, à dater, Périodicité, Réalisé / Prévu). **0.22.1** corrige la création des récurrences : depuis le journal (Classer › Modifier › « Créer une récurrence ») et depuis Réglages › Récurrences (« Ajouter une récurrence »). **0.22.0** introduit un référentiel unique : une période d’analyse (du … au …) et une sélection de tags partagées par Classer, Analyser et l’impact filtré du Pilotage. **0.21.3** ajoute les tags à trois états (sélectionné, exclu, neutre) dans le journal. **0.21.2** rend les filtres de montant signés (valeur absolue en option). **0.21.1** ajoute les analyses de recettes et les totaux du journal. **0.21.0** regroupe le pilotage, les analyses, les opérations et les réglages en quatre espaces. Le tableau de pilotage affiche le point bas prévu et les prochaines échéances. Le classement peut s’échanger séparément du budget, et le retagage assisté peut appliquer un choix à une sélection entière.
 
 [Notes de version et récapitulatif des évolutions](RELEASE_NOTES.md) · [Historique détaillé](CHANGELOG.md).
 
@@ -26,7 +26,7 @@ La barre de gauche (en bas sur mobile) suit le cycle **importer → classer → 
 - **Importer** réunit les relevés CSV bruts ou normalisés, la démo fictive et **Restaurer le budget**.
 - **Classer** regroupe tout le classement : **Journal**, **Sans tags**, **À dater**, **Rapprochements**, **Transferts**, **Associations** et **Catégories** (avec l’échange du classement). Les tags cliquables de **Catégories → tags → opérations** ont trois états : un clic sélectionne (bleu), un deuxième exclut (rouge), un troisième remet à neutre ; options OU / ET et « Accepter les compositions ». Le journal indique le total des opérations filtrées et celui des opérations cochées.
 - **Référentiel unique.** La **période d’analyse** (par défaut les 12 derniers mois jusqu’à la dernière date bancaire ; raccourcis Mois en cours, Année en cours, Tout l’historique) et les **tags** choisis (✓ sélectionné, ✕ exclu, OU / ET, compositions) sont les mêmes dans Classer, Analyser et la courbe « Impact filtré » du Pilotage. La dernière date bancaire sépare le réalisé de la prévision : les échéances calculées n’entrent dans l’analyse que si la période est prolongée jusqu’à la fin de prévision. Les soldes et la projection restent calculés sur tout l’historique.
-- **Analyser** partage le compte, la période et les filtres entre **Dépenses**, **Répartition**, **Recettes**, **Répartition des recettes** et **Flux mensuels**. Cliquer sur une zone ouvre les écritures correspondantes, avec **← Retour au graphique** et **Classer ces opérations**, qui ouvre le journal limité à ces opérations. **Écritures filtrées →** affiche la liste correspondant aux filtres.
+- **Analyser** partage le compte, la période et les filtres entre **Dépenses**, **Répartition**, **Recettes**, **Répartition des recettes** et **Flux mensuels**. Cliquer sur une zone ouvre les écritures correspondantes, avec **← Retour au graphique** et **Classer ces opérations**, qui ouvre le journal limité à ces opérations. **Opérations filtrées →** affiche la liste correspondant aux filtres.
 - **Réglages** regroupe **Comptes**, **Récurrences** et **Fichiers et affichage** (formats séparés, CLI, audit, effacement, disposition, versions des modules).
 
 ## Importer et sauvegarder
@@ -37,9 +37,9 @@ Un import CSV remplace les opérations bancaires affichées. Il conserve les op�
 
 **Sauvegarder le budget** produit `qbudget-sauvegarde.json`, qui contient toutes les opérations bancaires chargées, les opérations manuelles et les annotations. **Restaurer le budget** réimporte cet ensemble sans CSV, après validation du fichier et confirmation du remplacement du budget local. Réimporter le même fichier ne crée pas de doublons. [Guide des sauvegardes](docs/sauvegardes.md).
 
-Les opérations ajoutées manuellement — réalisées, prévues ou flottantes — sont également conservées dans l’export séparé des annotations.
+Les opérations ajoutées manuellement — réalisées, prévues ou à dater — sont également conservées dans l’export séparé des annotations.
 
-**Exporter annotations et saisies** sauvegarde les notes, tags, règles, soldes de référence, catégories, associations, opérations manuelles et flottantes, ainsi que les backlogs et décisions. **Exporter pour le CLI** utilise ce même format natif afin de conserver aussi les manuelles. Avec cet export séparé, garder le CSV bancaire et le JSON. La sauvegarde complète contient déjà les opérations bancaires et les annotations.
+**Exporter annotations et saisies** sauvegarde les notes, tags, règles, soldes de référence, catégories, associations, opérations manuelles et à dater, ainsi que les backlogs et décisions. **Exporter pour le CLI** utilise ce même format natif afin de conserver aussi les manuelles. Avec cet export séparé, garder le CSV bancaire et le JSON. La sauvegarde complète contient déjà les opérations bancaires et les annotations.
 
 Le JSON d’annotations conserve le schéma natif `version:3`. La sauvegarde complète l’englobe avec les opérations bancaires dans le format `qbudget-backup`, version 1. Les anciens fichiers sont acceptés, y compris les anciens exports CLI qui plaçaient les manuelles dans `rows` ; seuls les champs manuels y sont repris, sans remplacer le CSV bancaire. Les champs supplémentaires sont reconnus ou conservés. Un import d’annotations remplace les annotations et manuelles locales après confirmation ; le fichier original sur disque n’est pas réécrit.
 
@@ -70,13 +70,13 @@ Le tableau de bord et l’éditeur partagent les mêmes données et calculs.
 
 Dans le Sunburst / Treemap, les questions proposées appliquent une sélection de dimensions, un ordre et une profondeur. Les filtres restent actifs. **Dimensions du graphique** permet de masquer ou réintroduire un axe sans supprimer sa catégorie ; les onglets restent réordonnables à la souris ou avec Alt + flèches. La profondeur va de 1 à 8 ; les axes au-delà de la profondeur choisie restent disponibles. Les perspectives Projet et Finalité apparaissent lorsque ces catégories sont configurées. Compte / Flux et la périodicité détaillée restent différés. [Guide](docs/perspectives.md).
 
-Les graphiques de répartition incluent les dépenses réalisées, les manuelles prévues datées et les occurrences récurrentes calculées jusqu’à l’horizon choisi. Cliquer sur une part retrouve les opérations correspondantes. Les flottantes restent hors calcul. Les transferts tagués peuvent être exclus des répartitions sans modifier les soldes ou l’audit.
+Les graphiques de répartition incluent les dépenses réalisées, les manuelles prévues datées et les occurrences récurrentes calculées jusqu’à l’horizon choisi. Cliquer sur une part retrouve les opérations correspondantes. Les à dater restent hors calcul. Les transferts tagués peuvent être exclus des répartitions sans modifier les soldes ou l’audit.
 
 Les recettes et dépenses du graphique mensuel gardent leur périmètre historique, jusqu’à la date de consultation. Les transferts restent présents dans ces flux et dans l’impact filtré : ces vues montrent les mouvements, tandis que l’exclusion concerne les répartitions de dépenses.
 
 ## Prévoir et vérifier
 
-Une opération manuelle peut être **réalisée**, **prévue** ou sans date (**flottante**). Une prévue ne doit pas être déplacée dans le passé sans passer en réalisé ; une flottante n’a jamais d’effet sur le solde ou les prévisions.
+Une opération manuelle peut être **réalisée**, **prévue** ou sans date (**à dater**). Une prévue ne doit pas être déplacée dans le passé sans passer en réalisé ; une à dater n’a jamais d’effet sur le solde ou les prévisions.
 
 - **Récurrences manuelles** : dans Classer › Journal › **Modifier**, choisir Périodicité « Récurrent » puis « Créer une récurrence » (ou une règle existante) ; **Réglages › Récurrences › Ajouter une récurrence** crée une règle sans opération. « Récurrent » sans règle est refusé, car aucune prévision ne serait calculée. On peut ensuite modifier son montant, sa fréquence ou ses dates dans Récurrences ou l’éditeur. Le rapprochement automatique et son backlog ont été retirés. Les règles déjà validées restent actives, y compris les semestrielles. [Compatibilité des anciennes sauvegardes](docs/detection-recurrences.md).
 - **Transferts potentiels** : même date, devise et montant opposé, entre comptes distincts. Un clic appose `transfert_intercomptes` aux deux lignes ; les tags constituent la validation, même ajoutés depuis le tableau. Doubles débits et ambiguïtés restent manuels. [Guide](docs/detection-transferts.md).
@@ -87,7 +87,7 @@ Les soldes et projections sont exprimés en EUR. Si des mouvements d’une autre
 
 Il n’existe pas de déduplication automatique entre une opération saisie et une occurrence récurrente : elles peuvent représenter deux hypothèses et sont comptées séparément. Leur rapprochement reste une décision utilisateur. Les comptes exclus restent consultables individuellement et figurent dans l’audit, même si le cumul global les omet.
 
-**Exporter CSV d’audit** détaille les opérations datées et, selon le périmètre, les échéances prévisionnelles. Cet export permet de retrouver dates, comptes, montants, origines et règles ; il ne remplace pas une sauvegarde d’annotations et n’inclut pas les flottantes.
+**Exporter CSV d’audit** détaille les opérations datées et, selon le périmètre, les échéances prévisionnelles. Cet export permet de retrouver dates, comptes, montants, origines et règles ; il ne remplace pas une sauvegarde d’annotations et n’inclut pas les à dater.
 
 ## Outils Node
 

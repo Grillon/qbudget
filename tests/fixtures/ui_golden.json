@@ -1,0 +1,354 @@
+{
+ "pilotage": {
+  "balance": [
+   4120
+  ],
+  "projection": [
+   5757.72
+  ],
+  "minBalance": [
+   3200
+  ],
+  "filteredInfo": [],
+  "chart": [
+   {
+    "n": 54,
+    "sum": 294681.49,
+    "max": 6749.77,
+    "x0": "2026-08-31",
+    "x1": "2026-10-25"
+   },
+   {
+    "n": 11,
+    "sum": 60019.61,
+    "max": 6000,
+    "x0": "2026-10-25",
+    "x1": "2026-11-30"
+   }
+  ],
+  "tableRows": 0
+ },
+ "classer journal": {
+  "editorCount": [
+   -868.73,
+   -6513.73,
+   5645,
+   0,
+   -392.5,
+   392.5
+  ],
+  "journalRows": 115,
+  "tableRows": 115
+ },
+ "classer sans tags": {
+  "editorCount": [],
+  "journalRows": 0,
+  "tableRows": 0
+ },
+ "classer à dater": {
+  "tableRows": 4
+ },
+ "classer catégories": {
+  "tableRows": 0
+ },
+ "classer modifier": {
+  "editorCount": [
+   -868.73,
+   -6513.73,
+   5645,
+   0,
+   -392.5,
+   392.5
+  ],
+  "journalRows": 115,
+  "tableRows": 115
+ },
+ "analyser dépenses": {
+  "periodInfo": [],
+  "analysisScopeInfo": [],
+  "sunburst": {
+   "nodes": 49,
+   "root": 6513.73,
+   "leaves": 6513.73
+  },
+  "tableRows": 0
+ },
+ "analyser répartition": {
+  "periodInfo": [],
+  "analysisScopeInfo": [],
+  "donutChart": [
+   {
+    "n": 20,
+    "sum": 6513.73,
+    "max": 1840,
+    "x0": null,
+    "x1": null
+   }
+  ],
+  "tableRows": 0
+ },
+ "analyser recettes": {
+  "periodInfo": [],
+  "analysisScopeInfo": [],
+  "sunburst": {
+   "nodes": 6,
+   "root": 5645,
+   "leaves": 5645
+  },
+  "tableRows": 0
+ },
+ "analyser répartition recettes": {
+  "periodInfo": [],
+  "analysisScopeInfo": [],
+  "donutChart": [
+   {
+    "n": 2,
+    "sum": 5645,
+    "max": 5600,
+    "x0": null,
+    "x1": null
+   }
+  ],
+  "tableRows": 0
+ },
+ "analyser flux": {
+  "periodInfo": [],
+  "flowsChart": [
+   {
+    "n": 2,
+    "sum": 5645,
+    "max": 2845,
+    "x0": "2026-09",
+    "x1": "2026-10"
+   },
+   {
+    "n": 2,
+    "sum": -6513.73,
+    "max": -2823.84,
+    "x0": "2026-09",
+    "x1": "2026-10"
+   }
+  ],
+  "tableRows": 0
+ },
+ "analyser opérations": {
+  "periodInfo": [],
+  "tableInfo": [],
+  "analysisRows": 190,
+  "tableRows": 190
+ },
+ "réglages comptes": {
+  "tableRows": 0
+ },
+ "réglages récurrences": {
+  "tableRows": 12
+ },
+ "réglages fichiers": {
+  "tableRows": 0
+ },
+ "importer": {
+  "tableRows": 0
+ },
+ "tout + prévision · Expenses": {
+  "periodInfo": [],
+  "analysisScopeInfo": [],
+  "sunburst": {
+   "nodes": 49,
+   "root": 7676.01,
+   "leaves": 7676.01
+  },
+  "tableRows": 0
+ },
+ "tout + prévision · Income": {
+  "periodInfo": [],
+  "analysisScopeInfo": [],
+  "sunburst": {
+   "nodes": 6,
+   "root": 8445,
+   "leaves": 8445
+  },
+  "tableRows": 0
+ },
+ "tout + prévision · Flows": {
+  "periodInfo": [],
+  "flowsChart": [
+   {
+    "n": 2,
+    "sum": 5645,
+    "max": 2845,
+    "x0": "2026-09",
+    "x1": "2026-10"
+   },
+   {
+    "n": 2,
+    "sum": -6513.73,
+    "max": -2823.84,
+    "x0": "2026-09",
+    "x1": "2026-10"
+   }
+  ],
+  "tableRows": 0
+ },
+ "tout + prévision · pilotage": {
+  "balance": [
+   4120
+  ],
+  "projection": [
+   5757.72
+  ],
+  "minBalance": [
+   3200
+  ],
+  "filteredInfo": [],
+  "chart": [
+   {
+    "n": 54,
+    "sum": 294681.49,
+    "max": 6749.77,
+    "x0": "2026-08-31",
+    "x1": "2026-10-25"
+   },
+   {
+    "n": 11,
+    "sum": 60019.61,
+    "max": 6000,
+    "x0": "2026-10-25",
+    "x1": "2026-11-30"
+   }
+  ],
+  "tableRows": 0
+ },
+ "tag courses · dépenses": {
+  "periodInfo": [],
+  "analysisScopeInfo": [],
+  "sunburst": {
+   "nodes": 4,
+   "root": 1364.33,
+   "leaves": 1364.33
+  },
+  "tableRows": 0
+ },
+ "tag courses · flux": {
+  "periodInfo": [],
+  "flowsChart": [
+   {
+    "n": 2,
+    "sum": 0,
+    "max": 0,
+    "x0": "2026-09",
+    "x1": "2026-10"
+   },
+   {
+    "n": 2,
+    "sum": -1364.33,
+    "max": -669.37,
+    "x0": "2026-09",
+    "x1": "2026-10"
+   }
+  ],
+  "tableRows": 0
+ },
+ "tag courses · pilotage": {
+  "balance": [
+   4120
+  ],
+  "projection": [
+   5757.72
+  ],
+  "minBalance": [
+   3200
+  ],
+  "filteredInfo": [
+   -1364.33,
+   -1364.33
+  ],
+  "periodInfo": [],
+  "chart": [
+   {
+    "n": 54,
+    "sum": 294681.49,
+    "max": 6749.77,
+    "x0": "2026-08-31",
+    "x1": "2026-10-25"
+   },
+   {
+    "n": 11,
+    "sum": 60019.61,
+    "max": 6000,
+    "x0": "2026-10-25",
+    "x1": "2026-11-30"
+   },
+   {
+    "n": 25,
+    "sum": -16289.06,
+    "max": 0,
+    "x0": "2026-08-31",
+    "x1": "2026-10-25"
+   },
+   {
+    "n": 2,
+    "sum": -2728.66,
+    "max": -1364.33,
+    "x0": "2026-10-25",
+    "x1": "2026-11-30"
+   }
+  ],
+  "tableRows": 0
+ },
+ "tag courses · journal": {
+  "editorCount": [
+   -1364.33
+  ],
+  "journalRows": 24,
+  "tableRows": 24
+ },
+ "sans courses · dépenses": {
+  "periodInfo": [],
+  "analysisScopeInfo": [],
+  "sunburst": {
+   "nodes": 47,
+   "root": 5149.4,
+   "leaves": 5149.4
+  },
+  "tableRows": 0
+ },
+ "compte BPS · pilotage": {
+  "balance": [
+   1450
+  ],
+  "projection": [
+   1306.5
+  ],
+  "minBalance": [
+   1306.5
+  ],
+  "filteredInfo": [],
+  "chart": [
+   {
+    "n": 21,
+    "sum": 58311.07,
+    "max": 3821.82,
+    "x0": "2026-09-11",
+    "x1": "2026-10-25"
+   },
+   {
+    "n": 5,
+    "sum": 6757,
+    "max": 1450,
+    "x0": "2026-10-25",
+    "x1": "2026-11-30"
+   }
+  ],
+  "tableRows": 0
+ },
+ "compte BPS · dépenses": {
+  "periodInfo": [],
+  "analysisScopeInfo": [],
+  "sunburst": {
+   "nodes": 25,
+   "root": 2371.82,
+   "leaves": 2371.82
+  },
+  "tableRows": 0
+ }
+}

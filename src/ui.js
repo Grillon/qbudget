@@ -1,6 +1,6 @@
 // Interface navigateur, comportement et disposition.
 'use strict';
-const UI_VERSION='0.22.1';
+const UI_VERSION='0.22.2';
 globalThis.QBudgetUI=Object.freeze({version:UI_VERSION});
 const $=id=>document.getElementById(id),KEY='qbudget-mvp-1',LAYOUT_KEY='qbudget-layout-v1';
 $('appVersion').textContent='V'+QBudgetVersion.version;document.title='qbudget V'+QBudgetVersion.version+' — tableau de bord & éditeur';let model={rows:[],notes:{},references:{},rules:{},accounts:[],excludedAccounts:[],labelAssociations:[],tagCategories:QBudgetTags.defaults(),donutCategory:'',sunburstDepth:2,hierarchyView:'sunburst',excludeTransfersFromCharts:true,tagDefaultsVersion:QBudgetTags.defaultsVersion};let selected='';const selectedRowIds=new Set();let displayedEditableIds=[];let tableRowLimit=150;let editorApi=null;let chartSelection=null;let breakdownSnapshot=null;const currencyFormatter=new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}),decimalFormatter=new Intl.NumberFormat('fr-FR');const amount=n=>currencyFormatter.format(n);const numeric=v=>{const x=String(v??'').trim().replace(/\s/g,'').replace(',','.');return x===''?null:Number.isFinite(Number(x))?Number(x):null};const dateStr=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;const asDate=s=>new Date(s+'T12:00:00');const today=dateStr(new Date());$('asof').value=today;
@@ -160,7 +160,7 @@ function refreshForecastDates(){
  updateHorizonShortcuts();
  refreshPeriod();
 }
-function plotLayout(extra={}){return {paper_bgcolor:'#fff',plot_bgcolor:'#fff',font:{family:'system-ui, sans-serif',color:'#334155',size:12},margin:{l:65,r:20,t:24,b:46},...extra}}
+function plotLayout(extra={}){return {separators:QBudgetPlotlyFr.separators,paper_bgcolor:'#fff',plot_bgcolor:'#fff',font:{family:'system-ui, sans-serif',color:'#334155',size:12},margin:{l:65,r:20,t:24,b:46},...extra}}
 function curveFor(account,at,end){
  const rows=model.rows.filter(r=>r.bank===account&&!QBudgetEngine.isFloating(r));
  const actual=rows.filter(r=>r.date<=at&&r.nature!=='planned').sort((a,b)=>a.date.localeCompare(b.date));
@@ -203,7 +203,7 @@ function chooseGraphRows(kind,source,label,nodeId=''){
  $('chartDrilldown').scrollIntoView({block:'nearest'});
 }
 $('clearChartDrilldown').onclick=()=>{clearChartSelection();clearBulkSelection();renderRows()};
-// Depuis le détail d'un graphique : revenir au graphique ou classer ses opérations réelles dans le journal.
+// Depuis le détail d'un graphique : revenir au graphique ou classer ses opérations réalisées dans le journal.
 let drilldownFrom='expenses';
 $('backToChart').onclick=()=>{clearChartSelection();clearBulkSelection();showView('analysis',drilldownFrom,false)};
 $('classifyChartSelection').onclick=()=>{
@@ -227,9 +227,9 @@ function renderTodo(pending){
  $('pilotOpenImports').classList.toggle('todo-primary',!hasRows);
  const total=matches+transfers+untagged+pending;
  $('todoDone').hidden=!hasRows||total>0;
- $('todoSummary').textContent=total?`${total} élément(s) à traiter`:'';
+ $('todoSummary').textContent=total?`${total} à traiter`:'';
  $('navTodoCount').hidden=!total;$('navTodoCount').textContent=total>999?'999+':String(total);
- $('navTodoCount').title=`${total} élément(s) à classer ou vérifier`;
+ $('navTodoCount').title=`${total} point(s) à classer ou vérifier`;
  $('editorUntaggedCount').textContent=untagged?String(untagged):'';
  $('editorMatchesCount').textContent=matches?String(matches):'';
 }
@@ -275,7 +275,7 @@ function drawChart(actual,forecast,limit){
    traces.push({x:series.map(p=>p.date),y:series.map(p=>p.v),name:account+' (hors cumul)',type:'scatter',mode:'lines+markers',line:{color:palette[index%palette.length],width:2,dash:'dot'},marker:{size:4},hovertemplate:'%{x}<br>%{y:,.2f} €<extra>'+account+' · hors cumul</extra>'});
   });
  }
- Plotly.react('chart',traces,plotLayout({height:360,hovermode:'x unified',margin:{l:65,r:active?80:20,t:24,b:46},xaxis:{type:'date',rangeslider:{visible:false}},yaxis:{title:'Solde bancaire (€)',tickformat:',.0f'},...(active?{yaxis2:{title:'Flux filtrés cumulés (€)',overlaying:'y',side:'right',showgrid:false,zeroline:true,tickformat:',.0f'}}:{}),legend:{orientation:'h',y:1.15}}),{responsive:true,displaylogo:false,locale:'fr'});
+ Plotly.react('chart',traces,plotLayout({height:360,hovermode:'x unified',margin:{l:65,r:active?80:20,t:24,b:46},xaxis:{type:'date',...QBudgetPlotlyFr.dateAxis,rangeslider:{visible:false}},yaxis:{title:'Solde bancaire (€)',tickformat:',.0f'},...(active?{yaxis2:{title:'Flux filtrés cumulés (€)',overlaying:'y',side:'right',showgrid:false,zeroline:true,tickformat:',.0f'}}:{}),legend:{orientation:'h',y:1.15}}),{responsive:true,displaylogo:false,locale:'fr'});
 }
 // Les catégories sont des dimensions sémantiques, sans impact sur les soldes.
 function selectedDonutCategory(){
@@ -359,7 +359,7 @@ function renderVisuals(){
   const monthly=new Map();
   for(const r of rows){const m=r.date.slice(0,7),v=monthly.get(m)||{income:0,expense:0};if(r.amount>=0)v.income+=r.amount;else v.expense+=-r.amount;monthly.set(m,v)}
   const months=[...monthly.keys()].sort();
-  Plotly.react('flowsChart',[{x:months,y:months.map(m=>monthly.get(m).income),name:'Recettes',type:'bar',marker:{color:'#12805c'}},{x:months,y:months.map(m=>-monthly.get(m).expense),name:'Dépenses',type:'bar',marker:{color:'#dc5e69'}}],plotLayout({height:340,barmode:'relative',xaxis:{title:'Mois'},yaxis:{title:'Flux (€)'},legend:{orientation:'h',y:1.17}}),{responsive:true,displaylogo:false,locale:'fr'});
+  Plotly.react('flowsChart',[{x:months,y:months.map(m=>monthly.get(m).income),name:'Recettes',type:'bar',marker:{color:'#12805c'}},{x:months,y:months.map(m=>-monthly.get(m).expense),name:'Dépenses',type:'bar',marker:{color:'#dc5e69'}}],plotLayout({height:340,barmode:'relative',xaxis:{title:'Mois',type:'date',hoverformat:'%B %Y',tickformat:'%b %Y',dtick:'M1'},yaxis:{title:'Flux (€)',tickformat:',.0f',hoverformat:',.2f'},legend:{orientation:'h',y:1.17}}),{responsive:true,displaylogo:false,locale:'fr'});
   return;
  }
  const analysis=QBudgetVisualSelect.analysisRows(model,{at,until,from:period.from,account:selected,filter:operationFilter()});
@@ -499,7 +499,7 @@ function renderTagCategories(){
   const field=(name,cls,val)=>{const label=document.createElement('label');label.className='field';label.textContent=name;const input=document.createElement('input');input.className=cls;input.value=val;label.append(input);row.append(label);return input};
   const name=field('Catégorie', 'tag-name',item.name),tags=field('Tags (virgules)', 'tag-values',item.tags.join(', '));
   const sourceLabel=document.createElement('label');sourceLabel.className='field';sourceLabel.textContent='Source';
-  const source=document.createElement('select');source.className='tag-source';source.add(new Option('Tags libres','tags'));source.add(new Option('Type existant','type'));source.value=item.source||'tags';sourceLabel.append(source);row.append(sourceLabel);
+  const source=document.createElement('select');source.className='tag-source';source.add(new Option('Tags libres','tags'));source.add(new Option('Périodicité (Récurrent / Ponctuel)','type'));source.value=item.source||'tags';sourceLabel.append(source);row.append(sourceLabel);
   const change=()=>{
    const next=categories.map(c=>({...c,tags:[...c.tags]}));
    next[i]={name:name.value.trim(),tags:tags.value.split(',').map(t=>t.trim()).filter(Boolean),source:source.value};
@@ -528,10 +528,10 @@ function renderLabelAssociationPreview(){
  try{rows=QBudgetEngine.labelAssociationPreview(model,labelAssociationDraft());$('saveLabelAssociation').disabled=false}
  catch(error){$('saveLabelAssociation').disabled=true;$('moreLabelAssociationPreview').hidden=true;$('labelAssociationPreviewSummary').textContent=$('labelAssociationTag').value||$('labelAssociationPatterns').value.trim()?error.message:'Choisis un tag et saisis les motifs pour voir les correspondances, sans modifier les opérations.';return}
  const floating=rows.filter(QBudgetEngine.isFloating).length;
- $('labelAssociationPreviewSummary').textContent=`${rows.length} opération(s) correspondante(s), tous comptes · ${floating} en attente · ${Math.min(rows.length,labelAssociationPreviewLimit)}/${rows.length} affichées. L’association s’appliquera aussi aux futurs imports.`;
+ $('labelAssociationPreviewSummary').textContent=`${rows.length} opération(s) correspondante(s), tous comptes · ${floating} à dater · ${Math.min(rows.length,labelAssociationPreviewLimit)}/${rows.length} affichées. L’association s’appliquera aussi aux futurs imports.`;
  for(const row of rows.slice(0,labelAssociationPreviewLimit)){
   const tr=document.createElement('tr');
-  for(const value of [row.date||'En attente',row.bank||'À attribuer',row.desc,amount(row.amount)]){const td=document.createElement('td');td.textContent=value;tr.append(td)}
+  for(const value of [row.date?tableDate(row.date):'À dater',row.bank||'À attribuer',row.desc,amount(row.amount)]){const td=document.createElement('td');td.textContent=value;tr.append(td)}
   body.append(tr);
  }
  $('moreLabelAssociationPreview').hidden=rows.length<=labelAssociationPreviewLimit;
@@ -593,6 +593,8 @@ $('excludeTransfersDonut').onchange=e=>{
 };
 
 const shortDate=new Intl.DateTimeFormat('fr-FR',{month:'short',day:'numeric',year:'numeric'});
+// Deux formats seulement : 01/09/2026 dans les tableaux et listes, « 1 sept. 2026 » dans les phrases.
+const tableDate=value=>QBudgetEngine.validDate(value)?value.split('-').reverse().join('/'):'—';
 const displayDate=value=>QBudgetEngine.validDate(value)?shortDate.format(asDate(value)):'—';
 function renderSummary(){
  const date=$('asof').value||today,end=$('horizon').value||addMonths(date,1);
@@ -683,7 +685,7 @@ $('applyMatchingTag').onclick=()=>{
  if(!matches.length||!tag)return;
  try{
   const values=QBudgetTags.parseTagList(tag);
-  if(!confirm(`Ajouter les tags « ${values.join(', ')} » aux ${matches.length} opération(s) enregistrée(s) correspondant à la recherche ?\nLes tags existants sont conservés. Les prévisions FORECAST ne seront pas modifiées.`))return;
+  if(!confirm(`Ajouter les tags « ${values.join(', ')} » aux ${matches.length} opération(s) enregistrée(s) correspondant à la recherche ?\nLes tags existants sont conservés. Les prévisions ne seront pas modifiées.`))return;
   const result=QBudgetTags.addTags(model,matches.map(r=>r.id),tag);
   save();clearBulkSelection();render();
   updateBulkStatus(`Tags « ${values.join(', ')} » : ${result.changed} opération(s) modifiée(s) / ${result.selected} correspondance(s) · ${result.alreadyPresent} avec tous ces tags déjà présents.`);
@@ -727,7 +729,7 @@ function renderRows(){
  const futureCount=rows.length-matchingSavedRows.length;
  $('searchPreview').textContent=filter.searchError
   ?filter.searchError
-  :`${matchingSavedRows.length} opération(s) enregistrée(s) correspondante(s) · ${futureCount} prévision(s) FORECAST en lecture seule. La liste ci-dessous constitue l’aperçu avant taggage.`;
+  :`${matchingSavedRows.length} opération(s) enregistrée(s) correspondante(s) · ${futureCount} prévision(s) en lecture seule. La liste ci-dessous constitue l’aperçu avant taggage.`;
  $('searchPreview').classList.toggle('filter-error',!!filter.searchError);
  updateMatchingTagButton();
  const mode=$('sort').value;
@@ -738,8 +740,8 @@ function renderRows(){
  updateBulkStatus();
  $('moreOperations').hidden=rows.length<=tableRowLimit;
  $('tableInfo').textContent=chartSelection
-  ?`${chartSelection.source} · ${rows.length} écriture(s) à l'origine de ${amount(chartSelection.total)} de dépenses · sélection sans effet sur les soldes`
-  :`${saved.length} écriture(s) datée(s) enregistrée(s) · ${forecastRows.length} échéance(s) FORECAST non enregistrée(s) · ${Math.min(rows.length,tableRowLimit)}/${rows.length} lignes affichées · ${at} → ${until} · tags et contrôles sous chaque opération`;
+  ?`${chartSelection.source} · ${rows.length} opération(s) à l'origine de ${amount(chartSelection.total)} de dépenses · sélection sans effet sur les soldes`
+  :`${saved.length} opération(s) datée(s) enregistrée(s) · ${forecastRows.length} prévision(s) calculée(s), non enregistrée(s) · ${Math.min(rows.length,tableRowLimit)}/${rows.length} lignes affichées · ${displayDate(at)} → ${displayDate(until)} · tags et contrôles sous chaque opération`;
  for(const r of rows.slice(0,tableRowLimit)){
   const n=r.forecast?{}:notes(r),tr=document.createElement('tr');
   tr.className='operation-main'+(r.forecast?' forecast-row':!selected&&(model.excludedAccounts||[]).includes(r.bank)?' excluded-row':'');
@@ -750,13 +752,13 @@ function renderRows(){
    check.onchange=()=>{if(check.checked)selectedRowIds.add(r.id);else selectedRowIds.delete(r.id);updateBulkStatus()};cell('').append(check);
   }
   if(r.manual){
-   const dt=document.createElement('input');dt.type='date';dt.value=r.date;dt.title='Effacer la date pour remettre en attente';
+   const dt=document.createElement('input');dt.type='date';dt.value=r.date;dt.title='Effacer la date pour remettre l’opération à dater';
    dt.addEventListener('change',()=>{if(dt.value&&dt.value!==(r.date||'')&&r.nature==='planned'&&dt.value<=($('asof').value||today)){alert('Pour une opération prévue, choisis une date après la consultation ou passe-la en « Réalisé » dans l’éditeur.');dt.value=r.date||'';return}r.date=dt.value||null;if(!dt.value)r.nature='planned';save();render()});cell('').append(dt);
-  }else cell(r.date);
+  }else cell(tableDate(r.date));
   cell(key(r));cell(r.desc);cell(amount(r.amount),'right '+(r.amount<0?'minus':'plus'));
   const origin=cell('');const badge=document.createElement('span');
   badge.className='status'+(r.forecast?' forecast-status':r.nature==='planned'?' planned-status':'');
-  badge.textContent=(r.forecast?'FORECAST · calculé':r.nature==='planned'?'PRÉVU · saisi':r.manual?'RÉALISÉ · manuel':'RÉEL · importé')+(!selected&&(model.excludedAccounts||[]).includes(r.bank)?' · HORS CUMUL':'');origin.append(badge);
+  badge.textContent=(r.forecast?'PRÉVISION · calculée':r.nature==='planned'?'PRÉVU · saisi':r.manual?'RÉALISÉ · manuel':'RÉALISÉ · importé')+(!selected&&(model.excludedAccounts||[]).includes(r.bank)?' · HORS CUMUL':'');origin.append(badge);
 
   // Une opération = deux lignes visuelles, mais une seule écriture dans le moteur.
   const detail=document.createElement('tr');detail.className='operation-detail'+(r.forecast?' forecast-row':!selected&&(model.excludedAccounts||[]).includes(r.bank)?' excluded-row':'');
@@ -787,7 +789,7 @@ function renderRows(){
    const automatic=QBudgetEngine.automaticTagsFor(model,r,context);
    if(automatic.length){const info=document.createElement('span');info.className='operation-detail-note';info.textContent='Associations : '+automatic.join(', ')+' · modifiables dans l’éditeur';controls.append(info)}
    const typ=document.createElement('select');for(const [value,label] of [['','Non défini'],['ponctuel','Ponctuel'],['recurrent','Récurrent']])typ.add(new Option(label,value));
-   typ.value=n.type||'';typ.addEventListener('change',()=>{if(typ.value==='recurrent')connectRule(r);else{update(r,{type:typ.value,ruleId:null});render()}});field('Type',typ);
+   typ.value=n.type||'';typ.addEventListener('change',()=>{if(typ.value==='recurrent')connectRule(r);else{update(r,{type:typ.value,ruleId:null});render()}});field('Périodicité',typ);
    const rule=document.createElement('button');rule.className='secondary';rule.type='button';const linked=model.rules[n.ruleId];rule.textContent=linked?linked.desc:'Lier / créer';rule.onclick=()=>connectRule(r);controls.append(rule);
    if(r.duplicate?.toLowerCase()==='oui'){
     const duplicate=document.createElement('span');duplicate.className='operation-duplicate';duplicate.textContent='Doublon potentiel';controls.append(duplicate);
@@ -806,7 +808,7 @@ function renderPending(){
  const rows=QBudgetEngine.pendingOperations(model,{account:selected,tags,mode:$('pendingTagMode').value,search:$('pendingSearch').value});
  $('pendingCount').textContent=all.length;
  const context=QBudgetEngine.createReadContext(model),body=$('pendingRows');body.replaceChildren();$('pendingEmpty').style.display=rows.length?'none':'block';
- $('pendingEmpty').textContent=all.length?'Aucun résultat pour ces filtres.':'Aucune opération en attente.';
+ $('pendingEmpty').textContent=all.length?'Aucun résultat pour ces filtres.':'Aucune opération à dater.';
  for(const r of rows){
    const tr=document.createElement('tr');const cell=()=>{const td=document.createElement('td');tr.append(td);return td};
    const acct=document.createElement('select');acct.add(new Option('À attribuer',''));for(const name of accounts())acct.add(new Option(name,name));acct.value=r.bank||'';acct.onchange=()=>{r.bank=acct.value;r.account=acct.value;save();render()};cell().append(acct);
@@ -815,7 +817,7 @@ function renderPending(){
    const tag=document.createElement('input');tag.className='tag';tag.value=QBudgetEngine.manualTagsFor(model,r).join(', ');tag.onchange=()=>{setTags(r,tag.value);renderPending()};const tagCell=cell();tagCell.append(tag);const automatic=QBudgetEngine.automaticTagsFor(model,r,context);if(automatic.length){const info=document.createElement('small');info.textContent='Associations : '+automatic.join(', ');tagCell.append(info)}
    const date=document.createElement('input');date.type='date';cell().append(date);
    const nature=document.createElement('select');nature.add(new Option('Prévu','planned'));nature.add(new Option('Réalisé','actual'));nature.value=r.nature==='actual'?'actual':'planned';cell().append(nature);
-   const actions=document.createElement('div');actions.className='queue-actions';const schedule=document.createElement('button');schedule.textContent='Dater';schedule.onclick=()=>{if(!date.value){alert('Choisis une date dans le calendrier.');return}if(!r.bank){alert('Attribue un compte pour dater cette opération.');return}if(nature.value==='planned'&&date.value<=($('asof').value||today)){alert('Pour une opération prévue, choisis une date après la consultation ; sinon sélectionne « Réalisé ».');return}r.date=date.value;r.nature=nature.value;save();render()};const del=document.createElement('button');del.className='warn';del.textContent='Supprimer';del.onclick=()=>{if(!confirm('Supprimer définitivement cette opération manuelle en attente ?'))return;model.rows=model.rows.filter(row=>row!==r);delete model.notes[r.id];save();render()};actions.append(schedule,del);cell().append(actions);body.append(tr);
+   const actions=document.createElement('div');actions.className='queue-actions';const schedule=document.createElement('button');schedule.textContent='Dater';schedule.onclick=()=>{if(!date.value){alert('Choisis une date dans le calendrier.');return}if(!r.bank){alert('Attribue un compte pour dater cette opération.');return}if(nature.value==='planned'&&date.value<=($('asof').value||today)){alert('Pour une opération prévue, choisis une date après la consultation ; sinon sélectionne « Réalisé ».');return}r.date=date.value;r.nature=nature.value;save();render()};const del=document.createElement('button');del.className='warn';del.textContent='Supprimer';del.onclick=()=>{if(!confirm('Supprimer définitivement cette opération manuelle à dater ?'))return;model.rows=model.rows.filter(row=>row!==r);delete model.notes[r.id];save();render()};actions.append(schedule,del);cell().append(actions);body.append(tr);
  }
 }
 // Ne jamais recalculer Plotly ni reconstruire les milliers de lignes d'une vue cachée.
@@ -886,7 +888,7 @@ function renderBankMatches(){
  ].filter(Boolean).join(' · ');
  if(!$('bankMatchesDetails').open||$('editorScreen').hidden)return;
  const host=$('bankMatchesList');host.replaceChildren();
- if(!pending.length&&!classificationCount){host.textContent='Aucun rapprochement en attente.';return}
+ if(!pending.length&&!classificationCount){host.textContent='Aucun rapprochement à traiter.';return}
  const describe=n=>[...(n.tags||[]),...(n.tag?String(n.tag).split(','):[])].filter((v,i,all)=>all.indexOf(v)===i).join(', ')||'aucun tag manuel';
  const issues=QBudgetEngine.pendingBankMatches(model);
  if(issues.length)renderBankMatchGroups(host,issues,describe);
@@ -1088,7 +1090,7 @@ $('sample').onclick=()=>{
   selected='';clearChartSelection();clearBulkSelection();followBankDate=true;horizonMode='month-end';
   model=QBudgetTags.normalizePersonalTag(model);
   save();render();
-  $('importStatus').textContent=`Démonstration fictive : ${rows.length} bancaires + ${model.rows.length-rows.length} manuelles (${model.rows.filter(QBudgetEngine.isFloating).length} flottantes), ${Object.keys(model.rules).length} récurrences · du 01/09 au 25/10/2026`;
+  $('importStatus').textContent=`Démonstration fictive : ${rows.length} bancaires + ${model.rows.length-rows.length} manuelles (${model.rows.filter(QBudgetEngine.isFloating).length} à dater), ${Object.keys(model.rules).length} récurrences · du 01/09 au 25/10/2026`;
  }catch(e){alert('Démo impossible : '+e.message)}
 };
 $('account').onchange=()=>{selected=$('account').value;clearChartSelection();clearBulkSelection();render()};
@@ -1154,7 +1156,7 @@ $('backupFile').onchange=async event=>{
   $('search').value='';$('typeFilter').value='';$('searchMode').value='text';sharedFilter.tags.clear();periodFromMode='12m';periodToMode='bank';
   clearNormalization('Sauvegarde restaurée. Tu peux importer de nouveaux relevés si nécessaire.');
   const persisted=save();showView('dashboard');showOrphanAnnotations();
-  $('importStatus').textContent=`Sauvegarde restaurée : ${bankCount} opérations bancaires et ${manualCount} manuelles, dont ${model.rows.filter(row=>row.manual&&QBudgetEngine.isFloating(row)).length} flottantes.`+(persisted?'':' Modifications en mémoire : exporte une sauvegarde avant de fermer la page.');
+  $('importStatus').textContent=`Sauvegarde restaurée : ${bankCount} opérations bancaires et ${manualCount} manuelles, dont ${model.rows.filter(row=>row.manual&&QBudgetEngine.isFloating(row)).length} à dater.`+(persisted?'':' Modifications en mémoire : exporte une sauvegarde avant de fermer la page.');
  }catch(error){alert('Restauration non effectuée : '+error.message)}
  finally{event.target.value=''}
 };
@@ -1192,7 +1194,7 @@ $('manualDate').value='';$('addManual').onclick=()=>{const account=$('manualAcco
  if(dt&&Object.values(model.rules).some(q=>q.account===key(r)&&normalizedLabel(q.desc)===normalizedLabel(r.desc)))connectRule(r)
 } ;for(const id of ['pendingSearch','pendingTags','pendingTagMode'])$(id).addEventListener('input',renderPending);// Petite API d'inspection en lecture seule pour DevTools (aucune mutation du modèle).
 const qbudget=Object.freeze({
- help(){const commands=['qbudget.test() — invariants sur les données courantes','qbudget.demo() — exemples fictifs Qonto / IK / notes de frais','qbudget.pending(["SASU","IK"]) — opérations en attente filtrées (ET)','qbudget.forecast("Qonto") — évolution du compte pro','qbudget.recurrences() — échéances calculées du tableau','qbudget.snapshot() — copie indépendante du modèle','qbudget.comptes() — comptes actifs / hors cumul','qbudget.impact() — impact financier des filtres actifs'];console.table(commands.map(cmd=>({commande:cmd})));return commands;},
+ help(){const commands=['qbudget.test() — invariants sur les données courantes','qbudget.demo() — exemples fictifs Qonto / IK / notes de frais','qbudget.pending(["SASU","IK"]) — opérations à dater filtrées (ET)','qbudget.forecast("Qonto") — évolution du compte pro','qbudget.recurrences() — échéances calculées du tableau','qbudget.snapshot() — copie indépendante du modèle','qbudget.comptes() — comptes actifs / hors cumul','qbudget.impact() — impact financier des filtres actifs'];console.table(commands.map(cmd=>({commande:cmd})));return commands;},
  impact(){const at=$('asof').value||today,until=$('horizon').value||addMonths(at,1);const startDate=$('chart').data?.[0]?.x?.[0]||at;const r=QBudgetEngine.filteredImpact(model,{at,until,account:selected,startDate,filter:operationFilter(),includeRecurrences:$('showForecastRows').checked});console.table({...r,history:undefined,projection:undefined});return r;},
  comptes(){const result=QBudgetEngine.accountNames(model).map(name=>({compte:name,cumul:!model.excludedAccounts.includes(name)?'inclus':'hors cumul'}));console.table(result);return result;},
  snapshot(){return structuredClone(model)},
