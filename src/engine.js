@@ -35,10 +35,17 @@ function mergeBankRows(model,items,resolve,info={}){
  const incoming=items.filter(isBank),incomingOther=items.filter(r=>!r.manual&&!isBank(r));
  const ignored=new Map();for(const k of model.importIgnored||[])ignored.set(k,(ignored.get(k)||0)+1);
  const oldByKey=new Map();for(const r of oldBank){const k=identity.key(r);if(!oldByKey.has(k))oldByKey.set(k,[]);oldByKey.get(k).push(r)}
- const recognized=new Set(),unmatched=[];let skipped=0;
+ // Opérations enregistrées par une ancienne version, sans compte source : reconnues sans le compte ;
+ // la nouvelle ligne les remplace et reconcile y déplace leurs annotations (migration existante).
+ const withoutAccount=k=>{const v=JSON.parse(k);v.splice(1,1);return JSON.stringify(v)};
+ const legacyBySignature=new Map();for(const r of oldBank)if(r.sourceAccount===undefined){const s=withoutAccount(identity.key(r));if(!legacyBySignature.has(s))legacyBySignature.set(s,[]);legacyBySignature.get(s).push(r)}
+ const recognized=new Set(),unmatched=[],legacyNew=[],legacyReplaced=new Set();let skipped=0;
+ const take=list=>{while(list?.length){const r=list.shift();if(!recognized.has(r.id))return r}return null};
  for(const r of incoming){
-  const k=identity.key(r),same=oldByKey.get(k);
-  if(same?.length){recognized.add(same.shift().id);continue}
+  const k=identity.key(r),same=take(oldByKey.get(k));
+  if(same){recognized.add(same.id);continue}
+  const legacy=take(legacyBySignature.get(withoutAccount(k)));
+  if(legacy){recognized.add(legacy.id);legacyReplaced.add(legacy.id);legacyNew.push(r);continue}
   if(ignored.get(k)>0){ignored.set(k,ignored.get(k)-1);skipped++;continue}
   unmatched.push({...r,appendedByImport:true});
  }
@@ -49,7 +56,7 @@ function mergeBankRows(model,items,resolve,info={}){
   if(typeof resolve==='function')return resolve(issue);
   const error=Error(issue.message+' — résoudre dans l’interface.');error.code='BANK_IDENTITY_AMBIGUOUS';error.issue=issue;throw error;
  };
- const merged=reimportBankRows(model,[...oldBank,...oldOther,...unmatched,...incomingOther],wrapped);
+ const merged=reimportBankRows(model,[...oldBank.filter(r=>!legacyReplaced.has(r.id)),...oldOther,...legacyNew,...unmatched,...incomingOther],wrapped);
  const added=[];
  merged.rows=merged.rows.map(r=>{if(!r.appendedByImport)return r;const {appendedByImport,...clean}=r;added.push(clean);return clean});
  // Fenêtre couverte par le fichier, par compte.
@@ -498,5 +505,5 @@ function check(model){const errors=[],warnings=[];
  if(orphanCount)warnings.push(orphanCount+' annotation(s) sans opération chargée : conservées, rattachement possible dans l’éditeur');
  return {ok:errors.length===0,errors,warnings};
 }
-return {version:'0.23.1',validDate,addMonths,createReadContext,currencyDiagnostics,compileSearch,readCsv,mergeAnnotations,reimportBankRows,mergeBankRows,resolveImportReview,reassignAnnotation,pendingBankMatches,resolveBankMatch,safeBankMatchChoice,resolveSafeBankMatches,tagCategories,tagsByCategory,organizedTags,expenseBreakdown,expenseCategoryTotals,validateTagCategories,validateLabelAssociations,automaticTagsFor,manualTagsFor,labelAssociationPreview,knownTags,isFloating,accountNames,cashAccountNames,includedAccountNames,excludedAccountNames,tagsFor,rowHasTag,tagMatcher,matchesTagStates,operationMatchesFilter,hasOperationFilter,filteredImpact,pendingOperations,balanceAt,totalBalance,shiftDate,recurrenceEvents,forecast,check,auditOperations,auditCsv,recurrencePreview};
+return {version:'0.23.2',validDate,addMonths,createReadContext,currencyDiagnostics,compileSearch,readCsv,mergeAnnotations,reimportBankRows,mergeBankRows,resolveImportReview,reassignAnnotation,pendingBankMatches,resolveBankMatch,safeBankMatchChoice,resolveSafeBankMatches,tagCategories,tagsByCategory,organizedTags,expenseBreakdown,expenseCategoryTotals,validateTagCategories,validateLabelAssociations,automaticTagsFor,manualTagsFor,labelAssociationPreview,knownTags,isFloating,accountNames,cashAccountNames,includedAccountNames,excludedAccountNames,tagsFor,rowHasTag,tagMatcher,matchesTagStates,operationMatchesFilter,hasOperationFilter,filteredImpact,pendingOperations,balanceAt,totalBalance,shiftDate,recurrenceEvents,forecast,check,auditOperations,auditCsv,recurrencePreview};
 });

@@ -1,3 +1,9 @@
+# qbudget V0.23.2 — Anciennes opérations reconnues à l’import
+
+- Correction de la 0.23.1 : une opération enregistrée par une version ancienne (sans compte source) n’était pas reconnue au réimport et apparaissait en double, sans ses tags. Elle est maintenant reconnue par date, libellé et montant ; la ligne du nouveau relevé reprend ses tags et sa récurrence.
+- Vérifié : réimporter un relevé brut normalisé (BoursoBank, BPS, Revolut) n’ajoute rien. Importer la démo mois par mois (septembre puis octobre) ne produit aucun doublon à examiner.
+- Documentation : import en ajout dans le README et le guide des rapprochements ; le CLI et le REPL gardent le remplacement.
+
 # qbudget V0.23.1 — Importer sans effacer
 
 - Correction : importer un relevé remplaçait toutes les opérations bancaires ; importer un deuxième compte effaçait le premier. Un relevé **s’ajoute** désormais.

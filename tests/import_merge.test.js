@@ -89,3 +89,20 @@ test('sauvegarde complète : historique, doublons à examiner et opérations éc
  assert.deepEqual(restored.importLog,m.importLog);assert.deepEqual(restored.importReviews,m.importReviews);assert.deepEqual(restored.importIgnored,m.importIgnored);
  assert.equal(restored.annotationExtras.importLog,undefined);
 });
+test('opérations enregistrées par une ancienne version (sans compte source) : reconnues, tags conservés',()=>{
+ const legacy={...empty(),rows:[{id:'old-a|0',bank:'BPS',account:'BPS',date:'2026-10-01',desc:'Courses',amount:-25,currency:'EUR'},{id:'old-b|0',bank:'BPS',account:'BPS',date:'2026-09-01',desc:'Loyer',amount:-700,currency:'EUR'}],notes:{'old-a|0':{tags:['ancien'],ruleId:'r'}}};
+ const r=merge(legacy,'2026-10-01;BPS;Courant;Courses;-25,00;EUR;;','2026-10-03;BPS;Courant;Pain;-2,00;EUR;;');
+ assert.equal(r.model.rows.length,3);assert.equal(r.log.added.length,1);assert.equal(r.log.recognized,1);
+ const courses=r.model.rows.find(x=>x.desc==='Courses');
+ assert.equal(courses.sourceAccount,'Courant');assert.deepEqual(r.model.notes[courses.id],{tags:['ancien'],ruleId:'r'});
+ assert.ok(r.model.rows.some(x=>x.desc==='Loyer'),'les anciennes opérations hors du fichier restent');
+ assert.equal(r.model.importReviews.length,0);
+});
+test('réimport d’un relevé brut normalisé : rien d’ajouté',async()=>{
+ const fs=require('node:fs'),path=require('node:path'),n=require('../src/normalize.js');require('../src/bank-config.js');
+ for(const f of ['bourso_exemple.csv','bps_exemple.csv','revolut_exemple.csv']){
+  const res=await n.normalizeFiles([{name:f,content:fs.readFileSync(path.join(__dirname,'fixtures',f))}],globalThis.QBudgetBankConfig);
+  const first=e.mergeBankRows(empty(),e.readCsv(res.csv),()=> 'defer').model,again=e.mergeBankRows(first,e.readCsv(res.csv),()=> 'defer');
+  assert.equal(again.log.added.length,0,f);assert.equal(again.model.importReviews.length,0,f);assert.deepEqual(again.model.rows,first.rows,f);
+ }
+});

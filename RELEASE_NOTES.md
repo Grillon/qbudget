@@ -2,6 +2,10 @@
 
 Le [README](README.md) décrit l’utilisation actuelle. Le [CHANGELOG](CHANGELOG.md) conserve le détail historique.
 
+## 0.23.2 — Anciennes opérations reconnues
+
+Les opérations importées avec une version plus ancienne de qbudget sont reconnues au réimport, avec leurs tags, au lieu d’apparaître en double.
+
 ## 0.23.1 — Importer sans effacer
 
 Importer un relevé ne supprime plus les autres : il s’ajoute. Les lignes déjà connues sont reconnues avec leurs tags. Les doublons possibles se tranchent dans Classer › Rapprochements, en comparatif gauche / droite (garder l’une, l’autre ou les deux, tags reportés au choix). Un historique des imports garde la trace de chaque fichier importé.

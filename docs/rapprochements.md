@@ -22,7 +22,7 @@ Les lignes importées restent comptées normalement dans les calculs financiers.
 
 La liste et les décisions sont conservées dans le navigateur et dans **Exporter annotations et saisies**, avec le registre d’identités. Un rechargement de page ne redemande pas de choix. Des lignes à nouveau indiscernables dans un autre relevé peuvent produire un nouveau dossier : l’ordre du CSV ne sert jamais à décider quels tags reprendre.
 
-Un import partiel conserve les annotations des opérations absentes. Les dossiers provisoires absents et sans annotation sont remplacés par ceux du nouvel import, pour éviter une accumulation de dossiers inutiles. Un dossier absent contenant des annotations manuelles reste consultable et est signalé comme tel.
+Depuis 0.23.1, un import s’ajoute aux opérations déjà présentes : les lignes identiques sont reconnues, les doublons possibles (même compte, même montant, à 3 jours près) et les opérations absentes du nouveau relevé arrivent dans **Doublons à examiner**, au-dessus des rapprochements d’identité. Les ambiguïtés d’identité décrites ici concernent surtout le mode « remplace toutes les opérations bancaires ». Un import partiel conserve les annotations des opérations absentes. Les dossiers provisoires absents et sans annotation sont remplacés par ceux du nouvel import, pour éviter une accumulation de dossiers inutiles. Un dossier absent contenant des annotations manuelles reste consultable et est signalé comme tel.
 
 Le CLI garde son comportement strict lorsqu’un CSV ambigu ne permet pas de retrouver ses identités. Les lignes CSV invalides et les conflits structurels restent des erreurs d’import.
 
