@@ -11,6 +11,7 @@ Une série est proposée quand :
 - elles sont de même sens (un remboursement ne se mélange pas avec un débit) ;
 - elles reviennent **chaque mois** ou **chaque trimestre**, à **3 jours près** de l’échéance précédente (week-ends, 31 du mois) ;
 - il y en a **au moins 3** ;
+- elles expliquent **presque toutes** les opérations de ce libellé : un commerce fréquenté souvent (café, supermarché, pharmacie) forme des séries par hasard. Si un libellé donne plus de deux séries (deux paiements jumeaux au plus), ou si ses séries couvrent moins de 80 % de ses opérations sur la même période, rien n’est proposé ;
 - la série est **toujours en cours** : si une échéance attendue manque dans les relevés importés depuis, l’abonnement est considéré comme arrêté et n’est pas proposé.
 
 Sont ignorées : les opérations déjà liées à une récurrence, les saisies manuelles, les opérations prévues ou à dater, les devises autres que l’euro et les transferts intercomptes (tag `transfert_intercomptes`). Le mensuel est cherché avant le trimestriel. Deux paiements identiques chaque mois donnent deux propositions jumelles, jamais fusionnées.
@@ -24,7 +25,7 @@ Sont ignorées : les opérations déjà liées à une récurrence, les saisies m
 ## Décisions
 
 - **Créer la récurrence** : la règle est créée (fréquence détectée, dernière occurrence comme date de référence), les opérations de la série passent en « Récurrent » et lui sont liées, la prévision apparaît.
-- **Rattacher** : pour une récurrence qui existe déjà (créée à la main ou par la détection), les opérations non liées qui tombent sur ses échéances (à 3 jours près) lui sont rattachées. Une règle à montant fixe prend alors le montant de la plus récente, comme un rattachement manuel.
+- **Rattacher** : pour une récurrence qui existe déjà (créée à la main ou par la détection, reconnue par son libellé ou par celui des opérations qui lui sont déjà liées, même si son nom diffère), les opérations non liées qui tombent sur ses échéances (à 3 jours près) lui sont rattachées. Une règle à montant fixe prend alors le montant de la plus récente, comme un rattachement manuel.
 - **Ignorer** : la proposition ne revient plus. Elle est listée dans **Récurrences écartées** et peut être **rétablie**. Cette liste est enregistrée dans la sauvegarde (`recurrenceIgnored`).
 
 ## Anciennes sauvegardes (0.20.5 – 0.20.7)

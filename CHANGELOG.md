@@ -1,3 +1,10 @@
+# qbudget V0.25.1 — Détection des récurrences : commerces fréquents écartés
+
+- Un libellé fréquent (café, supermarché, pharmacie, boulangerie) formait des séries « mensuelles » par hasard : sur 18 mois de données simulées, des dizaines de fausses propositions. Désormais, un libellé n’est proposé que si ses séries expliquent au moins 80 % de ses opérations sur la période, et s’il ne donne pas plus de deux séries (deux paiements jumeaux au plus). Vérifié sur 8 jeux simulés : seuls l’abonnement, l’électricité et les tickets jumeaux restent.
+- Une récurrence dont le nom diffère du libellé bancaire (« Netflix » / « CB NETFLIX.COM ») est reconnue par les opérations qui lui sont déjà liées : ses nouvelles occurrences sont proposées au rattachement, plus jamais en deuxième récurrence (prévision doublée).
+- REPL : `rules` affiche le montant moyen en vigueur des règles en moyenne.
+- 2 nouveaux tests unitaires (18 mois avec commerces fréquents, règle renommée).
+
 # qbudget V0.25.0 — Détection des récurrences à la demande
 
 - **Classer › Rapprochements › Récurrences › Lancer la détection** : propose les séries mensuelles ou trimestrielles d’au moins 3 occurrences (même compte, même sens, même libellé sans les mots contenant des chiffres, à 3 jours près), toujours en cours. Ignorées : opérations déjà liées, saisies manuelles, prévues, à dater, autres devises, transferts intercomptes. Jumelles jamais fusionnées ; mensuel avant trimestriel.

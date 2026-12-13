@@ -1,6 +1,6 @@
 # Évolutions de qbudget depuis la 0.20.0
 
-Ce document résume ce qui a changé entre la **0.20.0** et la **0.25.0**, regroupé par usage. Le détail technique de chaque version se trouve dans le [CHANGELOG](../CHANGELOG.md).
+Ce document résume ce qui a changé entre la **0.20.0** et la **0.25.1**, regroupé par usage. Le détail technique de chaque version se trouve dans le [CHANGELOG](../CHANGELOG.md).
 
 ## En bref
 
@@ -43,7 +43,7 @@ Ce document résume ce qui a changé entre la **0.20.0** et la **0.25.0**, regro
 | 0.20.5 – 0.20.7 | Une détection automatique des périodicités a été essayée puis **abandonnée**. Les récurrences restent créées à la main ; les règles existantes sont conservées. |
 | 0.22.1 | On peut de nouveau **lier une opération existante à une récurrence** depuis le journal (« ＋ Créer une récurrence… ») et en créer une depuis Réglages. |
 | 0.22.3 | Les **prévisions en jaune** sont de retour dans le journal et dans Opérations filtrées. |
-| 0.25.0 | **Détection des récurrences relancée, à la demande** : Classer › Rapprochements › *Lancer la détection*. Même compte, même libellé (sans dates ni références), à 3 jours près, au moins 3 fois, mensuel ou trimestriel, série toujours en cours. Montant variable : prévision en moyenne des 3 dernières. Nouvelles occurrences proposées au rattachement. *Créer / Ignorer / Rétablir*. |
+| 0.25.0 | **Détection des récurrences relancée, à la demande** : Classer › Rapprochements › *Lancer la détection*. Même compte, même libellé (sans dates ni références), à 3 jours près, au moins 3 fois, mensuel ou trimestriel, série toujours en cours. Montant variable : prévision en moyenne des 3 dernières. Nouvelles occurrences proposées au rattachement. *Créer / Ignorer / Rétablir*. 0.25.1 : commerces fréquents écartés (plus de deux séries ou moins de 80 % des opérations expliquées). |
 | 0.22.4 | **Deux paiements identiques le même jour** (par exemple deux virements) donnent deux récurrences, donc deux prévisions par mois. Un choix explicite remplace la question « OK / Annuler ». |
 | 0.22.5 | **Prochaines échéances** : toutes les échéances s’affichent dans une liste qui défile. |
 | 0.23.0 | La courbe du Pilotage va de **Du à Au**, avec un trait **« Date bancaire »**. « Solde en fin de période » remplace la projection. |
@@ -81,7 +81,7 @@ Ce document résume ce qui a changé entre la **0.20.0** et la **0.25.0**, regro
 
 ## Prochaines pistes
 
-Prochaine étape décidée : **0.25.1**, tags devinés par les associations à confirmer dans Rapprochements. Points connus, non planifiés :
+Prochaine étape décidée : **0.25.2**, tags devinés par les associations à confirmer dans Rapprochements. Points connus, non planifiés :
 - appariement manuel des virements jumeaux dans la détection des transferts ;
 - prévisualisation des périodes antérieures au premier import ;
 - import en ajout pour le CLI et le REPL (ils remplacent encore).

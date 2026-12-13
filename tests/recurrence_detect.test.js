@@ -111,3 +111,27 @@ test('règles sans mode moyenne : prévisions inchangées ; une simulation de mo
  assert.equal(e.recurrenceEvents(m,'2026-10-25','2026-11-30','BPS')[0].amount,-90);
  assert.equal(e.forecast(m,'2026-10-25','2026-11-30','BPS',{rules:{a:{amount:-10}}}).events[0].amount,-10);
 });
+test('18 mois avec commerces fréquents (café, supermarché, pharmacie, boulangerie) : seuls les vrais paiements réguliers sont proposés',()=>{
+ for(const start of [7,42,2024]){
+  let seed=start;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+  const rows=[],iso=t=>new Date(t).toISOString().slice(0,10);
+  for(let t=Date.parse('2025-06-01');t<=Date.parse('2026-11-30');t+=86400000){
+   const d=iso(t),dm=d.slice(8)+'/'+d.slice(5,7);
+   if(new Date(t).getUTCDay()===6||rnd()<0.08)rows.push(row(d,'CB CARREFOUR '+dm,-Math.round(3000+rnd()*9000)/100));
+   if(rnd()<0.75)rows.push(row(d,'CB CAFE DU COIN '+dm,-Math.round(200+rnd()*400)/100));
+   if(rnd()<0.07)rows.push(row(d,'CB PHARMACIE '+dm,-Math.round(500+rnd()*3000)/100));
+   if(rnd()<0.12)rows.push(row(d,'CB BOULANGERIE '+dm,-Math.round(100+rnd()*800)/100));
+  }
+  for(let k=0;k<18;k++){const ym=iso(Date.UTC(2025,5+k,1)).slice(0,8);
+   rows.push(row(ym+'10','CB NETFLIX.COM '+k,-15.99),row(ym+'12','PRLV EDF REF '+(1000+k),-Math.round(6000+rnd()*4000)/100),row(ym+'01','Ticket métro',-2.5),row(ym+'01','Ticket métro',-2.5));}
+  const found=detect(model(rows)).proposals.map(p=>rec.labelKey(p.desc)).sort();
+  assert.deepEqual(found,['cb netflix.com','prlv edf ref','ticket métro','ticket métro'],'graine '+start);
+ }
+});
+test('règle au nom différent du libellé bancaire : les nouvelles opérations vont au rattachement, pas à une deuxième récurrence',()=>{
+ const m=model([row('2026-07-10','CB NETFLIX.COM',-15.99),row('2026-08-10','CB NETFLIX.COM',-15.99),row('2026-09-10','CB NETFLIX.COM',-15.99),row('2026-10-10','CB NETFLIX.COM',-15.99)]);
+ m.rules.nf={id:'nf',account:'BPS',desc:'Netflix',amount:-15.99,frequency:'mensuel',anchor:'2026-07-10',end:''};
+ m.notes[m.rows[0].id]={ruleId:'nf',type:'recurrent'};
+ const {proposals,attachments}=detect(m);
+ assert.equal(proposals.length,0);assert.equal(attachments.length,1);assert.equal(attachments[0].ruleId,'nf');assert.equal(attachments[0].evidence.length,3);
+});

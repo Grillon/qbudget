@@ -6,7 +6,7 @@
  root.QBudgetRecurrences=api;
 })(typeof globalThis!=='undefined'?globalThis:this,function(root){
  'use strict';
- const version='0.25.0';
+ const version='0.25.1';
  const engine=()=>root.QBudgetEngine||(typeof require==='function'?require('./engine.js'):null);
  const validFrequency=f=>['ponctuel','quotidien','hebdomadaire','mensuel','trimestriel','semestriel','annuel'].includes(f);
  const validDate=s=>engine().validDate(s);
@@ -73,10 +73,19 @@
   }
   const proposals=[],attachments=[];
   const rules=Object.values(model.rules||{});
+  // Une règle peut porter un autre nom que le libellé bancaire (« Netflix » / « CB NETFLIX.COM ») :
+  // les opérations déjà liées indiquent aussi à quelle règle appartient un libellé.
+  const ruleByLinkedLabel=new Map();
+  for(const row of model.rows||[]){
+   const id=linkedRule(model,row);if(!id||!model.rules?.[id])continue;
+   const key=JSON.stringify([row.bank,labelKey(row.desc),Math.sign(Number(row.amount))]);
+   if(!ruleByLinkedLabel.has(key))ruleByLinkedLabel.set(key,new Set());ruleByLinkedLabel.get(key).add(id);
+  }
   for(const [key,rows] of groups){
    rows.sort((a,b)=>a.date.localeCompare(b.date)||String(a.id).localeCompare(String(b.id)));
    const [bank,,label,sign]=JSON.parse(key);
-   const matching=rules.filter(rule=>rule.account===bank&&Math.sign(Number(rule.amount))===sign&&labelKey(rule.desc)===label);
+   const byName=rules.filter(rule=>rule.account===bank&&Math.sign(Number(rule.amount))===sign&&labelKey(rule.desc)===label);
+   const matching=[...new Set([...byName,...[...(ruleByLinkedLabel.get(JSON.stringify([bank,label,sign]))||[])].map(id=>model.rules[id])])];
    if(matching.length){
     // Une récurrence existe déjà : proposer de lui rattacher les opérations tombant sur ses échéances.
     if(matching.length!==1)continue;
@@ -90,7 +99,7 @@
     if(found.length)attachments.push({key:'attach|'+rule.id,kind:'attach',ruleId:rule.id,account:bank,desc:rule.desc,frequency:rule.frequency||'mensuel',amountMode:rule.amountMode||'',evidence:found.map(evidence)});
     continue;
    }
-   const used=new Set(),found=[];
+   const used=new Set(),chains=[];
    for(const frequency of FREQUENCIES){
     for(const start of rows){
      if(used.has(start.id))continue;
@@ -106,12 +115,20 @@
      }
      if(chain.length<MIN_OCCURRENCES)continue;
      for(const row of chain)used.add(row.id);
-     // Série arrêtée : une échéance attendue manque dans les relevés importés depuis.
-     const last=chain[chain.length-1],due=engine().shiftDate(last.date,frequency,1);
-     if((latest.get(bank)||'')>addDays(due,TOLERANCE))continue;
-     found.push({frequency,chain});
+     chains.push({frequency,chain});
     }
    }
+   if(!chains.length)continue;
+   // Commerce fréquent (café, supermarché, pharmacie) : des séries se forment par hasard.
+   // Un vrai paiement régulier explique presque toutes les opérations de son libellé ;
+   // plus de deux séries (deux jumelles au plus) ou moins de 80 % d'opérations expliquées : rien n'est proposé.
+   const dates=chains.flatMap(c=>c.chain.map(r=>r.date)).sort(),span=rows.filter(r=>r.date>=dates[0]&&r.date<=dates[dates.length-1]).length;
+   if(chains.length>2||used.size<0.8*span)continue;
+   const found=chains.filter(({frequency,chain})=>{
+    // Série arrêtée : une échéance attendue manque dans les relevés importés depuis.
+    const due=engine().shiftDate(chain[chain.length-1].date,frequency,1);
+    return (latest.get(bank)||'')<=addDays(due,TOLERANCE);
+   });
    found.sort((a,b)=>a.chain[a.chain.length-1].date.slice(8).localeCompare(b.chain[b.chain.length-1].date.slice(8)));
    found.forEach(({frequency,chain},index)=>{
     const id=key+'|'+frequency+'|'+index,last=chain[chain.length-1];
