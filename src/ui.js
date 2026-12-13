@@ -1,6 +1,6 @@
 // Interface navigateur, comportement et disposition.
 'use strict';
-const UI_VERSION='0.22.3';
+const UI_VERSION='0.22.4';
 globalThis.QBudgetUI=Object.freeze({version:UI_VERSION});
 const $=id=>document.getElementById(id),KEY='qbudget-mvp-1',LAYOUT_KEY='qbudget-layout-v1';
 $('appVersion').textContent='V'+QBudgetVersion.version;document.title='qbudget V'+QBudgetVersion.version+' — tableau de bord & éditeur';let model={rows:[],notes:{},references:{},rules:{},accounts:[],excludedAccounts:[],labelAssociations:[],tagCategories:QBudgetTags.defaults(),donutCategory:'',sunburstDepth:2,hierarchyView:'sunburst',excludeTransfersFromCharts:true,tagDefaultsVersion:QBudgetTags.defaultsVersion};let selected='';const selectedRowIds=new Set();let displayedEditableIds=[];let tableRowLimit=150;let editorApi=null;let chartSelection=null;let breakdownSnapshot=null;const currencyFormatter=new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}),decimalFormatter=new Intl.NumberFormat('fr-FR');const amount=n=>currencyFormatter.format(n);const numeric=v=>{const x=String(v??'').trim().replace(/\s/g,'').replace(',','.');return x===''?null:Number.isFinite(Number(x))?Number(x):null};const dateStr=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;const asDate=s=>new Date(s+'T12:00:00');const today=dateStr(new Date());$('asof').value=today;
@@ -107,25 +107,42 @@ function connectRule(r){
   if(current){alert('Cette opération est déjà liée à la récurrence « '+current.desc+' ».');return}
   if(QBudgetEngine.isFloating(r)){alert('Attribue une date avant de créer une récurrence.');return}
   const matches=Object.values(model.rules).filter(q=>q.account===key(r)&&normalizedLabel(q.desc)===normalizedLabel(r.desc));
-  if(matches.length){
-    // Le libellé est la clé fonctionnelle; on ne propose jamais une autre récurrence au libellé différent.
-    const choice=matches.length===1?matches[0]:matches.reduce((a,b)=>(a.anchor||a.start)>=(b.anchor||b.start)?a:b);
-    if(confirm('La récurrence « '+choice.desc+' » existe déjà sur '+key(r)+'.\nRattacher cette opération à la même récurrence ?\n\nAnnuler = créer une nouvelle récurrence avec le même libellé.')){
-      if(r.date>=(choice.anchor||choice.start)){choice.anchor=r.date;choice.amount=r.amount}
-      model.notes[r.id]={...n,type:'recurrent',ruleId:choice.id};save();render();return;
-    }
-  }
-  const dialog=$('ruleDialog');
-  $('ruleDialogDescription').textContent='« '+r.desc+' » · '+key(r);
-  $('newRuleFrequency').value='mensuel';
-  dialog.onclose=()=>{
+  // Une récurrence ne tombe qu'une fois par jour : une règle déjà liée à une opération de cette date ne peut pas reprendre celle-ci.
+  const taken=QBudgetEditor.rulesTakenOn(model,r.date,r.id),free=matches.filter(q=>!taken.has(q.id));
+  const attach=rule=>{
+   if(r.date>=(rule.anchor||rule.start)){rule.anchor=r.date;rule.amount=r.amount}
+   model.notes[r.id]={...notes(r),type:'recurrent',ruleId:rule.id};save();render();
+  };
+  const create=(note='',frequency='mensuel')=>{
+   const dialog=$('ruleDialog');
+   $('ruleDialogDescription').textContent='« '+r.desc+' » · '+key(r)+' · '+amount(r.amount);
+   $('ruleDialogNote').textContent=note;$('ruleDialogNote').hidden=!note;
+   $('newRuleFrequency').value=frequency;
+   dialog.onclose=()=>{
     if(dialog.returnValue!=='confirm')return;
     const f=$('newRuleFrequency').value;
     if(!['quotidien','hebdomadaire','mensuel','trimestriel','semestriel','annuel'].includes(f))return;
     const id=uid();model.rules[id]={id,account:key(r),desc:r.desc,amount:r.amount,frequency:f,start:r.date,anchor:r.date,end:''};
     model.notes[r.id]={...notes(r),type:'recurrent',ruleId:id};save();render();
+   };
+   dialog.returnValue='';dialog.showModal();
   };
-  dialog.showModal();
+  if(!matches.length){create();return}
+  if(!free.length){
+   const twin=matches[0];
+   create(`Une récurrence « ${twin.desc} » a déjà une opération le ${displayDate(r.date)} : ce deuxième paiement identique aura sa propre récurrence.`,twin.frequency||'mensuel');
+   return;
+  }
+  // Choix explicite : rattacher à une récurrence existante ou en créer une de plus.
+  const dialog=$('ruleChoiceDialog'),host=$('ruleChoiceOptions');host.replaceChildren();
+  $('ruleChoiceText').textContent=`« ${r.desc} » · ${key(r)} · ${displayDate(r.date)} · ${amount(r.amount)}. Est-ce le même paiement qu’une récurrence existante, ou un paiement de plus ?`;
+  const option=(title,detail,action)=>{const b=document.createElement('button');b.type='button';b.className='secondary';b.append(title);const small=document.createElement('small');small.textContent=detail;b.append(small);b.onclick=()=>{dialog.close();action()};host.append(b)};
+  // Des récurrences jumelles (même libellé, même jour, mêmes liens) sont interchangeables : un seul bouton.
+  const byLabel=new Map();for(const rule of free){const label=QBudgetEditor.ruleLabel(model,rule);if(!byLabel.has(label))byLabel.set(label,[]);byLabel.get(label).push(rule)}
+  for(const [label,rules] of byLabel)option('C’est le même paiement : rattacher',label+(rules.length>1?` (${rules.length} récurrences identiques)`:''),()=>attach(rules[0]));
+  option('C’est un paiement de plus : nouvelle récurrence',matches.length-free.length?'Une récurrence de ce libellé a déjà une opération ce jour-là.':'Une récurrence de plus, avec le même libellé, sera créée.',()=>create('',free[0].frequency||'mensuel'));
+  $('ruleChoiceCancel').onclick=()=>dialog.close();
+  dialog.showModal();$('ruleChoiceCancel').focus();// aucun choix par défaut : Entrée ne rattache pas
 }
 function renderRuleForm(){const select=$('newRuleAccount'),current=select.value||selected;select.replaceChildren();for(const name of QBudgetEngine.accountNames(model))select.add(new Option(name,name));if(current&&[...select.options].some(o=>o.value===current))select.value=current;$('addRule').disabled=!select.options.length}
 function addRuleFromForm(){

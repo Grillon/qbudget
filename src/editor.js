@@ -5,7 +5,7 @@
  root.QBudgetEditor=api;
 })(typeof globalThis!=='undefined'?globalThis:this,function(root){
  'use strict';
- const version='0.22.3';
+ const version='0.22.4';
  const NEW_RULE='__new_rule__';
  const lower=x=>String(x??'').toLocaleLowerCase('fr');
  const commaTags=text=>[...new Map(String(text||'').split(',').map(t=>t.trim()).filter(Boolean).map(t=>[lower(t),t])).values()];
@@ -144,6 +144,21 @@
   return values.map(v=>v.item);
  }
 
+ // Règles reconnaissables : deux récurrences de même libellé se distinguent par leur jour et leurs opérations liées.
+ const MONTHS=['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
+ const WEEKDAYS=['dimanche','lundi','mardi','mercredi','jeudi','vendredi','samedi'];
+ function ruleLabel(model,rule){
+  const anchor=rule.anchor||rule.start||'',[y,m,d]=anchor.split('-').map(Number),frequency=rule.frequency||'mensuel';
+  const when=!d?frequency:frequency==='quotidien'?'quotidien':frequency==='hebdomadaire'?'hebdomadaire, le '+WEEKDAYS[new Date(Date.UTC(y,m-1,d)).getUTCDay()]:frequency==='annuel'?'annuel, le '+d+' '+MONTHS[m-1]:frequency+', le '+d;
+  const linked=(model.rows||[]).filter(r=>model.notes?.[r.id]?.ruleId===rule.id).length;
+  return `${rule.desc||'Sans libellé'} · ${rule.account||'Sans compte'} · ${when} · ${linked} opération(s) liée(s)`;
+ }
+ // Une récurrence ne tombe qu'une fois par jour : une règle déjà liée à une autre opération à cette date est « prise ».
+ function rulesTakenOn(model,date,exceptId=''){
+  const taken=new Set();if(!date)return taken;
+  for(const r of model.rows||[])if(r.id!==exceptId&&r.date===date){const id=model.notes?.[r.id]?.ruleId;if(id&&model.rules?.[id])taken.add(id)}
+  return taken;
+ }
  // forecast : prévisions calculées (lecture seule), jamais enregistrées dans le modèle.
  function itemList(model,forecast=[]){
   const list=[];
@@ -221,12 +236,14 @@
      if(automatic.length)form.append(elt('p','Tags par association : '+automatic.join(', ')+'. Pour les modifier, utilise « Associations de libellés ».','mutednote'));
     }
     const type=field(form,'Périodicité',n.type||'','select',{items:[['','Non définie'],['ponctuel','Ponctuel'],['recurrent','Récurrent']]});
-    const choices=[['','Aucune règle'],...Object.entries(model.rules||{}).map(([id,r])=>[id,(r.desc||id)+' · '+r.account+' ('+r.frequency+')'])];
+    const taken=row?rulesTakenOn(model,row.date,row.id):new Set();
+    const choices=[['','Aucune règle'],...Object.entries(model.rules||{}).map(([id,r])=>[id,ruleLabel(model,r)+(taken.has(id)&&n.ruleId!==id?' — déjà liée à une opération ce jour-là':'')])];
     if(n.ruleId&&!model.rules?.[n.ruleId])choices.push([n.ruleId,'Règle introuvable : '+n.ruleId]);
     // Créer une règle passe par la même fenêtre que partout ailleurs (options.createRule).
     const canCreate=!!(row&&options.createRule&&!root.QBudgetEngine.isFloating(row)&&!model.rules?.[n.ruleId]);
     if(canCreate)choices.push([NEW_RULE,'＋ Créer une récurrence…']);
     const rule=field(form,'Récurrence liée',n.ruleId||'','select',{items:choices});
+    for(const option of rule.options)if(taken.has(option.value)&&option.value!==n.ruleId)option.disabled=true;
     if(row&&!canCreate&&!model.rules?.[n.ruleId]&&root.QBudgetEngine.isFloating(row))form.append(elt('p','Date cette opération pour pouvoir créer une récurrence.','mutednote'));
     type.addEventListener('change',()=>{if(type.value==='recurrent'&&!rule.value&&canCreate)rule.value=NEW_RULE;if(type.value!=='recurrent'&&rule.value===NEW_RULE)rule.value=''});
     rule.addEventListener('change',()=>{if(rule.value)type.value='recurrent'});
@@ -244,7 +261,7 @@
      else{
       if(type.value==='recurrent'&&!rule.value&&!(old.type==='recurrent'&&!old.ruleId))throw Error('« Récurrent » doit être lié à une récurrence : choisis-en une ou « Créer une récurrence… », sinon aucune prévision ne serait calculée.');
       if(type.value)next.type=type.value;else delete next.type;
-      if(rule.value){if(!m.rules[rule.value])throw Error('La règle associée n’existe plus');next.ruleId=rule.value}else delete next.ruleId;
+      if(rule.value){if(!m.rules[rule.value])throw Error('La règle associée n’existe plus');if(rule.value!==old.ruleId&&row&&rulesTakenOn(m,row.date,row.id).has(rule.value))throw Error('Cette récurrence a déjà une opération ce jour-là : choisis « Créer une récurrence… » pour un deuxième paiement identique.');next.ruleId=rule.value}else delete next.ruleId;
      }
      if(row?.manual){
       const r=m.rows.find(r=>r.id===item.id);const val=Number(amount.value);
@@ -684,5 +701,5 @@
   if(byId('editorClearIdFilter'))byId('editorClearIdFilter').onclick=clearIds;
   return Object.freeze({render,showIds,clearIds,hasIdFilter:()=>!!idFilter});
  }
- return Object.freeze({version,mount,itemList,commaTags,selectKeys,parseEditorFilters,matchesEditorFilters,tagReview,matchesTagReview,tagSuggestions,sortItems,operationTotals,formatTotals,matchesTagStates});
+ return Object.freeze({version,ruleLabel,rulesTakenOn,mount,itemList,commaTags,selectKeys,parseEditorFilters,matchesEditorFilters,tagReview,matchesTagReview,tagSuggestions,sortItems,operationTotals,formatTotals,matchesTagStates});
 });

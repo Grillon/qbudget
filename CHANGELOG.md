@@ -1,3 +1,11 @@
+# qbudget V0.22.4 — Paiements identiques le même jour
+
+- Correction : deux opérations identiques le même jour (même compte, libellé, montant, par exemple deux virements vers deux comptes que le CSV ne distingue pas) ne pouvaient devenir récurrentes que si l'on répondait « Annuler » à « Rattacher à la même récurrence ? ». Répondre OK les liait à une seule règle : une seule prévision par mois au lieu de deux.
+- Règle : une récurrence ne tombe qu'une fois par jour. Une règle déjà liée à une opération de la même date n'est plus proposée au rattachement ; le deuxième paiement identique reçoit sa propre récurrence (fenêtre de fréquence avec explication, même fréquence pré-remplie).
+- La question `confirm()` « OK / Annuler = créer » est remplacée par une fenêtre de choix aux boutons explicites et de même poids : « C'est le même paiement : rattacher » (une ligne par règle, les règles jumelles regroupées) ou « C'est un paiement de plus : nouvelle récurrence ». Aucun choix par défaut.
+- Les récurrences sont reconnaissables partout où on les choisit : « libellé · compte · mensuel, le 5 · N opération(s) liée(s) ». Dans Classer › Modifier › Récurrence liée, une règle déjà liée à une opération ce jour-là est signalée et désactivée ; l'enregistrement la refuse aussi.
+- Moteur inchangé (il gérait déjà plusieurs règles de même libellé) ; filet de non-régression : chiffres identiques.
+
 # qbudget V0.22.3 — Prévisions en jaune dans les tableaux
 
 - Régression corrigée (depuis 0.22.0) : Analyser › Opérations filtrées n'affichait plus les prévisions, car elles suivaient la période d'analyse qui s'arrête à la date bancaire. Elles reviennent en jaune jusqu'à la **fin de prévision**, comme avant, sans cocher « Prolonger » ; les graphiques d'analyse restent sur le réalisé.

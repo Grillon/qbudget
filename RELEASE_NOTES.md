@@ -2,6 +2,10 @@
 
 Le [README](README.md) décrit l’utilisation actuelle. Le [CHANGELOG](CHANGELOG.md) conserve le détail historique.
 
+## 0.22.4 — Deux paiements identiques, deux récurrences
+
+Deux opérations identiques le même jour, par exemple deux virements que la banque ne distingue pas, deviennent chacune récurrente sans question piège, et la prévision affiche bien les deux chaque mois. Quand une récurrence de même libellé existe, qbudget demande clairement s'il s'agit du même paiement ou d'un paiement de plus.
+
 ## 0.22.3 — Les prévisions reviennent en jaune
 
 Le journal de **Classer** et **Analyser › Opérations filtrées** affichent de nouveau les prévisions en jaune, de la date bancaire à la fin de prévision. Elles sont en lecture seule et ne changent pas les totaux ; un clic ouvre leur récurrence.

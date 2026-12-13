@@ -455,6 +455,40 @@ async function main(){
   check(yellow.opensRule,'journal : un clic sur une prévision ouvre sa récurrence');
   await click('viewAnalysis');await click('analysisRows');
   check(await evaluate(`const n=QBudgetEngine.recurrencePreview(model,$('asof').value,$('horizon').value,selected).length;return n>0&&document.querySelectorAll('#rows tr.operation-main.forecast-row').length===n&&!$('periodForecast').checked;`),'opérations filtrées : prévisions jaunes sans cocher « Prolonger », comme avant la 0.22.0');
+  // 0.22.4 : deux virements identiques le même jour = deux récurrences, sans question piège.
+  await evaluate(`window._alerts=[];`);await click('clearData');
+  await upload('Date;Banque;Compte;Libellé;Montant;Devise;Identifiant;Référence bancaire\n2026-09-05;BoursoBank;Courant;VIR PERMANENT;-200,00;EUR;;\n2026-10-01;BoursoBank;Courant;Salaire;2000,00;EUR;;\n2026-10-05;BoursoBank;Courant;VIR PERMANENT;-200,00;EUR;;\n2026-10-05;BoursoBank;Courant;VIR PERMANENT;-200,00;EUR;;',4);
+  await click('viewEditor');await click('editorJournalTab');
+  const twins=await evaluate(`
+   const wait=ms=>new Promise(r=>setTimeout(r,ms));window._confirms=[];const confirmBefore=window.confirm;window.confirm=t=>{window._confirms.push(t);return true};
+   const ops=model.rows.filter(r=>r.desc==='VIR PERMANENT'),[sept]=ops.filter(r=>r.date==='2026-09-05'),[a,b]=ops.filter(r=>r.date==='2026-10-05');
+   const open=async row=>{document.querySelector('#editorItems tr[data-key="row:'+row.id+'"]').click();await wait(60);document.querySelector('#editorItems tr[data-key="row:'+row.id+'"] .editor-row-detail').click();await wait(120)};
+   const p=$('editorDetail'),selects=()=>[...p.querySelectorAll('select')],type=()=>selects().find(s=>[...s.options].some(o=>o.value==='recurrent')),rule=()=>selects().find(s=>[...s.options].some(o=>o.value==='__new_rule__'||o.text.includes('opération(s) liée(s)')));
+   const save=()=>[...p.querySelectorAll('button')].find(x=>x.textContent.trim()==='Enregistrer').click();
+   const out={};
+   await open(a);type().value='recurrent';type().dispatchEvent(new Event('change'));save();await wait(120);
+   out.firstDialog=$('ruleDialog').open;$('ruleDialog').close('confirm');await wait(120);
+   await open(b);
+   const taken=[...rule().options].find(o=>o.value===model.notes[a.id].ruleId);
+   out.takenDisabled=!!taken&&taken.disabled&&/ce jour-là/.test(taken.text)&&/mensuel, le 5 · 1 opération\\(s\\) liée\\(s\\)/.test(taken.text);
+   type().value='recurrent';type().dispatchEvent(new Event('change'));save();await wait(120);
+   out.noQuestion=!$('ruleChoiceDialog').open&&window._confirms.length===0;
+   out.secondDialog=$('ruleDialog').open&&!$('ruleDialogNote').hidden&&/deuxième paiement identique/.test($('ruleDialogNote').textContent);
+   $('ruleDialog').close('confirm');await wait(120);
+   const rulesAfterTwins=Object.keys(model.rules).length;
+   out.twoRules=rulesAfterTwins===2&&model.notes[a.id].ruleId!==model.notes[b.id].ruleId;
+   out.forecast=QBudgetEngine.recurrenceEvents(model,'2026-10-05','2026-12-31','BoursoBank').filter(e=>e.ruleId).map(e=>e.date).join(',');
+   await open(sept);type().value='recurrent';type().dispatchEvent(new Event('change'));save();await wait(120);
+   const buttons=[...$('ruleChoiceOptions').querySelectorAll('button')];
+   out.choice=$('ruleChoiceDialog').open&&buttons.length===2&&/même paiement/.test(buttons[0].textContent)&&/2 récurrences identiques/.test(buttons[0].textContent)&&/paiement de plus/.test(buttons[1].textContent)&&buttons.every(x=>x.classList.contains('secondary'));
+   buttons[0].click();await wait(120);
+   out.attached=Object.keys(model.rules).length===2&&!!model.rules[model.notes[sept.id]?.ruleId]&&window._confirms.length===0;
+   window.confirm=confirmBefore;if(!$('editorDetailBackdrop').hidden)$('editorClose').click();
+   return out;`);
+  check(twins.firstDialog&&twins.takenDisabled,'récurrences jumelles : la règle déjà prise ce jour-là est signalée et non sélectionnable');
+  check(twins.noQuestion&&twins.secondDialog&&twins.twoRules,'récurrences jumelles : le deuxième paiement identique crée sa propre récurrence, sans question piège');
+  check(twins.forecast==='2026-11-05,2026-11-05,2026-12-05,2026-12-05','récurrences jumelles : deux prévisions par mois');
+  check(twins.choice&&twins.attached,'autre mois : choix explicite « même paiement » / « paiement de plus », rattachement sans confirm()');
   assert.deepEqual(errors.filter(e=>e.source?.context===context&&e.type==='javascript'),[]);check(true,'aucune erreur JavaScript applicative');
   console.log(`${checks} contrôles navigateur réussis.`);
  }catch(error){if(logs)console.error(logs);throw error}
