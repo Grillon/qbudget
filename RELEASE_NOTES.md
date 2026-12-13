@@ -2,6 +2,10 @@
 
 Le [README](README.md) décrit l’utilisation actuelle. Le [CHANGELOG](CHANGELOG.md) conserve le détail historique.
 
+## 0.21.2 — Filtres de montant signés
+
+Dans **Classer › Journal**, les filtres de montant acceptent des valeurs signées (dépenses négatives). La case **Valeur absolue** compare les montants sans leur signe, comme auparavant.
+
 ## 0.21.1 — Recettes et totaux du journal
 
 **Analyser** ajoute les onglets **Recettes** et **Répartition des recettes**, construits comme leurs équivalents pour les dépenses. Dans **Classer › Journal**, le compteur indique le total des opérations filtrées et celui des opérations sélectionnées.

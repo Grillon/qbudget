@@ -1,8 +1,8 @@
-# qbudget V0.21.1 — Pilotage financier local
+# qbudget V0.21.2 — Pilotage financier local
 
 qbudget aide à explorer ses finances par les tags, suivre ses soldes, anticiper sa trésorerie et comparer des scénarios. Les opérations flottantes, prévisions et classifications restent souples. Les données sont locales ; aucun service ne reçoit les relevés.
 
-**0.21.1** ajoute les analyses de recettes et les totaux du journal. **0.21.0** regroupe le pilotage, les analyses, les opérations et les réglages en quatre espaces. Le tableau de pilotage affiche le point bas prévu et les prochaines échéances. Le classement peut s’échanger séparément du budget, et le retagage assisté peut appliquer un choix à une sélection entière.
+**0.21.2** rend les filtres de montant signés (valeur absolue en option). **0.21.1** ajoute les analyses de recettes et les totaux du journal. **0.21.0** regroupe le pilotage, les analyses, les opérations et les réglages en quatre espaces. Le tableau de pilotage affiche le point bas prévu et les prochaines échéances. Le classement peut s’échanger séparément du budget, et le retagage assisté peut appliquer un choix à une sélection entière.
 
 [Notes de version et récapitulatif des évolutions](RELEASE_NOTES.md) · [Historique détaillé](CHANGELOG.md).
 

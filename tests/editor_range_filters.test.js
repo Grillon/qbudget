@@ -19,15 +19,15 @@ function model(){return {rows:structuredClone(operations),notes:{d:{tags:['repas
 
 test('montants absolus : virgules, espaces, bornes incluses et absence de mutation',()=>{
  const m=model(),before=JSON.stringify(m);
- const f=editor.parseEditorFilters({min:'1 000,00',max:'2 000'});
+ const f=editor.parseEditorFilters({min:'1 000,00',max:'2 000',absolute:true});
  assert.equal(f.active,true);
  assert.deepEqual(m.rows.filter(r=>editor.matchesEditorFilters(r,f)).map(r=>r.id),['a','b','c','e','f']);
  assert.equal(JSON.stringify(m),before);
- assert.deepEqual(editor.parseEditorFilters(),{min:null,max:null,from:'',to:'',active:false});
+ assert.deepEqual(editor.parseEditorFilters(),{min:null,max:null,from:'',to:'',absolute:false,active:false});
  assert.equal(editor.matchesEditorFilters(null,editor.parseEditorFilters()),true);
 });
 test('période : dates incluses, exclusion des flottantes, combinaison montant et Regex',()=>{
- const m=model(),f=editor.parseEditorFilters({min:'1000',max:'2000',from:'2026-09-12',to:'2026-10-01'});
+ const m=model(),f=editor.parseEditorFilters({min:'1000',max:'2000',from:'2026-09-12',to:'2026-10-01',absolute:true});
  const re=engine.compileSearch('VIR','regex');
  const ids=m.rows.filter(r=>editor.matchesEditorFilters(r,f)&&engine.operationMatchesFilter(m,r,{search:'VIR',searchMode:'regex',searchRegex:re})).map(r=>r.id);
  assert.deepEqual(ids,['b','c']);
@@ -35,7 +35,8 @@ test('période : dates incluses, exclusion des flottantes, combinaison montant e
  assert.equal(editor.matchesEditorFilters(m.rows[4],f),false);
 });
 test('filtres invalides sont bloquants : montants, ordre, période',()=>{
- for(const min of ['-100','1a','NaN','Infinity','1,234'])assert.throws(()=>editor.parseEditorFilters({min}),/montant/i,min);
+ for(const min of ['-100','1a','NaN','Infinity','1,234'])assert.throws(()=>editor.parseEditorFilters({min,absolute:true}),/montant/i,min);
+ for(const min of ['1a','--5','NaN','Infinity','1,234'])assert.throws(()=>editor.parseEditorFilters({min}),/montant/i,min);
  assert.throws(()=>editor.parseEditorFilters({min:'200',max:'100'}),/minimum supérieur/);
  assert.throws(()=>editor.parseEditorFilters({from:'2026-12-31',to:'2026-01-01'}),/postérieure/);
  assert.throws(()=>editor.parseEditorFilters({from:'pas-une-date'}),/Date de début/);
@@ -43,7 +44,7 @@ test('filtres invalides sont bloquants : montants, ordre, période',()=>{
  assert.throws(()=>editor.parseEditorFilters({to:'2026-02-29'}),/Date de fin/);
 });
 test('sélection filtrée puis taggage : seul le bon groupe change, jamais les montants',()=>{
- const m=model(),f=editor.parseEditorFilters({min:'1000',max:'2000',from:'2026-09-12',to:'2026-10-01'});
+ const m=model(),f=editor.parseEditorFilters({min:'1000',max:'2000',from:'2026-09-12',to:'2026-10-01',absolute:true});
  const ids=m.rows.filter(r=>editor.matchesEditorFilters(r,f)).map(r=>r.id);
  const originalAmounts=m.rows.map(r=>r.amount),originalRows=JSON.stringify(m.rows);
  assert.deepEqual(ids,['b','c']);
@@ -64,4 +65,19 @@ test('l’éditeur conserve la recherche, la sélection Ctrl/Shift et applique l
  assert.match(src,/byId\('editorApplySelectedTag'\)\.onclick/);
  assert.match(src,/byId\('editorApplyTag'\)\.onclick/);
  assert.match(src,/byId\('editorClearRange'\)\.onclick/);
+});
+
+test('montants signés par défaut : les dépenses sont négatives',()=>{
+ const m=model();
+ const expenses=editor.parseEditorFilters({min:'-2 000',max:'-1 000'});
+ assert.equal(expenses.absolute,false);
+ assert.deepEqual(m.rows.filter(r=>editor.matchesEditorFilters(r,expenses)).map(r=>r.id),['a','c','e','f']);
+ const credits=editor.parseEditorFilters({min:'1000'});
+ assert.deepEqual(m.rows.filter(r=>editor.matchesEditorFilters(r,credits)).map(r=>r.id),['b']);
+ const small=editor.parseEditorFilters({min:'−50',max:'0'});
+ assert.deepEqual(m.rows.filter(r=>editor.matchesEditorFilters(r,small)).map(r=>r.id),['d']);
+ assert.throws(()=>editor.parseEditorFilters({min:'-10',max:'-20'}),/minimum supérieur/);
+ const abs=editor.parseEditorFilters({min:'1000',absolute:true});
+ assert.deepEqual(m.rows.filter(r=>editor.matchesEditorFilters(r,abs)).map(r=>r.id),['a','b','c','e','f']);
+ assert.ok(html.includes('id="editorAmountAbsolute"')&&!/id="editorAmountAbsolute"[^>]*checked/.test(html));
 });

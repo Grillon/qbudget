@@ -5,7 +5,7 @@
  root.QBudgetEditor=api;
 })(typeof globalThis!=='undefined'?globalThis:this,function(root){
  'use strict';
- const version='0.21.1';
+ const version='0.21.2';
  const lower=x=>String(x??'').toLocaleLowerCase('fr');
  const commaTags=text=>[...new Map(String(text||'').split(',').map(t=>t.trim()).filter(Boolean).map(t=>[lower(t),t])).values()];
  const matchesTag=(model,row,tag)=>{const category=(model.tagCategories||[]).find(c=>(c.tags||[]).some(t=>lower(t)===lower(tag)));return (category?root.QBudgetEngine.tagsByCategory(model,row,category):root.QBudgetEngine.tagsFor(model,row)).some(t=>lower(t)===lower(tag))};
@@ -28,10 +28,13 @@
  // Filtres d'analyse de lots : montants en valeur absolue (inclut débits et crédits),
  // dates inclusives. Valeurs absentes = aucune contrainte. Aucune modification des opérations.
  function parseEditorFilters(input={}){
+  // Par défaut les bornes sont signées (débits négatifs) ; « valeur absolue » compare |montant|.
+  const absolute=!!input.absolute;
   const asAmount=(raw,label)=>{
-   const v=String(raw??'').trim().replace(/[\s\u00a0\u202f]/g,'').replace(',','.');
+   const v=String(raw??'').trim().replace(/[\s\u00a0\u202f]/g,'').replace(',','.').replace(/^[−–]/,'-');
    if(!v)return null;
-   if(!/^\d+(?:\.\d{1,2})?$/.test(v))throw Error(`${label} : montant positif attendu (ex. 1 200,50)`);
+   if(absolute&&!/^\+?\d+(?:\.\d{1,2})?$/.test(v))throw Error(`${label} : montant positif attendu en valeur absolue (ex. 1 200,50)`);
+   if(!absolute&&!/^[+-]?\d+(?:\.\d{1,2})?$/.test(v))throw Error(`${label} : montant attendu (ex. -50 ou 1 200,50)`);
    const n=Number(v);
    if(!Number.isFinite(n))throw Error(`${label} : montant invalide`);
    return n;
@@ -42,12 +45,12 @@
   if(from&&!validDate(from))throw Error('Date de début invalide');
   if(to&&!validDate(to))throw Error('Date de fin invalide');
   if(from&&to&&from>to)throw Error('Date de début postérieure à la date de fin');
-  return {min,max,from,to,active:min!==null||max!==null||!!from||!!to};
+  return {min,max,from,to,absolute,active:min!==null||max!==null||!!from||!!to};
  }
  function matchesEditorFilters(row,filters){
   if(!filters.active)return true;
   if(!row)return false;
-  const amount=Math.abs(Number(row.amount));
+  const amount=filters.absolute?Math.abs(Number(row.amount)):Number(row.amount);
   if(!Number.isFinite(amount))return false;
   if(filters.min!==null&&amount+1e-9<filters.min)return false;
   if(filters.max!==null&&amount-1e-9>filters.max)return false;
@@ -466,7 +469,7 @@
   function tagFilterActive(){return byId('editorWithoutTags').checked||byId('editorPartialTags').checked}
   function render(){
    const model=getModel(),scope=byId('editorScope').value||'all',term=byId('editorSearch').value.trim(),mode=byId('editorSearchMode').value;
-   const rawBounds={min:byId('editorAmountMin').value,max:byId('editorAmountMax').value,from:byId('editorDateFrom').value,to:byId('editorDateTo').value};
+   const rawBounds={min:byId('editorAmountMin').value,max:byId('editorAmountMax').value,from:byId('editorDateFrom').value,to:byId('editorDateTo').value,absolute:byId('editorAmountAbsolute').checked};
    let regex=null,searchError='',bounds={active:false,min:null,max:null,from:'',to:''};
    try{regex=root.QBudgetEngine.compileSearch(term,mode)}catch(e){searchError=e.message}
    try{bounds=parseEditorFilters(rawBounds)}catch(e){searchError=[searchError,e.message].filter(Boolean).join(' · ')}
@@ -599,6 +602,7 @@
   byId('editorSearch').oninput=resetFilter;
   byId('editorWithoutTags').onchange=byId('editorPartialTags').onchange=resetFilter;
   for(const id of ['editorAmountMin','editorAmountMax','editorDateFrom','editorDateTo'])byId(id).addEventListener('input',resetFilter);
+  byId('editorAmountAbsolute').onchange=resetFilter;
   byId('editorClearRange').onclick=()=>{
    for(const id of ['editorAmountMin','editorAmountMax','editorDateFrom','editorDateTo'])byId(id).value='';
    resetFilter();

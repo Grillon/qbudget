@@ -54,9 +54,10 @@
 .editor-sidebar{background:#fff;border:1px solid #dce3ed;border-radius:12px;padding:12px;min-width:0}
 .editor-filterbar{display:grid;grid-template-columns:minmax(140px,1fr) minmax(220px,2fr) minmax(115px,.75fr);gap:10px;align-items:end}
 .editor-filterbar .editor-field{margin:0}
-.editor-rangebar{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) auto;gap:9px;align-items:end;margin-top:9px}
+.editor-rangebar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr)) auto repeat(2,minmax(0,1fr)) auto;gap:9px;align-items:end;margin-top:9px}
 .editor-rangebar .editor-field{margin:0;min-width:0}
 .editor-rangebar input{width:100%;min-width:0}
+.editor-rangebar .editor-check{display:flex;gap:6px;align-items:center;white-space:nowrap;padding-bottom:9px;font-size:13px}.editor-rangebar .editor-check input{width:auto}
 .editor-rangebar button{font-size:12px;padding:8px}
 .editor-range-help{margin:5px 0 0;font-size:12px;color:#596d86}
 .editor-countbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin:9px 0}
@@ -347,12 +348,13 @@
 </div>
 <details id="editorAdvancedFilters"><summary>Filtres avancés</summary>
 <div class="editor-rangebar" aria-label="Filtres de montant et de période">
-<label class="editor-field"><span>Montant min (€ abs.)</span><input id="editorAmountMin" type="text" inputmode="decimal" placeholder="Ex. 100" autocomplete="off"></label>
-<label class="editor-field"><span>Montant max (€ abs.)</span><input id="editorAmountMax" type="text" inputmode="decimal" placeholder="Ex. 2 000,50" autocomplete="off"></label>
+<label class="editor-field"><span>Montant min (€)</span><input id="editorAmountMin" type="text" inputmode="text" placeholder="Ex. -200" autocomplete="off"></label>
+<label class="editor-field"><span>Montant max (€)</span><input id="editorAmountMax" type="text" inputmode="text" placeholder="Ex. -50" autocomplete="off"></label>
+<label class="editor-check"><input type="checkbox" id="editorAmountAbsolute"> Valeur absolue</label>
 <label class="editor-field"><span>Du (inclus)</span><input id="editorDateFrom" type="date"></label>
 <label class="editor-field"><span>Au (inclus)</span><input id="editorDateTo" type="date"></label>
 <button type="button" id="editorClearRange" class="secondary" title="Effacer uniquement les filtres montant et période">Effacer ces filtres</button>
-</div><p class="editor-range-help">Montants en valeur absolue (débits et crédits) · dates incluses. Ces filtres concernent les opérations enregistrées, pas les règles ou comptes.</p>
+</div><p class="editor-range-help">Montants signés : les dépenses sont négatives (ex. de -200 à -50). Coche « Valeur absolue » pour comparer débits et crédits sans leur signe · bornes et dates incluses. Ces filtres concernent les opérations enregistrées, pas les règles ou comptes.</p>
 <div class="toolbar" style="margin:8px 0"><label><input type="checkbox" id="editorWithoutTags"> Sans tags</label><label><input type="checkbox" id="editorPartialTags"> Libellés partiellement tagués</label></div>
 <p class="editor-range-help">Tags manuels et par association inclus. Libellés partiellement tagués : même compte source et libellé (casse et espaces ignorés), avec des opérations taguées et d’autres sans tag dans l’historique chargé. Cocher les deux cases montre uniquement celles sans tag. Les résultats sont les correspondances taguables ci-dessous.</p>
 </details>

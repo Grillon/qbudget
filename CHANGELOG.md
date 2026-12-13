@@ -1,3 +1,10 @@
+# qbudget V0.21.2 — Filtres de montant signés
+
+- Classer › Journal › Filtres avancés : les bornes **Montant min / max** sont désormais **signées** par défaut (les dépenses sont négatives : de -200 à -50 pour les dépenses entre 50 et 200 €). La case **Valeur absolue** retrouve l’ancien comportement (débits et crédits sans leur signe).
+- Interface uniquement : moteur et formats de fichiers inchangés.
+
+---
+
 # qbudget V0.21.1 — Recettes et totaux du journal
 
 - Analyser : nouveaux onglets **Recettes** (sunburst ou treemap) et **Répartition des recettes** (anneau par catégorie). Mêmes dimensions, filtres et exclusion des transferts intercomptes que pour les dépenses ; un clic ouvre les écritures correspondantes.

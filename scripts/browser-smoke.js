@@ -213,6 +213,13 @@ async function main(){
   await input('editorBulkTag','courses');await click('editorApplyTag');
   check(await evaluate(`return $('editorCount').textContent.includes('0 opération(s) taguables')&&model.rows.every(r=>QBudgetEngine.manualTagsFor(model,r).includes('courses'));`),'taggage de toutes les correspondances sans mot-clé et au-delà de la pagination');
   await evaluate(`for(const id of ['editorWithoutTags','editorPartialTags']){$(id).checked=false;$(id).dispatchEvent(new Event('change',{bubbles:true}));}$('editorClearSelection').click();model.tagCategories.push({name:'Ma catégorie de retagage',tags:['choix_perso','autre_choix'],source:'tags'});save();editorApi.render();`);
+  await input('editorAmountMin','-10,04');
+  check(await evaluate(`const ids=[...$('editorItems').querySelectorAll('tr[data-key]')].map(tr=>tr.dataset.key.slice(4)),rows=ids.map(id=>model.rows.find(r=>r.id===id));return !$('editorAmountAbsolute').checked&&rows.length>0&&rows.every(r=>r.amount>=-10.04)&&!$('editorSearchError').textContent;`),'filtre montant signé par défaut : min -10,04 garde les dépenses de 10,04 € au plus');
+  await evaluate(`$('editorAmountAbsolute').checked=true;$('editorAmountAbsolute').dispatchEvent(new Event('change',{bubbles:true}));`);
+  check(await evaluate(`const ids=[...$('editorItems').querySelectorAll('tr[data-key]')].map(tr=>tr.dataset.key.slice(4)),rows=ids.map(id=>model.rows.find(r=>r.id===id));return /valeur absolue/.test($('editorSearchError').textContent)&&rows.length===0;`),'valeur absolue : un minimum négatif est refusé avec un message clair');
+  await input('editorAmountMin','10,04');
+  check(await evaluate(`const ids=[...$('editorItems').querySelectorAll('tr[data-key]')].map(tr=>tr.dataset.key.slice(4)),rows=ids.map(id=>model.rows.find(r=>r.id===id));return rows.length>0&&rows.every(r=>Math.abs(r.amount)>=10.04);`),'valeur absolue : min 10,04 compare les montants sans leur signe');
+  await evaluate(`$('editorAmountAbsolute').checked=false;$('editorAmountAbsolute').dispatchEvent(new Event('change',{bubbles:true}));`);await click('editorClearRange');
   await input('editorSearch','courses');
   const retagIds=await evaluate(`window._retagIds=[...$('editorItems').querySelectorAll('tr[data-key]')].slice(0,3).map(tr=>tr.dataset.key.slice(4));for(const id of window._retagIds.slice(0,2)){model.notes[id]={...model.notes[id],tags:['courses','repas','mission','tag_libre_retag'],memo:'garder'};}save();editorApi.render();return window._retagIds;`);
   const retagBefore=await evaluate(`return JSON.stringify({notes:model.notes,rows:model.rows,rules:model.rules,references:model.references});`);

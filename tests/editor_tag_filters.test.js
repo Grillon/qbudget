@@ -39,7 +39,7 @@ test('filtres de tags : tags automatiques et historique tag comptent, périodici
  assert.deepEqual(ids(m,{partialTags:true}),[]);
 });
 test('filtres de tags : comparaison sur tout l’historique, puis cumul avec date, montant et recherche',()=>{
- const m=model(),review=editor.tagReview(m),bounds=editor.parseEditorFilters({from:'2026-11-04',to:'2026-11-05',min:'10',max:'10'});
+ const m=model(),review=editor.tagReview(m),bounds=editor.parseEditorFilters({from:'2026-11-04',to:'2026-11-05',min:'10',max:'10',absolute:true});
  const filtered=m.rows.filter(r=>editor.matchesTagReview(r,review,{partialTags:true})&&editor.matchesEditorFilters(r,bounds)&&engine.operationMatchesFilter(m,r,{search:'carrefour'}));
  assert.deepEqual(filtered.map(r=>r.id),['c3','c4']);
  assert.equal(editor.matchesTagReview(null,review,{partialTags:true}),false);
