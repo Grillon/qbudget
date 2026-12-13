@@ -1,6 +1,6 @@
 // Interface navigateur, comportement et disposition.
 'use strict';
-const UI_VERSION='0.25.1';
+const UI_VERSION='0.25.2';
 globalThis.QBudgetUI=Object.freeze({version:UI_VERSION});
 const $=id=>document.getElementById(id),KEY='qbudget-mvp-1',LAYOUT_KEY='qbudget-layout-v1';
 $('appVersion').textContent='V'+QBudgetVersion.version;document.title='qbudget V'+QBudgetVersion.version+' — tableau de bord & éditeur';let model={rows:[],notes:{},references:{},rules:{},accounts:[],excludedAccounts:[],labelAssociations:[],tagCategories:QBudgetTags.defaults(),donutCategory:'',sunburstDepth:2,hierarchyView:'sunburst',excludeTransfersFromCharts:true,tagDefaultsVersion:QBudgetTags.defaultsVersion};let selected='';const selectedRowIds=new Set();let displayedEditableIds=[];let tableRowLimit=150;let editorApi=null;let chartSelection=null;let breakdownSnapshot=null;const currencyFormatter=new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}),decimalFormatter=new Intl.NumberFormat('fr-FR');const amount=n=>currencyFormatter.format(n);const numeric=v=>{const x=String(v??'').trim().replace(/\s/g,'').replace(',','.');return x===''?null:Number.isFinite(Number(x))?Number(x):null};const dateStr=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;const asDate=s=>new Date(s+'T12:00:00');const today=dateStr(new Date());$('asof').value=today;
@@ -963,13 +963,15 @@ function openBankMatches(){
 function renderBankMatches(){
  const pending=(model.bankIdentities||[]).filter(e=>e.pendingMatch),ids=new Set(model.rows.map(r=>r.id));
  const present=pending.filter(e=>ids.has(e.id)).length;
+ refreshAutoAttachments();
  const classificationCount=model.pendingClassifications?.length||0,reviewCount=validImportReviews().length,recurrenceCount=pendingRecurrences().length;
  $('bankMatchesCount').textContent=pending.length+classificationCount+reviewCount+recurrenceCount;
- $('bankMatchesNotice').hidden=pending.length+classificationCount+reviewCount===0||activeView==='editor'&&editorPage==='matches';
+ $('bankMatchesNotice').hidden=pending.length+classificationCount+reviewCount+recurrenceCount===0||activeView==='editor'&&editorPage==='matches';
  $('bankMatchesNoticeText').textContent=[
   reviewCount?`${reviewCount} doublon(s) possible(s) à examiner`:'',
   pending.length?`${pending.length} rapprochement(s) bancaire(s) · ${present} dans l’import actuel${pending.length>present?' · '+(pending.length-present)+' hors du dernier import':''}`:'',
-  classificationCount?`${classificationCount} classement(s) à rattacher`:''
+  classificationCount?`${classificationCount} classement(s) à rattacher`:'',
+  recurrenceCount?`${recurrenceCount} récurrence(s) à traiter`:''
  ].filter(Boolean).join(' · ');
  if(!$('bankMatchesDetails').open||$('editorScreen').hidden)return;
  const host=$('bankMatchesList');host.replaceChildren();renderImportReviews();renderRecurrenceDetection();
@@ -1262,14 +1264,25 @@ function pendingRecurrences(){
  if(!recurrenceScan)return [];
  return [...recurrenceScan.proposals.filter(p=>!p.ignored),...recurrenceScan.attachments].filter(item=>QBudgetRecurrences.fresh(model,item)&&(item.kind!=='attach'||model.rules[item.ruleId]));
 }
-function rescanRecurrences(){recurrenceScan=QBudgetRecurrences.detect(model);return recurrenceScan}
+function rescanRecurrences(){recurrenceScan={...QBudgetRecurrences.detect(model),manual:true};return recurrenceScan}
+// Après une décision : détection complète si elle a été lancée, sinon seulement les rattachements.
+function updateRecurrenceScan(){if(recurrenceScan?.manual)rescanRecurrences();else{autoAttachKey='';refreshAutoAttachments()}}
+// 0.25.2 : après un import (ou au chargement), les nouvelles occurrences des récurrences existantes
+// sont proposées au rattachement sans relancer la détection. Les nouvelles récurrences restent à la demande.
+var autoAttachKey='';
+function refreshAutoAttachments(){
+ const key=[model.rows.length,(model.importLog||[]).length,Object.keys(model.rules||{}).length,(model.recurrenceIgnored||[]).length].join('|');
+ if(key===autoAttachKey)return;autoAttachKey=key;
+ const scan=QBudgetRecurrences.detect(model);
+ recurrenceScan=recurrenceScan?.manual?{...scan,manual:true}:{proposals:[],attachments:scan.attachments,manual:false};
+}
 function renderRecurrenceDetection(){
  const host=$('recurrenceList');host.replaceChildren();
  const items=pendingRecurrences();
- if(recurrenceScan&&!items.length&&!$('recurrenceStatus').textContent)$('recurrenceStatus').textContent='Aucune nouvelle récurrence trouvée.';
+ if(recurrenceScan?.manual&&!items.length&&!$('recurrenceStatus').textContent)$('recurrenceStatus').textContent='Aucune nouvelle récurrence trouvée.';
  const evidenceLine=item=>{const p=document.createElement('p');p.className='recurrence-evidence';p.textContent=item.evidence.map(e=>`${tableDate(e.date)} ${amount(e.amount)}`).join(' · ');return p};
  const act=(item,text,run)=>{const b=document.createElement('button');b.type='button';b.className='secondary';b.textContent=text;b.onclick=()=>{
-  try{const message=run();rescanRecurrences();clearChartSelection();clearBulkSelection();const saved=save();$('recurrenceStatus').textContent=message+(saved?'':' Traité en mémoire : sauvegarde le budget pour le conserver.');render()}
+  try{const message=run();updateRecurrenceScan();clearChartSelection();clearBulkSelection();const saved=save();$('recurrenceStatus').textContent=message+(saved?'':' Traité en mémoire : sauvegarde le budget pour le conserver.');render()}
   catch(error){$('recurrenceStatus').textContent=error.message}
  };return b};
  for(const item of items){
@@ -1304,7 +1317,7 @@ function renderRecurrenceDetection(){
    const li=document.createElement('li'),span=document.createElement('span');
    span.textContent=`${entry.desc||'Sans libellé'} · ${entry.account||''}${entry.key.startsWith('row|')?' · opération à rattacher':' · '+(entry.frequency||'')}${entry.at?' · écartée le '+tableDate(entry.at.slice(0,10)):''}`;
    const b=document.createElement('button');b.type='button';b.className='secondary';b.textContent='Rétablir';b.dataset.recurrenceRestore=String(index);
-   b.onclick=()=>{QBudgetRecurrences.restore(model,index);if(recurrenceScan)rescanRecurrences();const saved=save();$('recurrenceStatus').textContent='Proposition rétablie.'+(saved?'':' Traité en mémoire : sauvegarde le budget pour le conserver.');render()};
+   b.onclick=()=>{QBudgetRecurrences.restore(model,index);updateRecurrenceScan();const saved=save();$('recurrenceStatus').textContent='Proposition rétablie.'+(saved?'':' Traité en mémoire : sauvegarde le budget pour le conserver.');render()};
    li.append(span,b);ul.append(li);
   });
   details.append(ul);host.append(details);

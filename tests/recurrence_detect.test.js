@@ -135,3 +135,20 @@ test('règle au nom différent du libellé bancaire : les nouvelles opérations 
  const {proposals,attachments}=detect(m);
  assert.equal(proposals.length,0);assert.equal(attachments.length,1);assert.equal(attachments[0].ruleId,'nf');assert.equal(attachments[0].evidence.length,3);
 });
+test('0.25.2 : plus d’une fois par mois sur la durée de la série → pas récurrent (sauf jumeaux)',()=>{
+ const m=model([row('2026-08-10','CB AMAZON',-6.99),row('2026-09-10','CB AMAZON',-6.99),row('2026-09-22','CB AMAZON',-35),row('2026-10-10','CB AMAZON',-6.99)]);
+ assert.equal(detect(m).proposals.length,0);
+ const t=model([row('2026-08-01','Virement',-50),row('2026-08-01','Virement',-50),row('2026-09-01','Virement',-50),row('2026-09-01','Virement',-50),row('2026-10-01','Virement',-50),row('2026-10-01','Virement',-50)]);
+ assert.equal(detect(t).proposals.length,2,'jumeaux : même jour, même montant');
+ const notTwins=model([row('2026-08-01','Virement',-50),row('2026-08-15','Virement',-50),row('2026-09-01','Virement',-50),row('2026-09-15','Virement',-50),row('2026-10-01','Virement',-50),row('2026-10-15','Virement',-50)]);
+ assert.equal(detect(notTwins).proposals.length,0,'deux fois par mois à des dates différentes : pas récurrent');
+});
+test('0.25.2 : annuel avec 2 occurrences, à 7 jours près ; même montant ou moyenne',()=>{
+ const m=model([row('2025-10-15','Taxe foncière',-1150),row('2026-10-20','Taxe foncière',-1180),row('2026-11-20','Courses',-40)]);
+ const p=detect(m).proposals;
+ assert.equal(p.length,1);assert.equal(p[0].frequency,'annuel');assert.equal(p[0].amount,-1165);assert.equal(p[0].variable,true);
+ const far=model([row('2025-10-01','Taxe foncière',-1150),row('2026-10-20','Taxe foncière',-1180)]);
+ assert.equal(detect(far).proposals.length,0,'19 jours d’écart : hors tolérance');
+ const once=model([row('2025-10-15','Assurance auto',-400),row('2025-12-03','Assurance auto',-30),row('2026-10-15','Assurance auto',-400)]);
+ assert.equal(detect(once).proposals.length,0,'une autre opération du même libellé dans l’année : pas annuel');
+});

@@ -6,15 +6,17 @@ Depuis la **0.25.0**, qbudget peut chercher dans les relevés importés les opé
 
 **Classer › Rapprochements › Récurrences › Lancer la détection.** Les propositions ne sont pas enregistrées : elles sont recalculées à chaque clic et après chaque décision.
 
+Depuis la 0.25.2, **après chaque import** (et à l’ouverture), les nouvelles occurrences des récurrences existantes sont proposées au **rattachement** sans relancer la détection : un clic sur **Rattacher** reste nécessaire, et la moyenne se met alors à jour. Les nouvelles récurrences, elles, ne sont cherchées que sur demande.
+
 Une série est proposée quand :
 - les opérations sont sur **le même compte**, avec **le même libellé** une fois retirés les mots contenant des chiffres (dates, références, numéros de carte : `PRLV SEPA EDF REF 123456` et `PRLV SEPA EDF REF 654321` sont le même libellé) ;
 - elles sont de même sens (un remboursement ne se mélange pas avec un débit) ;
-- elles reviennent **chaque mois** ou **chaque trimestre**, à **3 jours près** de l’échéance précédente (week-ends, 31 du mois) ;
-- il y en a **au moins 3** ;
-- elles expliquent **presque toutes** les opérations de ce libellé : un commerce fréquenté souvent (café, supermarché, pharmacie) forme des séries par hasard. Si un libellé donne plus de deux séries (deux paiements jumeaux au plus), ou si ses séries couvrent moins de 80 % de ses opérations sur la même période, rien n’est proposé ;
+- elles reviennent **chaque mois**, **chaque trimestre** ou **chaque année**, à la même date : **3 jours près** de l’échéance précédente (week-ends, 31 du mois), **7 jours** pour l’annuel ;
+- il y en a **au moins 3** (mensuel, trimestriel) ou **au moins 2** (annuel) ;
+- elles reviennent **une seule fois par période** (règle 0.25.2) : si le libellé apparaît une fois de plus sur la durée de la série (courses, café, pharmacie, achat ponctuel chez le même marchand), ce n’est pas une récurrence. Seule exception : des **paiements jumeaux**, le même jour et du même montant à chaque échéance, qui donnent deux récurrences ;
 - la série est **toujours en cours** : si une échéance attendue manque dans les relevés importés depuis, l’abonnement est considéré comme arrêté et n’est pas proposé.
 
-Sont ignorées : les opérations déjà liées à une récurrence, les saisies manuelles, les opérations prévues ou à dater, les devises autres que l’euro et les transferts intercomptes (tag `transfert_intercomptes`). Le mensuel est cherché avant le trimestriel. Deux paiements identiques chaque mois donnent deux propositions jumelles, jamais fusionnées.
+Sont ignorées : les opérations déjà liées à une récurrence, les saisies manuelles, les opérations prévues ou à dater, les devises autres que l’euro et les transferts intercomptes (tag `transfert_intercomptes`). Le mensuel est cherché d’abord, puis le trimestriel, puis l’annuel. Des jumeaux donnent deux propositions, jamais fusionnées.
 
 ## Montant fixe ou moyenne
 

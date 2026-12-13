@@ -6,7 +6,7 @@
  root.QBudgetRecurrences=api;
 })(typeof globalThis!=='undefined'?globalThis:this,function(root){
  'use strict';
- const version='0.25.1';
+ const version='0.25.2';
  const engine=()=>root.QBudgetEngine||(typeof require==='function'?require('./engine.js'):null);
  const validFrequency=f=>['ponctuel','quotidien','hebdomadaire','mensuel','trimestriel','semestriel','annuel'].includes(f);
  const validDate=s=>engine().validDate(s);
@@ -32,7 +32,9 @@
  }
 
  // ---- 0.25.0 : détection à la demande ----
- const FREQUENCIES=['mensuel','trimestriel'],TOLERANCE=3,MIN_OCCURRENCES=3;
+ // 0.25.2 : mensuel, trimestriel (3 occurrences, à 3 jours près) et annuel (2 occurrences, à 7 jours près).
+ const FREQUENCIES=['mensuel','trimestriel','annuel'],TOLERANCE=3,MIN_OCCURRENCES=3;
+ const toleranceFor=frequency=>frequency==='annuel'?7:TOLERANCE,minimumFor=frequency=>frequency==='annuel'?2:MIN_OCCURRENCES;
  const fold=x=>String(x??'').normalize('NFC').trim().replace(/\s+/gu,' ').toLocaleLowerCase('fr');
  // Libellé sans les éléments qui changent d'un mois à l'autre : tout mot contenant un chiffre (date, référence, n° de carte).
  function labelKey(desc){const full=fold(desc),kept=full.split(' ').filter(word=>!/\d/u.test(word)).join(' ');return kept||full}
@@ -60,7 +62,7 @@
   const a=new Date(toTime(anchor)),d=new Date(toTime(date));
   const k0=Math.round(((d.getUTCFullYear()-a.getUTCFullYear())*12+d.getUTCMonth()-a.getUTCMonth())/step);
   let best=null;
-  for(const k of [k0-1,k0,k0+1]){const due=engine().shiftDate(anchor,frequency,k);const g=gap(due,date);if(g<=TOLERANCE&&(!best||g<best.gap))best={due,gap:g}}
+  for(const k of [k0-1,k0,k0+1]){const due=engine().shiftDate(anchor,frequency,k);const g=gap(due,date);if(g<=toleranceFor(frequency)&&(!best||g<best.gap))best={due,gap:g}}
   return best;
  }
  function ignoredKeys(model){return new Set((model.recurrenceIgnored||[]).map(entry=>entry.key))}
@@ -92,15 +94,19 @@
     const rule=matching[0],taken=new Set((model.rows||[]).filter(r=>linkedRule(model,r)===rule.id).map(r=>r.date)),byDue=new Map();
     for(const row of rows){
      if(ignored.has('row|'+row.id))continue;
-     const near=scheduledNear(rule,row.date);if(!near||[...taken].some(date=>gap(date,near.due)<=TOLERANCE))continue;
+     const near=scheduledNear(rule,row.date);if(!near||[...taken].some(date=>gap(date,near.due)<=toleranceFor(rule.frequency||'mensuel')))continue;
      const current=byDue.get(near.due);if(!current||near.gap<current.gap)byDue.set(near.due,{row,gap:near.gap});
     }
     const found=[...byDue.values()].map(x=>x.row).sort((a,b)=>a.date.localeCompare(b.date));
     if(found.length)attachments.push({key:'attach|'+rule.id,kind:'attach',ruleId:rule.id,account:bank,desc:rule.desc,frequency:rule.frequency||'mensuel',amountMode:rule.amountMode||'',evidence:found.map(evidence)});
     continue;
    }
-   const used=new Set(),chains=[];
+   // Règle de l'utilisateur : un paiement récurrent revient une seule fois par mois, par trimestre ou par an.
+   // Si le libellé revient plus souvent sur la durée de la série, ce n'est pas une récurrence
+   // (courses, café…). Seule exception : des paiements jumeaux, le même jour et du même montant.
+   let found=[];
    for(const frequency of FREQUENCIES){
+    const tolerance=toleranceFor(frequency),used=new Set(),chains=[];
     for(const start of rows){
      if(used.has(start.id))continue;
      const chain=[start];let current=start;
@@ -109,26 +115,23 @@
       let next=null;
       for(const row of rows){
        if(used.has(row.id)||chain.includes(row)||row.date<=current.date)continue;
-       const g=gap(row.date,expected);if(g<=TOLERANCE&&(!next||g<next.gap))next={row,gap:g};
+       const g=gap(row.date,expected);if(g<=tolerance&&(!next||g<next.gap))next={row,gap:g};
       }
       if(!next)break;chain.push(next.row);current=next.row;
      }
-     if(chain.length<MIN_OCCURRENCES)continue;
+     if(chain.length<minimumFor(frequency))continue;
      for(const row of chain)used.add(row.id);
-     chains.push({frequency,chain});
+     chains.push(chain);
     }
-   }
-   if(!chains.length)continue;
-   // Commerce fréquent (café, supermarché, pharmacie) : des séries se forment par hasard.
-   // Un vrai paiement régulier explique presque toutes les opérations de son libellé ;
-   // plus de deux séries (deux jumelles au plus) ou moins de 80 % d'opérations expliquées : rien n'est proposé.
-   const dates=chains.flatMap(c=>c.chain.map(r=>r.date)).sort(),span=rows.filter(r=>r.date>=dates[0]&&r.date<=dates[dates.length-1]).length;
-   if(chains.length>2||used.size<0.8*span)continue;
-   const found=chains.filter(({frequency,chain})=>{
+    if(!chains.length)continue;
+    const twins=chains.every(chain=>chain.length===chains[0].length&&chain.every((row,k)=>row.date===chains[0][k].date&&Number(row.amount)===Number(chains[0][k].amount)));
+    const first=chains.map(c=>c[0].date).sort()[0],last=chains.map(c=>c[c.length-1].date).sort().pop();
+    const extra=rows.some(row=>!used.has(row.id)&&row.date>=addDays(first,-tolerance)&&row.date<=addDays(last,tolerance));
+    if(!twins||extra)continue;
     // Série arrêtée : une échéance attendue manque dans les relevés importés depuis.
-    const due=engine().shiftDate(chain[chain.length-1].date,frequency,1);
-    return (latest.get(bank)||'')<=addDays(due,TOLERANCE);
-   });
+    found=chains.filter(chain=>(latest.get(bank)||'')<=addDays(engine().shiftDate(chain[chain.length-1].date,frequency,1),tolerance)).map(chain=>({frequency,chain}));
+    break;
+   }
    found.sort((a,b)=>a.chain[a.chain.length-1].date.slice(8).localeCompare(b.chain[b.chain.length-1].date.slice(8)));
    found.forEach(({frequency,chain},index)=>{
     const id=key+'|'+frequency+'|'+index,last=chain[chain.length-1];

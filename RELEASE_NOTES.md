@@ -2,6 +2,10 @@
 
 Le [README](README.md) décrit l’utilisation actuelle. Le [CHANGELOG](CHANGELOG.md) conserve le détail historique.
 
+## 0.25.2 — Une seule fois par période
+
+Une opération est récurrente si elle revient une seule fois par mois, par trimestre ou par an ; plus souvent, ce n’est pas une récurrence (sauf deux paiements identiques le même jour). Les paiements annuels sont détectés dès deux années. Après chaque import, les nouvelles occurrences de vos récurrences sont proposées au rattachement sans relancer la détection.
+
 ## 0.25.1 — Moins de fausses récurrences
 
 Les commerces où l’on passe souvent (café, supermarché, pharmacie) ne sont plus proposés comme récurrences. Une récurrence renommée reconnaît toujours ses nouvelles opérations.

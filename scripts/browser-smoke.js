@@ -563,6 +563,13 @@ async function main(){
   check(await evaluate(`return !document.querySelector('.recurrence-card')&&model.recurrenceIgnored.length===1&&/Récurrences écartées · 1/.test($('recurrenceIgnoredDetails').textContent);`),'« Ignorer » : proposition écartée, listée et sauvegardée');
   await evaluate(`$('recurrenceIgnoredDetails').open=true;document.querySelector('[data-recurrence-restore="0"]').click();await new Promise(r=>setTimeout(r,150));`);
   check(await evaluate(`return document.querySelectorAll('.recurrence-card').length===1&&!(model.recurrenceIgnored||[]).length;`),'« Rétablir » : la proposition revient');
+  // 0.25.2 : après un import, la nouvelle occurrence d'une récurrence existante est proposée sans relancer la détection.
+  await send('browsingContext.reload',{context,wait:'complete'});await protect();
+  await upload(head+'2026-11-05;Qonto;Pro;EDF;-120,00;EUR;;',9);
+  await click('viewEditor');await click('editorOpenBankMatches');
+  check(await evaluate(`const card=[...document.querySelectorAll('.recurrence-card')].find(c=>/à rattacher/.test(c.textContent));return !!card&&/EDF/.test(card.textContent)&&document.querySelectorAll('.recurrence-card').length===1&&!/Aucune nouvelle/.test($('recurrenceStatus').textContent);`),'après import : nouvelle occurrence proposée au rattachement sans relancer la détection');
+  await evaluate(`[...document.querySelector('.recurrence-card').querySelectorAll('button')].find(b=>b.textContent==='Rattacher').click();await new Promise(r=>setTimeout(r,150));`);
+  check(await evaluate(`const rule=Object.values(model.rules).find(r=>r.desc==='EDF');return QBudgetEngine.ruleAmount(model,rule.id,'2026-11-30')===-96.67&&!document.querySelector('.recurrence-card');`),'« Rattacher » : la moyenne des 3 dernières se met à jour');
   assert.deepEqual(errors.filter(e=>e.source?.context===context&&e.type==='javascript'),[]);check(true,'aucune erreur JavaScript applicative');
   console.log(`${checks} contrôles navigateur réussis.`);
  }catch(error){if(logs)console.error(logs);throw error}

@@ -1,3 +1,10 @@
+# qbudget V0.25.2 — Récurrence : une seule fois par période ; annuel ; rattachement après import
+
+- **Règle « une fois par période »** (remplace le filtre de la 0.25.1) : un libellé n’est récurrent que s’il revient une seule fois par mois, par trimestre ou par an sur la durée de la série. Une opération de plus du même libellé dans cette durée (courses, café, achat ponctuel chez le même marchand) : pas de proposition. Exception : paiements jumeaux, le même jour et du même montant à chaque échéance.
+- **Annuel** : proposé dès 2 occurrences, à 7 jours près (taxe foncière, assurance). Moyenne des 2 si le montant varie.
+- **Après chaque import** (et à l’ouverture) : les nouvelles occurrences des récurrences existantes apparaissent dans Rapprochements, à rattacher d’un clic, sans relancer la détection ; elles comptent dans le bandeau « à traiter ». Les nouvelles récurrences restent cherchées à la demande.
+- 2 tests unitaires (une fois par période et jumeaux, annuel), 2 contrôles navigateur (rattachement proposé après import, moyenne recalculée).
+
 # qbudget V0.25.1 — Détection des récurrences : commerces fréquents écartés
 
 - Un libellé fréquent (café, supermarché, pharmacie, boulangerie) formait des séries « mensuelles » par hasard : sur 18 mois de données simulées, des dizaines de fausses propositions. Désormais, un libellé n’est proposé que si ses séries expliquent au moins 80 % de ses opérations sur la période, et s’il ne donne pas plus de deux séries (deux paiements jumeaux au plus). Vérifié sur 8 jeux simulés : seuls l’abonnement, l’électricité et les tickets jumeaux restent.
