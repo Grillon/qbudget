@@ -57,7 +57,7 @@ test('sélection filtrée puis taggage : seul le bon groupe change, jamais les m
  assert.equal(JSON.stringify(m.rows),originalRows);
 });
 test('l’éditeur conserve la recherche, la sélection Ctrl/Shift et applique le filtre aux lots complets',()=>{
- for(const id of ['editorAmountMin','editorAmountMax','editorDateFrom','editorDateTo','editorClearRange'])assert.ok(html.includes(`id="${id}"`),id);
+ for(const id of ['editorAmountMin','editorAmountMax','editorClearRange'])assert.ok(html.includes(`id="${id}"`),id);
  assert.match(src,/matchesEditorFilters\(rowById\.get\(i\.id\),bounds\)/);
  assert.match(src,/matchingEditableIds=editable\.map\(i=>i\.id\)/);
  assert.match(src,/selectKeys\(selectedKeys,matchingEditableKeys/);

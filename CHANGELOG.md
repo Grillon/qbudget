@@ -1,3 +1,14 @@
+# qbudget V0.23.0 — Une seule barre de temps
+
+- **Une barre en haut**, commune à Pilotage, Classer › Journal et Analyser : Compte, **Du**, **Au**, raccourcis **Passé** (Mois en cours, 12 mois, Année en cours, Tout) et **Prévision** (Aucune, 1, 3, 12 mois : Au = fin du mois N mois après la date bancaire). Saisir Au fixe la date. Défaut : 12 mois de réalisé + 1 mois de prévision.
+- Supprimés : l’horizon du Pilotage, « Prolonger jusqu’à la fin de prévision », les dates Du / Au propres au journal, la case « Afficher les prévisions ». Une seule période partout.
+- **Date bancaire** déplacée dans Réglages › Comptes (« Réalisé jusqu’au »), avec « Revenir à la dernière date bancaire ». Dans Réglages › Comptes, la barre ne garde que le choix du compte.
+- **Pilotage** : la courbe s’affiche de Du à Au, avec un trait pointillé « Date bancaire ». « Solde en fin de période » remplace la projection ; sans prévision, il donne le solde réalisé à Au. Les soldes restent calculés sur tout l’historique.
+- **Flux mensuels** : correction, la prévision était ignorée. Les recettes et dépenses prévues s’ajoutent en barres hachurées.
+- **Analyser** inclut la prévision quand Au dépasse la date bancaire, signalée à part (« dont X € de dépenses prévues »).
+- **Classer › Journal** suit le compte choisi dans la barre.
+- Filet de non-régression : réalisé identique dans les 27 situations ; écarts attendus (prévision d’un mois incluse par défaut dans Analyser, flux prévus) vérifiés puis référence mise à jour. 158 contrôles navigateur.
+
 # qbudget V0.22.5 — Toutes les échéances dans le Pilotage
 
 - **Prochaines échéances** affiche toutes les échéances jusqu'à la fin de prévision, et non plus les 5 premières. La carte garde sa hauteur (environ cinq lignes) : la liste défile dans la carte, molette, glisser ou clavier après tabulation.

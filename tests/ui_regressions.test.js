@@ -42,7 +42,7 @@ test('import du classement seul : annulation puis confirmation via le champ de f
 test('stockage indisponible : avertissement distinct persistant et modèle exportable',()=>{
  const {context,get}=environment();context.localStorage={setItem(){throw Error('quota')},getItem(){return null}};
  loadFunctions(context);assert.equal(vm.runInContext('save()',context),false);
- vm.runInContext(section(ui,'function render(){','// Prévisualisation isolée'),Object.assign(context,{activeView:'editor',editorPage:'journal',refreshForecastDates(){},renderBankMatches(){},renderTransferBacklog(){},scheduleTodo(){},editorApi:null,accounts:()=>[]}));
+ vm.runInContext(section(ui,'function render(){','// Prévisualisation isolée'),Object.assign(context,{activeView:'editor',editorPage:'journal',refreshForecastDates(){},renderPeriodInfo(){},renderBankMatches(){},renderTransferBacklog(){},scheduleTodo(){},editorApi:null,accounts:()=>[]}));
  vm.runInContext('render()',context);
  assert.equal(get('storageWarning').hidden,false);assert.match(get('storageWarning').textContent,/stockage|en mémoire/);
  assert.deepEqual(annotations.exportObject(context.model).manualRows,[]);
@@ -78,7 +78,7 @@ test('export CLI : les sept manuelles de la démo dont quatre flottantes sont da
 test('résumé : prévision et points de courbe viennent du moteur avec ses arrondis',()=>{
  const m={rows:[1,2,3].map(v=>({id:String(v),bank:'BPS',date:'2026-11-0'+v,desc:'prévue',amount:0.1,nature:'planned'})),references:{BPS:{date:'2026-10-25',balance:0}},rules:{},accounts:[],excludedAccounts:[]};
  const {context,get}=environment(m);get('asof').value='2026-10-25';get('horizon').value='2026-11-30';let projected;
- Object.assign(context,{aggregateRows:()=>m.rows,historicBalance:()=>0,recurrenceEvents:()=>engine.recurrenceEvents(m,'2026-10-25','2026-11-30'),addMonths:()=>'',asDate:s=>new Date(s),dateStr:d=>d.toISOString().slice(0,10),QBudgetHistoryPlot:{points:()=>[]},drawChart:(past,future)=>{projected=future},renderVisuals(){}});
+ Object.assign(context,{analysisPeriod:()=>({from:'',to:'2026-11-30',at:'2026-10-25',forecast:true,error:''}),aggregateRows:()=>m.rows,historicBalance:()=>0,recurrenceEvents:()=>engine.recurrenceEvents(m,'2026-10-25','2026-11-30'),addMonths:()=>'',asDate:s=>new Date(s),dateStr:d=>d.toISOString().slice(0,10),QBudgetHistoryPlot:{points:()=>[]},drawChart:(past,future)=>{projected=future},renderVisuals(){}});
  vm.runInContext(section(ui,'const shortDate=','function clearBulkSelection()'),context);context.renderSummary();
  const forecast=engine.forecast(m,'2026-10-25','2026-11-30');assert.equal(get('projection').textContent,String(forecast.closing));assert.equal(projected.at(-1).v,forecast.closing);
 });
@@ -130,17 +130,17 @@ test('prévision : dernière date bancaire du périmètre, reprise après import
   row('A','2027-01-02',-12,{forecast:true}),row('A','2026-10-05',-12,{nature:'planned'})
  ];
  context.model.excludedAccounts=['Hors cumul'];
- Object.assign(context,{followBankDate:true,horizonMode:'month-end',updateHorizonShortcuts(){},refreshPeriod(){}});
+ Object.assign(context,{followBankDate:true,horizonMode:1,updateHorizonShortcuts(){},refreshPeriod(){}});
  vm.runInContext(section(ui,'function addMonths(iso,n){','function plotLayout('),context);
  context.refreshForecastDates();
  assert.equal(get('asof').value,'2026-10-19');
  assert.equal(get('horizon').value,'2026-11-30');
  context.selected='A';context.horizonMode=3;context.refreshForecastDates();
  assert.equal(get('asof').value,'2026-09-10');
- assert.equal(get('horizon').value,'2026-12-10');
+ assert.equal(get('horizon').value,'2026-12-31');
  context.model.rows.push(row('A','2026-09-30',-20));context.refreshForecastDates();
  assert.equal(get('asof').value,'2026-09-30');
- assert.equal(get('horizon').value,'2026-12-30');
+ assert.equal(get('horizon').value,'2026-12-31');
  context.followBankDate=false;get('asof').value='2026-08-03';context.refreshForecastDates();
  assert.equal(get('asof').value,'2026-08-03');
  assert.equal(get('useBankDate').hidden,false);

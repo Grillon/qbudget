@@ -2,6 +2,10 @@
 
 Le [README](README.md) décrit l’utilisation actuelle. Le [CHANGELOG](CHANGELOG.md) conserve le détail historique.
 
+## 0.23.0 — Une seule barre de temps
+
+Le compte et la période se règlent à un seul endroit, en haut de Pilotage, Classer et Analyser : **Du**, **Au**, et deux rangées de raccourcis, **Passé** et **Prévision**. Par défaut, 12 mois de réalisé et 1 mois de prévision. La prévision est toujours marquée à part (pointillés, hachures, jaune). La date bancaire se règle désormais dans Réglages › Comptes. Les flux mensuels montrent enfin la prévision.
+
 ## 0.22.5 — Toutes les échéances
 
 La carte **Prochaines échéances** du Pilotage liste toutes les échéances jusqu'à la fin de prévision, dans une liste qui défile, sans changer de taille.

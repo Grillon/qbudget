@@ -76,7 +76,7 @@ test('la date de fin limite les opérations manuelles et récurrentes sans modif
 test('lien graphique → tableau : les FORECAST peuvent être retrouvées même lorsque leur affichage normal est décoché',()=>{
  const ui=fs.readFileSync(require('node:path').join(__dirname,'../src/ui.js'),'utf8');
  const html=fs.readFileSync(require('node:path').join(__dirname,'../index.html'),'utf8');
- assert.match(ui,/\('showForecastRows'\)\.checked\|\|chartSelection/);
+ assert.match(ui,/forecastUntil>at\?QBudgetEngine\.recurrencePreview/);
  assert.match(ui,/if\(chartSelection\)rows=rows\.filter\(r=>chartSelection\.ids\.has\(r\.id\)\)/);
  assert.match(ui,/QBudgetVisualSelect\.analysisRows/);
  assert.match(html,/id="analysisScopeInfo"/);

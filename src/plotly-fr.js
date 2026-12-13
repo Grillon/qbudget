@@ -1,7 +1,7 @@
 // Traduction française de Plotly (mois, jours, séparateurs et infobulles de la barre d'outils).
 // Plotly ne fournit pas ce fichier dans plotly.min.js : sans lui, config.locale:'fr' retombe sur l'anglais.
 (function(root){'use strict';
- const version='0.22.2';
+ const version='0.23.0';
  const NNBSP=' ';// espace fine insécable, comme Intl.NumberFormat('fr-FR')
  const locale={
   moduleType:'locale',name:'fr',

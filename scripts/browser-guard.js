@@ -104,10 +104,10 @@ async function main(){
   };
   for(const [name,action] of Object.entries(views))await visit(name,action);
   // Situations : tout l'historique avec prévision, tag sélectionné puis exclu, un seul compte.
-  await ev(`$('viewAnalysis').click();document.querySelector('[data-period="all"]').click();$('periodForecast').checked=true;$('periodForecast').dispatchEvent(new Event('change'));`);
+  await ev(`$('viewAnalysis').click();document.querySelector('[data-period="all"]').click();document.querySelector('[data-horizon="1"]').click();`);
   for(const tab of ['Expenses','Income','Flows'])await visit('tout + prévision · '+tab,`$('analysis${tab}').click()`);
   await visit('tout + prévision · pilotage',`$('viewDashboard').click()`);
-  await ev(`document.querySelector('[data-period="12m"]').click();$('periodForecast').checked=false;$('periodForecast').dispatchEvent(new Event('change'));$('viewAnalysis').click();$('analysisExpenses').click();const d=$('analysisTagFilter').querySelector('details');if(d)d.open=true;`);await settle();
+  await ev(`document.querySelector('[data-period="12m"]').click();document.querySelector('[data-horizon="0"]').click();$('viewAnalysis').click();$('analysisExpenses').click();const d=$('analysisTagFilter').querySelector('details');if(d)d.open=true;`);await settle();
   await ev(`[...$('analysisTagFilter').querySelectorAll('button[data-tag]')].find(b=>b.dataset.tag==='courses').click()`);
   for(const [name,action] of [['tag courses · dépenses',`$('analysisExpenses').click()`],['tag courses · flux',`$('analysisFlows').click()`],['tag courses · pilotage',`$('viewDashboard').click()`],['tag courses · journal',`$('viewEditor').click();$('editorJournalTab').click()`]])await visit(name,action);
   await ev(`$('viewAnalysis').click();$('analysisExpenses').click()`);await settle();

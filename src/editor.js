@@ -5,7 +5,7 @@
  root.QBudgetEditor=api;
 })(typeof globalThis!=='undefined'?globalThis:this,function(root){
  'use strict';
- const version='0.22.5';
+ const version='0.23.0';
  const NEW_RULE='__new_rule__';
  const lower=x=>String(x??'').toLocaleLowerCase('fr');
  const commaTags=text=>[...new Map(String(text||'').split(',').map(t=>t.trim()).filter(Boolean).map(t=>[lower(t),t])).values()];
@@ -532,10 +532,10 @@
   function tagFilterActive(){return byId('editorWithoutTags').checked||byId('editorPartialTags').checked}
   function render(){
    const model=getModel(),scope=byId('editorScope').value||'all',term=byId('editorSearch').value.trim(),mode=byId('editorSearchMode').value;
-   const shared=options.getPeriod?.();
-   if(shared){for(const [id,value] of [['editorDateFrom',shared.from],['editorDateTo',shared.to]])if(doc.activeElement!==byId(id)&&byId(id).value!==value)byId(id).value=value||''}
+   // Période et compte : ceux de la barre commune (Pilotage, Classer, Analyser).
+   const shared=options.getPeriod?.()||{from:'',to:''},account=options.getAccount?.()||'';
    const rawBounds={min:byId('editorAmountMin').value,max:byId('editorAmountMax').value,absolute:byId('editorAmountAbsolute').checked};
-   const rawPeriod={from:byId('editorDateFrom').value,to:byId('editorDateTo').value};
+   const rawPeriod={from:shared.from||'',to:shared.to||''};
    let regex=null,searchError='',bounds={active:false,min:null,max:null,from:'',to:''};
    try{regex=root.QBudgetEngine.compileSearch(term,mode)}catch(e){searchError=e.message}
    try{bounds=parseEditorFilters(rawBounds)}catch(e){searchError=[searchError,e.message].filter(Boolean).join(' · ')}
@@ -550,6 +550,7 @@
    const tags=tagSelection(),tagsActive=tagSelectionActive(),readContext=tagsActive?root.QBudgetEngine.createReadContext(model):null;
    const visible=sortItems(model,all.filter(i=>{
     if(scope!=='all'&&i.kind!==scope)return false;
+    if(account){const owner=i.kind==='rule'?model.rules?.[i.id]?.account:i.kind==='account'?i.id:i.kind==='orphan'?null:rowById.get(i.id)?.bank;if(owner!==account)return false}
     if(searchError)return false;
     if(idFilter&&!idFilter.ids.has(i.id))return false;
     if(idFilter&&i.kind!=='bank'&&i.kind!=='manual')return false;
@@ -679,9 +680,6 @@
   byId('editorSearch').oninput=resetFilter;
   byId('editorWithoutTags').onchange=byId('editorPartialTags').onchange=resetFilter;
   for(const id of ['editorAmountMin','editorAmountMax'])byId(id).addEventListener('input',resetFilter);
-  for(const id of ['editorDateFrom','editorDateTo'])byId(id).addEventListener('change',()=>{
-   if(options.setPeriod){options.setPeriod(byId('editorDateFrom').value,byId('editorDateTo').value);selectedKey='';selectedKeys.clear();selectionAnchor='';visibleLimit=pageSize;closeDetail();filterChanged()}else resetFilter();
-  });
   byId('editorAmountAbsolute').onchange=resetFilter;
   byId('editorClearRange').onclick=()=>{
    for(const id of ['editorAmountMin','editorAmountMax'])byId(id).value='';

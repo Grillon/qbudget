@@ -88,7 +88,7 @@ async function main(){
   `)===true,'tags à trois états : OU, ET, exclusion prioritaire, compositions, combinaison avec la recherche, focus conservé');
   await evaluate(`model.rows=model.rows.filter(r=>r.desc!=='Achat sans tag');save();render();`);
   await click('viewDashboard');
-  check(await evaluate(`const horizon=$('horizon').value,at=$('asof').value;const dates=[1,3,12].map(months=>{document.querySelector('[data-horizon="'+months+'"]').click();return $('horizon').value===QBudgetEngine.addMonths(at,months)});$('horizon').value=horizon;$('horizon').dispatchEvent(new Event('change',{bubbles:true}));return dates.every(Boolean);`),'les raccourcis 1, 3 et 12 mois calculent l’horizon depuis la date de consultation');
+  check(await evaluate(`const at=$('asof').value;const dates=[0,1,3,12].map(months=>{document.querySelector('[data-horizon="'+months+'"]').click();const to=months?addMonths(at,months):at;return $('periodTo').value===to&&$('horizon').value===to&&document.querySelector('[data-horizon="'+months+'"]').getAttribute('aria-pressed')==='true'&&(months?/prévision du/.test($('periodInfo').textContent):/sans prévision/.test($('periodInfo').textContent))});document.querySelector('[data-horizon="1"]').click();return dates.every(Boolean)&&$('periodTo').value===addMonths(at,1);`),'Prévision Aucune / 1 / 3 / 12 mois : Au = fin du mois N mois après la date bancaire');
   await choose('account','BPS');await click('viewAnalysis');await click('analysisFlows');
   check(await evaluate(`return $('account').value==='BPS'&&$('flowsChart').getClientRects().length>0&&!$('sunburstChart').getClientRects().length;`),'Analyse des flux : compte conservé et seul le graphique demandé est visible');
   await click('analysisBreakdown');
@@ -115,16 +115,17 @@ async function main(){
   check(await evaluate(`return $('analysisIncomeBreakdown').getAttribute('aria-pressed')==='true'&&$('donutChart').getClientRects().length>0;`),'« Retour au graphique » revient à la répartition des recettes');
   await click('analysisExpenses');
   check(await evaluate(`for(let i=0;i<60;i++){if($('sunburstChart').data?.[0]?.labels?.[0]==='Dépenses')break;await new Promise(r=>setTimeout(r,25));}return $('sunburstChart').data[0].labels[0]==='Dépenses'&&$('expensesTitle').textContent==='Explorer les dépenses';`),'Dépenses : le sunburst revient aux dépenses');
-  check(await evaluate(`const at=$('asof').value;return !$('periodBar').hidden&&$('periodTo').value===at&&$('periodFrom').value===dayAfter(QBudgetEngine.addMonths(at,-12));`),'période par défaut : 12 derniers mois jusqu’à la date bancaire');
+  check(await evaluate(`const at=$('asof').value;return !$('workspaceContext').hidden&&$('periodTo').value===addMonths(at,1)&&$('periodFrom').value===dayAfter(QBudgetEngine.addMonths(at,-12));`),'période par défaut : 12 mois de réalisé + 1 mois de prévision');
   const rootOf=`for(let i=0;i<60;i++){await new Promise(r=>setTimeout(r,25));}return $('sunburstChart').data?.[0]?.values?.[0]||0;`;
   const twelve=await evaluate(rootOf);
   await evaluate(`document.querySelector('[data-period="month"]').click();`);const month=await evaluate(rootOf);
   await evaluate(`document.querySelector('[data-period="all"]').click();`);const all=await evaluate(rootOf);
   check(month<=twelve&&twelve<=all&&await evaluate(`return $('periodFrom').value===''&&document.querySelector('[data-period="all"]').getAttribute('aria-pressed')==='true';`),'raccourcis de période : mois ≤ 12 mois ≤ tout l’historique');
-  check(await evaluate(`const rows=QBudgetVisualSelect.analysisRows(model,{at:$('asof').value,until:$('periodTo').value,from:$('periodFrom').value,filter:operationFilter()}).rows;return rows.every(r=>r.date<=$('periodTo').value)&&!rows.some(r=>r.forecast);`),'sans prolongation, aucune échéance calculée n’entre dans l’analyse');
-  await evaluate(`$('periodForecast').checked=true;$('periodForecast').dispatchEvent(new Event('change'));`);
-  check(await evaluate(`return $('periodTo').value===$('horizon').value&&/prévision jusqu/.test($('periodInfo').textContent);`),'« Prolonger jusqu’à la fin de prévision » étend la période et le signale');
-  await evaluate(`$('periodForecast').checked=false;$('periodForecast').dispatchEvent(new Event('change'));document.querySelector('[data-period="12m"]').click();`);
+  await evaluate(`document.querySelector('[data-horizon="0"]').click();`);
+  check(await evaluate(`const rows=QBudgetVisualSelect.analysisRows(model,{at:$('asof').value,until:$('periodTo').value,from:$('periodFrom').value,filter:operationFilter()}).rows;return $('periodTo').value===$('asof').value&&rows.every(r=>r.date<=$('asof').value)&&!rows.some(r=>r.forecast)&&/sans prévision/.test($('periodInfo').textContent);`),'Prévision « Aucune » : aucune échéance calculée n’entre dans l’analyse');
+  await evaluate(`document.querySelector('[data-horizon="12"]').click();`);
+  check(await evaluate(`const at=$('asof').value,rows=QBudgetVisualSelect.analysisRows(model,{at,until:$('periodTo').value,from:$('periodFrom').value,filter:operationFilter()}).rows;return $('periodTo').value===$('horizon').value&&rows.some(r=>r.forecast&&r.date>at)&&/prévision du/.test($('periodInfo').textContent)&&/prévu/.test($('analysisScopeInfo').textContent);`),'Prévision 12 mois : l’analyse inclut les prévisions, signalées à part');
+  await evaluate(`document.querySelector('[data-horizon="1"]').click();document.querySelector('[data-period="12m"]').click();`);
   check(await evaluate(`
    const host=$('analysisTagFilter');const d=host.querySelector('details');d.open=true;d.dispatchEvent(new Event('toggle'));
    const first=$('analysisTagFilter').querySelector('details button[data-tag]');const key=first.dataset.tag;first.click();
@@ -134,23 +135,36 @@ async function main(){
    const ok2=operationFilter().excludeTags.map(t=>t.toLocaleLowerCase('fr')).includes(key)&&document.activeElement?.dataset?.tag===key;
    window._sharedTag=key;return ok1&&ok2;`),'Analyser : tags cliquables à trois états, focus conservé');
   await click('viewEditor');await click('editorJournalTab');
-  check(await evaluate(`const d=$('editorCategoryOverview').querySelector('details');d.open=true;d.dispatchEvent(new Event('toggle'));const b=[...$('editorCategoryOverview').querySelectorAll('button[data-tag]')].find(b=>b.dataset.tag===window._sharedTag);return b.classList.contains('editor-tag-exclude')&&/✕/.test($('editorCount').textContent)&&$('editorDateFrom').value===$('periodFrom').value&&$('editorDateTo').value===$('periodTo').value;`),'Classer reprend les tags et la période d’Analyser (référentiel unique)');
-  await evaluate(`$('editorDateFrom').value='2026-01-01';$('editorDateFrom').dispatchEvent(new Event('change'));`);
+  check(await evaluate(`const d=$('editorCategoryOverview').querySelector('details');d.open=true;d.dispatchEvent(new Event('toggle'));const b=[...$('editorCategoryOverview').querySelectorAll('button[data-tag]')].find(b=>b.dataset.tag===window._sharedTag);return b.classList.contains('editor-tag-exclude')&&/✕/.test($('editorCount').textContent)&&!$('workspaceContext').hidden&&$('workspaceContext').getClientRects().length>0;`),'Classer reprend les tags et la barre de temps d’Analyser (référentiel unique)');
+  await choose('periodFrom','2026-01-01');
   check(await evaluate(`return $('periodFrom').value==='2026-01-01'&&$('editorCount').textContent.includes('période du 01/01/2026');`),'une période choisie dans Classer s’applique à Analyser');
   await click('viewDashboard');
-  check(await evaluate(`return !$('periodBar').hidden&&/Filtre partagé : ✕/.test($('filteredInfo').textContent)&&$('filteredInfo').textContent.includes('au '+displayDate(('2025-12-31'>$('chart').data[0].x[0]?'2025-12-31':$('chart').data[0].x[0])));`),'Pilotage : l’impact filtré suit les tags et démarre au début de la période');
+  check(await evaluate(`return !$('workspaceContext').hidden&&/Filtre partagé : ✕/.test($('filteredInfo').textContent)&&$('filteredInfo').textContent.includes('au '+displayDate(('2025-12-31'>$('chart').data[0].x[0]?'2025-12-31':$('chart').data[0].x[0])));`),'Pilotage : l’impact filtré suit les tags et démarre au début de la période');
   await click('viewAnalysis');await click('analysisExpenses');
   await evaluate(`$('analysisTagClear').click();document.querySelector('[data-period="12m"]').click();`);
   await click('viewDashboard');
-  check(await evaluate(`return $('periodBar').hidden&&!$('filteredInfo').textContent;`),'Pilotage sans filtre : ni période ni courbe d’impact');
+  check(await evaluate(`return !$('workspaceContext').hidden&&!$('filteredInfo').textContent;`),'Pilotage sans filtre : barre de temps visible, pas de courbe d’impact');
+  // 0.23.0 : une seule barre de temps.
+  check(await evaluate(`const c=$('chart'),r=c.layout.xaxis.range,first=c.data[0].x[0];const from=$('periodFrom').value;return String(r[1]).slice(0,10)===$('periodTo').value&&String(r[0]).slice(0,10)===(from>first?from:first)&&(c.layout.shapes||[]).some(s=>String(s.x0).slice(0,10)===$('asof').value)&&(c.layout.annotations||[]).some(a=>a.text==='Date bancaire');`),'Pilotage : courbe de Du à Au, trait « Date bancaire »');
+  await click('viewImports');
+  check(await evaluate(`return $('workspaceContext').hidden;`),'Importer : pas de barre de temps');
+  await click('viewAnalysis');await click('analysisFlows');
+  check(await evaluate(`for(let i=0;i<40;i++){if($('flowsChart').data?.length)break;await new Promise(r=>setTimeout(r,25));}const names=$('flowsChart').data.map(t=>t.name);return names.includes('Recettes prévues')&&names.includes('Dépenses prévues');`),'Flux mensuels : recettes et dépenses prévues en traces distinctes');
+  await click('viewEditor');await click('editorJournalTab');await choose('account','BPS');
+  check(await evaluate(`await new Promise(r=>setTimeout(r,100));const ids=[...document.querySelectorAll('#editorItems tr[data-key^="row:"]')].map(tr=>tr.dataset.key.slice(4));return ids.length>0&&ids.every(id=>{const r=model.rows.find(x=>x.id===id);return !r||r.bank==='BPS'});`),'Classer › Journal : suit le compte choisi dans la barre');
+  await choose('account','');await click('viewDashboard');
   await click('viewAnalysis');
   await evaluate(`sharedFilter.tags.set('transfert_intercomptes',{tag:'transfert_intercomptes',state:'exclude'});sharedFilterChanged();`);
   await click('analysisExpenses');
+  const sunWithForecast=await evaluate(`for(let i=0;i<60;i++){await new Promise(r=>setTimeout(r,25));}return $('sunburstChart').data?.[0]?.values?.[0]||0;`);
+  const forecastDebit=await evaluate(`const at=$('asof').value;return QBudgetVisualSelect.analysisRows(model,{at,until:$('periodTo').value,from:$('periodFrom').value,account:selected,filter:operationFilter()}).rows.filter(r=>(r.forecast||r.nature==='planned')&&r.date>at&&r.amount<0).reduce((s,r)=>s-r.amount,0);`);
+  await evaluate(`document.querySelector('[data-horizon="0"]').click();`);
   const sunRoot=await evaluate(`for(let i=0;i<60;i++){await new Promise(r=>setTimeout(r,25));}return $('sunburstChart').data?.[0]?.values?.[0]||0;`);
+  check(forecastDebit>0&&Math.abs(sunWithForecast-sunRoot-forecastDebit)<0.005,`sunburst avec 1 mois de prévision = réalisé (${sunRoot}) + dépenses prévues (${forecastDebit})`);
   await click('viewEditor');await click('editorJournalTab');
   const journal=await evaluate(`const text=$('editorCount').textContent.replace(/[\\u202f\\u00a0]/g,' ');const m=text.match(/\\(−([\\d ]+,\\d\\d) € de dépenses/)||text.match(/total −([\\d ]+,\\d\\d) €/);return {debit:m?Number(m[1].replace(/ /g,'').replace(',','.')):null,text,excluded:model.excludedAccounts.length,undated:/à dater non comptée/.test(text)};`);
   check(journal.excluded===0&&journal.debit!==null&&Math.abs(journal.debit-sunRoot)<0.005,`référentiel unique : dépenses du journal (${journal.debit}) = racine du sunburst (${sunRoot}) · tous comptes, 12 mois, ✕ transfert_intercomptes, à dater à part`);
-  await evaluate(`sharedFilter.tags.clear();sharedFilterChanged();`);
+  await evaluate(`sharedFilter.tags.clear();document.querySelector('[data-horizon="1"]').click();`);
   await click('viewAnalysis');
   await choose('account','BPS');
   await click('viewSettings');await click('settingsAccounts');
@@ -343,7 +357,7 @@ async function main(){
   check(await evaluate(`return JSON.stringify(model.recurrenceBacklog)===${JSON.stringify(JSON.stringify(retiredFixture.annotations.recurrenceBacklog))}&&JSON.stringify(model.notes)===${JSON.stringify(JSON.stringify(retiredFixture.annotations.notes))}&&JSON.stringify(QBudgetEngine.forecast(model,'2026-11-01','2027-12-31'))===${JSON.stringify(JSON.stringify(retiredFixture.forecast))};`),'anciennes annotations importées et rechargées : archives et forecast préservés');
   await click('viewSettings');await click('settingsRules');
   check(await evaluate(`return $('rules').getClientRects().length>0&&[...$('rules').querySelectorAll('select')].some(select=>select.value==='semestriel'&&!select.disabled);`),'une règle semestrielle déjà validée reste éditable dans les réglages des récurrences');
-  await click('viewDashboard');await choose('asof','2026-11-01');await choose('horizon','2027-12-31');
+  await click('viewDashboard');await choose('asof','2026-11-01');await choose('periodTo','2027-12-31');
   await click('openManual');
   await choose('manualAccount','BPS');await choose('manualNature','actual');await input('manualDate','2026-10-20');await input('manualDesc','Saisie réelle sauvegarde');await input('manualAmount','-17.50');await input('manualTags','Perso, libre_sauvegarde');await click('addManual');
   check(await evaluate(`return !$('manualDialog').open&&model.rows.some(row=>row.manual&&row.desc==='Saisie réelle sauvegarde'&&row.amount===-17.5);`),'ajout depuis le pilotage : la saisie est enregistrée et la fenêtre se ferme');
@@ -366,7 +380,7 @@ async function main(){
   const invalidBackup=structuredClone(completeBackup.data);invalidBackup.bankRows[0].amount=null;
   await evaluate(`window._alerts=[];window._invalidBackupQuestions=0;window.confirm=()=>{window._invalidBackupQuestions++;return true};`);await uploadBackup(invalidBackup);
   check(await evaluate(`return window._alerts.some(message=>message.includes('Restauration non effectuée'))&&window._invalidBackupQuestions===0&&JSON.stringify(model)===window._beforeCancelledBackup&&localStorage.getItem(KEY)===window._beforeCancelledStorage;`),'fichier invalide refusé avant confirmation, sans restauration partielle');
-  await protect();await click('clearData');await choose('asof','2020-01-01');await choose('horizon','2020-02-01');await uploadBackup(completeBackup.data);
+  await protect();await click('clearData');await choose('asof','2020-01-01');await choose('periodTo','2020-02-01');await uploadBackup(completeBackup.data);
   check(await evaluate(`return model.rows.length===19&&model.rows.filter(r=>r.manual).length===3&&model.rows.some(r=>r.manual&&r.date===null&&r.desc==='Saisie flottante sauvegarde')&&JSON.stringify(model.rows.map(r=>r.id).sort())===${JSON.stringify(JSON.stringify(beforeBackup.ids))}&&$('asof').value==='2026-11-01'&&$('horizon').value==='2027-12-31';`),'restauration sur budget vide, sans CSV : opérations, identifiants et dates de consultation récupérés');
   check(await evaluate(`return JSON.stringify(QBudgetEngine.forecast(model,'2026-11-01','2027-12-31'))===${JSON.stringify(JSON.stringify(beforeBackup.forecast))}&&QBudgetEngine.auditCsv(QBudgetEngine.auditOperations(model,{scope:'all',at:'2026-11-01',until:'2027-12-31'}))===${JSON.stringify(beforeBackup.audit)};`),'restauration complète : forecast et audit identiques, flottantes hors calcul');
   await uploadBackup(completeBackup.data);
@@ -405,9 +419,9 @@ async function main(){
   await evaluate(`document.querySelector('[data-horizon="3"]').click();`);
   const newestBankRow='2026-11-19;BoursoBank;Courant;Salaire;1500;EUR';
   await upload(classificationHeader+newestBankRow+'\n'+newMarket+'\n'+previousMarket,3);
-  check(await evaluate(`return $('asof').value==='2026-11-19'&&$('horizon').value==='2027-02-19'&&$('auditAt').value==='2026-11-19';`),'le prochain relevé décale le départ et conserve l’horizon relatif choisi');
+  check(await evaluate(`return $('asof').value==='2026-11-19'&&$('horizon').value==='2027-02-28'&&$('auditAt').value==='2026-11-19';`),'le prochain relevé décale le départ et conserve l’horizon relatif choisi');
   await choose('account','BPS');
-  check(await evaluate(`return $('asof').value==='2026-11-08'&&$('horizon').value==='2027-02-08';`),'la prévision de chaque compte part de ses propres écritures bancaires');
+  check(await evaluate(`return $('asof').value==='2026-11-08'&&$('horizon').value==='2027-02-28';`),'la prévision de chaque compte part de ses propres écritures bancaires');
   // 0.22.1 : créer une récurrence depuis le journal, sans piège « Récurrent » orphelin.
   await choose('account','');await click('viewEditor');await click('editorJournalTab');
   const recurrence=await evaluate(`
@@ -447,16 +461,16 @@ async function main(){
    $('editorScope').value='forecast';$('editorScope').dispatchEvent(new Event('change'));await new Promise(r=>setTimeout(r,150));
    const rows=[...document.querySelectorAll('#editorItems tr.editor-forecast')];
    const out={expected:expected.length,shown:rows.length,readonly:rows.every(r=>r.querySelector('.editor-checkbox').disabled),badge:rows.every(r=>/Prévision/.test(r.textContent)),
-    counted:/prévision\\(s\\) en jaune/.test($('editorCount').textContent),beyondPeriod:expected.some(r=>r.date>$('editorDateTo').value)};
+    counted:/prévision\\(s\\) en jaune/.test($('editorCount').textContent),beyondPeriod:expected.every(r=>r.date<=$('periodTo').value)};
    const first=rows[0];first.click();await new Promise(r=>setTimeout(r,120));
    out.opensRule=!$('editorDetailBackdrop').hidden&&$('editorDetailTitle').textContent==='Modifier la récurrence';$('editorClose').click();
    $('editorScope').value='all';$('editorScope').dispatchEvent(new Event('change'));
    return out;`);
-  check(yellow.expected>0&&yellow.shown===yellow.expected&&yellow.beyondPeriod,'journal : toutes les prévisions jusqu’à la fin de prévision, au-delà de la période');
+  check(yellow.expected>0&&yellow.shown===yellow.expected&&yellow.beyondPeriod,'journal : toutes les prévisions jusqu’à « Au »');
   check(yellow.readonly&&yellow.badge&&yellow.counted,'journal : prévisions en lecture seule, marquées et comptées à part');
   check(yellow.opensRule,'journal : un clic sur une prévision ouvre sa récurrence');
   await click('viewAnalysis');await click('analysisRows');
-  check(await evaluate(`const n=QBudgetEngine.recurrencePreview(model,$('asof').value,$('horizon').value,selected).length;return n>0&&document.querySelectorAll('#rows tr.operation-main.forecast-row').length===n&&!$('periodForecast').checked;`),'opérations filtrées : prévisions jaunes sans cocher « Prolonger », comme avant la 0.22.0');
+  check(await evaluate(`const n=QBudgetEngine.recurrencePreview(model,$('asof').value,$('horizon').value,selected).length;return n>0&&document.querySelectorAll('#rows tr.operation-main.forecast-row').length===n`),'opérations filtrées : prévisions jaunes jusqu’à « Au »');
   // 0.22.4 : deux virements identiques le même jour = deux récurrences, sans question piège.
   await evaluate(`window._alerts=[];`);await click('clearData');
   await upload('Date;Banque;Compte;Libellé;Montant;Devise;Identifiant;Référence bancaire\n2026-09-05;BoursoBank;Courant;VIR PERMANENT;-200,00;EUR;;\n2026-10-01;BoursoBank;Courant;Salaire;2000,00;EUR;;\n2026-10-05;BoursoBank;Courant;VIR PERMANENT;-200,00;EUR;;\n2026-10-05;BoursoBank;Courant;VIR PERMANENT;-200,00;EUR;;',4);

@@ -109,7 +109,7 @@ test('import/export annotations avec la démo pro/perso (aucune duplication, dat
 });
 test('interface : bascule forecast + différenciation visuelle + API DevTools',()=>{
  const h=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8')+fs.readFileSync(path.join(__dirname,'../src/ui.js'),'utf8');
- assert.match(h,/id="showForecastRows" checked/);
+ assert.match(h,/data-horizon="1" aria-pressed="true"/);assert.match(h,/data-horizon="0"/);
  assert.match(h,/QBudgetEngine\.recurrencePreview\(model,at,forecastUntil,selected\)/);
  assert.match(h,/PRÉVISION · calculée/);
  assert.match(h,/operation-main/);assert.match(h,/operation-detail/);assert.match(h,/forecast-row/);
