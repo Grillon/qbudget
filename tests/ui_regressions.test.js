@@ -85,7 +85,7 @@ test('résumé : prévision et points de courbe viennent du moteur avec ses arro
 test('dashboard : une date prévue antérieure à la consultation est refusée avant mutation',()=>{
  const row={id:'m1',manual:true,bank:'BPS',date:'2026-11-01',desc:'Prévue',amount:-5,nature:'planned'};
  const {context,get}=environment({rows:[row],notes:{},references:{},rules:{},accounts:['BPS'],excludedAccounts:[]});get('asof').value='2026-10-25';get('horizon').value='2026-11-30';get('sort').value='asc';let alerts=0;
- Object.assign(context,{inAccount:()=>[row],operationFilter:()=>({}),filteredAnalysisRows:rows=>rows,chartSelection:null,matchingSavedRows:[],tableRowLimit:150,selectedRowIds:new Set(),updateMatchingTagButton(){},updateBulkStatus(){},notes:()=>({}),key:r=>r.bank,alert(){alerts++},connectRule(){},setTags(){},update(){}});
+ Object.assign(context,{analysisPeriod:()=>({from:'',to:'2026-11-30',at:'2026-10-25',forecast:true,error:''}),renderPeriodInfo(){},inAccount:()=>[row],operationFilter:()=>({}),filteredAnalysisRows:rows=>rows,chartSelection:null,matchingSavedRows:[],tableRowLimit:150,selectedRowIds:new Set(),updateMatchingTagButton(){},updateBulkStatus(){},notes:()=>({}),key:r=>r.bank,alert(){alerts++},connectRule(){},setTags(){},update(){}});
  vm.runInContext(section(ui,'function renderRows(){','function update(r,patch)'),context);context.renderRows();
  const date=get('rows').children[0].children[1].children[0];date.value='2026-10-20';date.listeners.change();
  assert.equal(row.date,'2026-11-01');assert.equal(date.value,'2026-11-01');assert.equal(alerts,1);
@@ -130,7 +130,7 @@ test('prévision : dernière date bancaire du périmètre, reprise après import
   row('A','2027-01-02',-12,{forecast:true}),row('A','2026-10-05',-12,{nature:'planned'})
  ];
  context.model.excludedAccounts=['Hors cumul'];
- Object.assign(context,{followBankDate:true,horizonMode:'month-end',updateHorizonShortcuts(){}});
+ Object.assign(context,{followBankDate:true,horizonMode:'month-end',updateHorizonShortcuts(){},refreshPeriod(){}});
  vm.runInContext(section(ui,'function addMonths(iso,n){','function plotLayout('),context);
  context.refreshForecastDates();
  assert.equal(get('asof').value,'2026-10-19');

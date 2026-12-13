@@ -2,6 +2,10 @@
 
 Le [README](README.md) décrit l’utilisation actuelle. Le [CHANGELOG](CHANGELOG.md) conserve le détail historique.
 
+## 0.22.0 — Un seul référentiel pour classer, analyser et piloter
+
+Une **période d’analyse** (du … au …, 12 derniers mois par défaut) et une **sélection de tags** (sélectionnés, exclus, OU / ET) sont partagées par **Classer**, **Analyser** et la courbe **Impact filtré** du **Pilotage**. Par défaut, l’analyse ne porte que sur le réalisé, jusqu’à la dernière date bancaire ; la prévision n’y entre que sur demande. À filtres identiques, le total du journal et celui des graphiques concordent.
+
 ## 0.21.3 — Tags à trois états
 
 Dans **Classer › Journal**, les tags cliquables se sélectionnent (bleu), s'excluent (rouge) ou reviennent à neutre. Les tags sélectionnés se combinent en OU ou en ET ; l'exclusion prime, sauf avec l'option **Accepter les compositions**.

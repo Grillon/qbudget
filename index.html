@@ -52,9 +52,9 @@
 /* Éditeur : grille dense pleine largeur, aucune table latérale ni défilement horizontal. */
 .editor-grid{display:block;margin:12px 0}
 .editor-sidebar{background:#fff;border:1px solid #dce3ed;border-radius:12px;padding:12px;min-width:0}
-.editor-filterbar{display:grid;grid-template-columns:minmax(140px,1fr) minmax(220px,2fr) minmax(115px,.75fr);gap:10px;align-items:end}
+.editor-filterbar{display:grid;grid-template-columns:minmax(130px,1fr) minmax(200px,2fr) minmax(100px,.7fr) minmax(125px,.85fr) minmax(125px,.85fr);gap:10px;align-items:end}
 .editor-filterbar .editor-field{margin:0}
-.editor-rangebar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr)) auto repeat(2,minmax(0,1fr)) auto;gap:9px;align-items:end;margin-top:9px}
+.editor-rangebar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr)) auto auto;gap:9px;align-items:end;margin-top:9px}
 .editor-rangebar .editor-field{margin:0;min-width:0}
 .editor-rangebar input{width:100%;min-width:0}
 .editor-rangebar .editor-check{display:flex;gap:6px;align-items:center;white-space:nowrap;padding-bottom:9px;font-size:13px}.editor-rangebar .editor-check input{width:auto}
@@ -219,7 +219,19 @@
 <button type="button" class="secondary" data-horizon="3" aria-pressed="false">3 mois</button>
 <button type="button" class="secondary" data-horizon="12" aria-pressed="false">12 mois</button>
 <button type="button" class="secondary" id="useBankDate" hidden>Revenir à la dernière date bancaire</button>
-</div></div></div>
+</div></div>
+<div id="periodBar" class="filters workspace-fields period-bar" role="group" aria-label="Période d’analyse">
+<label class="field">Analyser du<input id="periodFrom" type="date" title="Vide : depuis la première opération"></label>
+<label class="field">au<input id="periodTo" type="date"></label>
+<div class="workspace-shortcuts" role="group" aria-label="Raccourcis de période">
+<button type="button" class="secondary" data-period="month" aria-pressed="false">Mois en cours</button>
+<button type="button" class="secondary" data-period="12m" aria-pressed="true">12 derniers mois</button>
+<button type="button" class="secondary" data-period="year" aria-pressed="false">Année en cours</button>
+<button type="button" class="secondary" data-period="all" aria-pressed="false">Tout l’historique</button>
+<label class="transfer-toggle"><input type="checkbox" id="periodForecast"> Prolonger jusqu’à la fin de prévision</label>
+</div>
+<p id="periodInfo" class="mutednote period-info" role="status"></p>
+</div></div>
 
 <nav id="analysisNav" class="workspace-tabs" aria-label="Vues d’analyse" hidden>
 <button type="button" id="analysisExpenses" class="workspace-tab" aria-pressed="true">Dépenses</button>
@@ -236,12 +248,12 @@
 </nav>
 <div id="analysisFilters" class="analysis-filters" hidden>
 <div class="filters workspace-fields"><label class="field">Rechercher<input id="search" placeholder="Libellé, tag, compte…"></label>
-<label class="field">Tags<input id="operationTags" placeholder="Tags séparés par des virgules"></label></div>
+</div>
+<div id="analysisTagFilter" class="shared-tag-filter" role="group" aria-label="Filtre de tags partagé avec Classer et Pilotage"></div>
 <details id="analysisAdvancedFilters"><summary>Filtres avancés</summary>
 <div class="filters">
 <label class="field">Mode de recherche<select id="searchMode"><option value="text">Texte</option><option value="regex">Regex (insensible à la casse)</option></select></label>
 <label class="field">Type<select id="typeFilter"><option value="">Tous</option><option value="ponctuel">Ponctuel</option><option value="recurrent">Récurrent</option></select></label>
-<label class="field">Combiner les tags<select id="operationTagMode"><option value="all">Tous (ET)</option><option value="any">Au moins un (OU)</option></select></label>
 <label class="transfer-toggle"><input type="checkbox" id="showForecastRows" checked> Afficher les récurrences futures dans les écritures et l’impact</label>
 </div></details>
 <div id="analysisExpenseScope"><label class="transfer-toggle"><input id="excludeTransfersDonut" type="checkbox" checked> Exclure les transferts intercomptes des répartitions</label><p id="analysisScopeInfo" class="mutednote" role="status"></p></div>
@@ -345,16 +357,16 @@
 <label class="editor-field"><span>Afficher</span><select id="editorScope"><option value="all">Tous</option><option value="bank">Annotations bancaires</option><option value="manual">Opérations manuelles</option><option value="rule">Récurrences</option><option value="account">Comptes</option><option value="orphan">Références non résolues</option></select></label>
 <label class="editor-field"><span>Rechercher</span><input id="editorSearch" placeholder="Libellé, compte, tag, montant…" autocomplete="off"></label>
 <label class="editor-field"><span>Recherche</span><select id="editorSearchMode"><option value="text">Texte</option><option value="regex">Regex</option></select></label>
+<label class="editor-field"><span>Période du</span><input id="editorDateFrom" type="date" title="Période partagée avec Analyser et Pilotage · vide : depuis la première opération"></label>
+<label class="editor-field"><span>au</span><input id="editorDateTo" type="date" title="Période partagée avec Analyser et Pilotage"></label>
 </div>
 <details id="editorAdvancedFilters"><summary>Filtres avancés</summary>
 <div class="editor-rangebar" aria-label="Filtres de montant et de période">
 <label class="editor-field"><span>Montant min (€)</span><input id="editorAmountMin" type="text" inputmode="text" placeholder="Ex. -200" autocomplete="off"></label>
 <label class="editor-field"><span>Montant max (€)</span><input id="editorAmountMax" type="text" inputmode="text" placeholder="Ex. -50" autocomplete="off"></label>
 <label class="editor-check"><input type="checkbox" id="editorAmountAbsolute"> Valeur absolue</label>
-<label class="editor-field"><span>Du (inclus)</span><input id="editorDateFrom" type="date"></label>
-<label class="editor-field"><span>Au (inclus)</span><input id="editorDateTo" type="date"></label>
-<button type="button" id="editorClearRange" class="secondary" title="Effacer uniquement les filtres montant et période">Effacer ces filtres</button>
-</div><p class="editor-range-help">Montants signés : les dépenses sont négatives (ex. de -200 à -50). Coche « Valeur absolue » pour comparer débits et crédits sans leur signe · bornes et dates incluses. Ces filtres concernent les opérations enregistrées, pas les règles ou comptes.</p>
+<button type="button" id="editorClearRange" class="secondary" title="Effacer uniquement les filtres de montant">Effacer les montants</button>
+</div><p class="editor-range-help">Montants signés : les dépenses sont négatives (ex. de -200 à -50). Coche « Valeur absolue » pour comparer débits et crédits sans leur signe · bornes incluses. La période (en haut) est partagée avec Analyser et Pilotage ; elle ne masque ni les opérations à dater, ni les règles, ni les comptes.</p>
 <div class="toolbar" style="margin:8px 0"><label><input type="checkbox" id="editorWithoutTags"> Sans tags</label><label><input type="checkbox" id="editorPartialTags"> Libellés partiellement tagués</label></div>
 <p class="editor-range-help">Tags manuels et par association inclus. Libellés partiellement tagués : même compte source et libellé (casse et espaces ignorés), avec des opérations taguées et d’autres sans tag dans l’historique chargé. Cocher les deux cases montre uniquement celles sans tag. Les résultats sont les correspondances taguables ci-dessous.</p>
 </details>

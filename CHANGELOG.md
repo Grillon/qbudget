@@ -1,3 +1,14 @@
+# qbudget V0.22.0 — Référentiel unique : période et tags partagés
+
+- **Période d’analyse** « Analyser du … au … » choisie librement, avec raccourcis **Mois en cours**, **12 derniers mois** (par défaut), **Année en cours**, **Tout l’historique** et **Prolonger jusqu’à la fin de prévision**. La dernière date bancaire sépare le réalisé de la prévision : par défaut, l’analyse ne contient que du réalisé.
+- La même période s’applique aux graphiques (dépenses, recettes, répartitions, flux mensuels), aux écritures filtrées et au journal (**Période du / au** en haut de Classer). Les opérations à dater, les règles et les comptes ne sont jamais masqués par la période.
+- **Tags partagés** : la sélection à trois états du journal (✓ / ✕ / neutre, OU / ET, compositions) est celle d’Analyser, qui remplace le champ texte par les mêmes tags cliquables. La courbe **Impact filtré** du Pilotage suit ces tags et démarre au début de la période.
+- Correction : le sunburst n’additionne plus tout l’historique jusqu’à la fin de prévision ; à période et filtres identiques, le total des dépenses du journal égale la racine du sunburst (test dédié).
+- Moteur : `operationMatchesFilter` accepte `excludeTags` et `compose` ; un tag est reconnu à travers sa catégorie (y compris Récurrent / Ponctuel issus du type) ; `hasOperationFilter` compte les exclusions. Le ET reste le mode par défaut du moteur et du CLI. `analysisRows` accepte une date de début.
+- Les soldes, la projection et les formats de fichiers sont inchangés ; la sélection de tags et la période ne sont pas enregistrées.
+
+---
+
 # qbudget V0.21.3 — Tags à trois états dans le journal
 
 - Classer › Journal › **Catégories → tags → opérations** : chaque tag cliquable a trois états. 1er clic **✓ sélectionné** (bleu), 2e clic **✕ exclu** (rouge), 3e clic neutre. Plusieurs tags peuvent être choisis ; « Voir tout » remet tout à neutre.

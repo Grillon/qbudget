@@ -43,14 +43,16 @@
  // Une seule sélection de dépenses pour Camembert / Sunburst / Treemap.
  // Les opérations prévues saisies par l'utilisateur sont conservées ; les flottantes
  // restent hors horizon. Les récurrences sont générées à la volée (aucune sauvegarde).
- function analysisRows(model,{at,until,account='',filter={}}={}){
+ // Période d'analyse [from, until] : from vide = depuis le début de l'historique.
+ // Les récurrences calculées n'existent qu'au-delà de la date bancaire (at) : elles n'entrent que si la période la dépasse.
+ function analysisRows(model,{at,until,from='',account='',filter={}}={}){
   const end=until>=at?until:at;
   const accounts=new Set(account?[account]:engine.includedAccountNames(model));
   const valid=row=>accounts.has(row.bank)&&(!row.currency||row.currency==='EUR')&&engine.operationMatchesFilter(model,row,filter);
-  const stored=(model.rows||[]).filter(row=>!engine.isFloating(row)&&row.date<=end&&valid(row));
-  const recurrent=until>=at?engine.recurrencePreview(model,at,until,account).filter(valid):[];
+  const stored=(model.rows||[]).filter(row=>!engine.isFloating(row)&&row.date<=until&&(!from||row.date>=from)&&valid(row));
+  const recurrent=until>at?engine.recurrencePreview(model,at,until,account).filter(row=>(!from||row.date>=from)&&valid(row)):[];
   return {
-   rows:[...stored,...recurrent],end,
+   rows:[...stored,...recurrent],end:until,from,
    actualCount:stored.filter(row=>row.nature!=='planned'&&row.date<=at).length,
    plannedCount:stored.filter(row=>row.nature==='planned'||row.date>at).length,
    forecastCount:recurrent.length

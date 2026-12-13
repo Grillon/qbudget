@@ -173,10 +173,24 @@ function compileSearch(search='',mode='text'){
 }
 // Filtre unique pour le tableau, les analyses et l'impact sur le graphique.
 // Les tags ne créent aucune logique métier ni multiplication des montants.
-function operationMatchesFilter(model,row,{search='',searchMode='text',searchRegex=null,type='',tags=[],tagMode='all'}={},context){
+// Un tag est reconnu à travers sa catégorie : une catégorie alimentée par le type
+// (Récurrent / Ponctuel) répond aussi pour les opérations sans tag de cette catégorie.
+function rowHasTag(model,row,tag,context){
+ const wanted=fold(tag);if(!wanted)return false;
+ const category=tagCategories(model).find(c=>(c.tags||[]).some(t=>fold(t)===wanted));
+ return (category?tagsByCategory(model,row,category,context):rowTags(model,row,context)).some(t=>fold(t)===wanted);
+}
+// Tags à trois états. include : sélectionnés (combine 'any' = OU, 'all' = ET) ; exclude : exclus.
+// Par défaut l'exclusion prime ; compose=true garde une opération qui porte aussi un tag sélectionné.
+function matchesTagStates(has,{include=[],exclude=[],combine='all',compose=false}={}){
+ if(include.length&&!(combine==='any'?include.some(has):include.every(has)))return false;
+ if(!exclude.some(has))return true;
+ return !!(compose&&include.length);
+}
+function operationMatchesFilter(model,row,{search='',searchMode='text',searchRegex=null,type='',tags=[],tagMode='all',excludeTags=[],compose=false}={},context){
  const rowTags=(row.forecast?(row.tags||[]):tagsFor(model,row,context)).map(t=>String(t).toLocaleLowerCase('fr'));
- const wanted=tags.map(t=>String(t).trim().toLocaleLowerCase('fr')).filter(Boolean);
- if(wanted.length&&!(tagMode==='any'?wanted.some(t=>rowTags.includes(t)):wanted.every(t=>rowTags.includes(t))))return false;
+ const include=tags.map(t=>String(t).trim()).filter(Boolean),exclude=excludeTags.map(t=>String(t).trim()).filter(Boolean);
+ if((include.length||exclude.length)&&!matchesTagStates(tag=>rowHasTag(model,row,tag,context),{include,exclude,combine:tagMode==='any'?'any':'all',compose}))return false;
  const kind=row.forecast?'recurrent':(model.notes?.[row.id]?.type||'');
  if(type&&kind!==type)return false;
  const term=String(search).trim();
@@ -189,8 +203,8 @@ function operationMatchesFilter(model,row,{search='',searchMode='text',searchReg
  const lowered=term.toLocaleLowerCase('fr');
  return fields.some(x=>String(x||'').toLocaleLowerCase('fr').includes(lowered));
 }
-function hasOperationFilter({search='',type='',tags=[]}={}){
- return !!(String(search).trim()||String(type).trim()||tags.some(t=>String(t).trim()));
+function hasOperationFilter({search='',type='',tags=[],excludeTags=[]}={}){
+ return !!(String(search).trim()||String(type).trim()||tags.some(t=>String(t).trim())||excludeTags.some(t=>String(t).trim()));
 }
 // Série analytique : cumul SIGNÉ des opérations sélectionnées, partant de 0.
 // Elle ne constitue JAMAIS un solde bancaire et n'altère ni comptes ni écritures.
@@ -389,5 +403,5 @@ function check(model){const errors=[],warnings=[];
  if(orphanCount)warnings.push(orphanCount+' annotation(s) sans opération chargée : conservées, rattachement possible dans l’éditeur');
  return {ok:errors.length===0,errors,warnings};
 }
-return {version:'0.20.7',validDate,addMonths,createReadContext,currencyDiagnostics,compileSearch,readCsv,mergeAnnotations,reimportBankRows,reassignAnnotation,pendingBankMatches,resolveBankMatch,safeBankMatchChoice,resolveSafeBankMatches,tagCategories,tagsByCategory,organizedTags,expenseBreakdown,expenseCategoryTotals,validateTagCategories,validateLabelAssociations,automaticTagsFor,manualTagsFor,labelAssociationPreview,knownTags,isFloating,accountNames,cashAccountNames,includedAccountNames,excludedAccountNames,tagsFor,operationMatchesFilter,hasOperationFilter,filteredImpact,pendingOperations,balanceAt,totalBalance,shiftDate,recurrenceEvents,forecast,check,auditOperations,auditCsv,recurrencePreview};
+return {version:'0.22.0',validDate,addMonths,createReadContext,currencyDiagnostics,compileSearch,readCsv,mergeAnnotations,reimportBankRows,reassignAnnotation,pendingBankMatches,resolveBankMatch,safeBankMatchChoice,resolveSafeBankMatches,tagCategories,tagsByCategory,organizedTags,expenseBreakdown,expenseCategoryTotals,validateTagCategories,validateLabelAssociations,automaticTagsFor,manualTagsFor,labelAssociationPreview,knownTags,isFloating,accountNames,cashAccountNames,includedAccountNames,excludedAccountNames,tagsFor,rowHasTag,matchesTagStates,operationMatchesFilter,hasOperationFilter,filteredImpact,pendingOperations,balanceAt,totalBalance,shiftDate,recurrenceEvents,forecast,check,auditOperations,auditCsv,recurrencePreview};
 });

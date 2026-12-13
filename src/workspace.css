@@ -880,3 +880,31 @@ details.help > p {
   border-color: #86efac;
   box-shadow: inset 3px 0 0 #22c55e;
 }
+
+/* Période d'analyse partagée (Analyser, Classer, impact filtré du Pilotage). */
+.workspace-context .period-bar {
+  flex-basis: 100%;
+  grid-template-columns: repeat(2, minmax(125px, 170px)) 1fr;
+  padding-top: 8px;
+  border-top: 1px dashed var(--workspace-line);
+}
+.period-bar .transfer-toggle { margin: 0 0 0 6px; font-size: 13px; }
+.period-bar .period-info { grid-column: 1 / -1; margin: 0; }
+.period-bar .period-info.filter-error { color: #b42318; }
+
+/* Filtre de tags partagé : mêmes trois états que dans le journal. */
+.shared-tag-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 8px 0 4px; font-size: 13px; }
+.shared-tag-filter .shared-tag-label { font-weight: 600; color: var(--workspace-muted); }
+.shared-tag-filter details { flex-basis: 100%; }
+.shared-tag-filter details > summary { display: inline-block; cursor: pointer; color: var(--workspace-blue); font-weight: 600; }
+.shared-tag-filter .editor-category-line { padding: 5px 0; }
+.shared-tag-filter .editor-category-line > strong { min-width: 110px; }
+.editor-link.editor-tag-include { background: #2563eb; border-color: #2563eb; color: #fff; }
+.editor-link.editor-tag-exclude { background: #dc2626; border-color: #dc2626; color: #fff; text-decoration: line-through; }
+
+@media (max-width: 900px) {
+  .workspace-context .period-bar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .workspace-context .period-bar .workspace-shortcuts { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; }
+  .period-bar .workspace-shortcuts button { white-space: nowrap; }
+  .period-bar .workspace-shortcuts .transfer-toggle { grid-column: 1 / -1; margin: 4px 0 0; }
+}
