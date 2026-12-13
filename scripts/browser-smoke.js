@@ -263,6 +263,7 @@ async function main(){
   check(await evaluate(`return $('storageWarning').hidden;`),'une sauvegarde réussie restaure un état de persistance correct');
   await click('clearData');await upload(fs.readFileSync(path.join(root,'examples/rapprochements-initial.csv'),'utf8'),3);
   await evaluate(`for(const r of model.rows.filter(r=>r.desc==='Courses'))model.notes[r.id]={tags:['courses','Perso']};save();render();`);
+  await evaluate(`$('importModeReplace').checked=true;`);
   await upload(fs.readFileSync(path.join(root,'examples/rapprochements-ambigus.csv'),'utf8'),3);
   await click('viewEditor');await click('editorOpenBankMatches');
   check(await evaluate(`return QBudgetEngine.pendingBankMatches(model).length===2&&$('resolveSafeMatches')&&!$('resolveSafeMatches').disabled&&/2 cas sans risque/.test($('resolveSafeMatches').textContent)&&document.querySelectorAll('.bank-match-group').length===1&&document.querySelectorAll('.bank-match-item.is-safe').length===2;`),'rapprochements : groupe « Courses » affiché, deux cas sans risque signalés');
@@ -270,6 +271,7 @@ async function main(){
   check(await evaluate(`const courses=model.rows.filter(r=>r.desc==='Courses');return QBudgetEngine.pendingBankMatches(model).length===0&&courses.length===2&&courses.every(r=>QBudgetEngine.manualTagsFor(model,r).join('|')==='courses|Perso')&&/2 identité\\(s\\) reprise\\(s\\)/.test($('bankMatchesStatus').textContent)&&$('todoMatches').hidden;`),'rapprochements sans risque traités en un clic : tags repris, rien ne reste à faire');
   await click('clearData');await upload(fs.readFileSync(path.join(root,'examples/rapprochements-initial.csv'),'utf8'),3);
   await evaluate(`const c=model.rows.filter(r=>r.desc==='Courses');model.notes[c[0].id]={tags:['premier']};model.notes[c[1].id]={tags:['second']};save();render();`);
+  await evaluate(`$('importModeReplace').checked=true;`);
   await upload(fs.readFileSync(path.join(root,'examples/rapprochements-ambigus.csv'),'utf8'),3);
   await click('viewEditor');await click('editorOpenBankMatches');
   check(await evaluate(`return $('resolveSafeMatches').disabled&&!document.querySelectorAll('.bank-match-item.is-safe').length;`),'annotations différentes : aucun traitement automatique proposé');
@@ -505,6 +507,24 @@ async function main(){
   check(twins.noQuestion&&twins.secondDialog&&twins.twoRules,'récurrences jumelles : le deuxième paiement identique crée sa propre récurrence, sans question piège');
   check(twins.forecast==='2026-11-05,2026-11-05,2026-12-05,2026-12-05','récurrences jumelles : deux prévisions par mois');
   check(twins.choice&&twins.attached,'autre mois : choix explicite « même paiement » / « paiement de plus », rattachement sans confirm()');
+  // 0.23.1 : un relevé s'ajoute ; doublons possibles en comparatif gauche / droite ; historique des imports.
+  await evaluate(`window._alerts=[];`);await click('clearData');
+  const head='Date;Banque;Compte;Libellé;Montant;Devise;Identifiant;Référence bancaire\n';
+  await upload(head+'2026-10-01;BoursoBank;Courant;Salaire;2000,00;EUR;;\n2026-10-10;BoursoBank;Courant;CB CARREFOUR;-42,10;EUR;;',2);
+  await evaluate(`const r=model.rows.find(r=>r.desc==='CB CARREFOUR');model.notes[r.id]={tags:['courses']};save();render();`);
+  await upload(head+'2026-10-02;Qonto;Pro;Client;500,00;EUR;;',3);
+  check(await evaluate(`const banks=[...new Set(model.rows.map(r=>r.bank))].sort().join('|');return banks==='BoursoBank|Qonto'&&!$('importSummary').hidden&&/1 opération\\(s\\) ajoutée\\(s\\), 0 déjà présente/.test($('importSummary').textContent)&&$('importModeAdd').checked;`),'import en ajout : un deuxième compte ne supprime pas le premier');
+  await upload(head+'2026-10-01;BoursoBank;Courant;Salaire;2000,00;EUR;;\n2026-10-12;BoursoBank;Courant;CARREFOUR MARKET;-42,10;EUR;;',4);
+  check(await evaluate(`return model.rows.length===4&&model.importReviews.length===1&&model.importReviews[0].kind==='pair'&&/1 déjà présente/.test($('importSummary').textContent)&&/1 doublon\\(s\\) possible\\(s\\) à examiner/.test($('importSummary').textContent)&&$('bankMatchesCount').textContent==='1';`),'import en ajout : ligne identique reconnue, ressemblance (même montant, 2 jours) signalée');
+  await click('viewEditor');await click('editorOpenBankMatches');
+  check(await evaluate(`const card=document.querySelector('.import-review');return !!card&&card.querySelectorAll('.import-review-side').length===2&&/CB CARREFOUR/.test(card.textContent)&&/CARREFOUR MARKET/.test(card.textContent)&&/Tags : courses/.test(card.textContent)&&card.querySelector('input[type=checkbox]').checked&&[...card.querySelectorAll('button')].map(b=>b.textContent).join('|')==='Garder la gauche|Garder la droite|Garder les deux';`),'doublons à examiner : comparatif gauche / droite, trois choix, report des tags proposé');
+  await evaluate(`[...document.querySelector('.import-review').querySelectorAll('button')].find(b=>b.dataset.choice==='right').click();`);
+  check(await evaluate(`const kept=model.rows.find(r=>r.desc==='CARREFOUR MARKET');return model.rows.length===3&&!model.rows.some(r=>r.desc==='CB CARREFOUR')&&QBudgetEngine.manualTagsFor(model,kept).join()==='courses'&&!document.querySelector('.import-review')&&/tags reportés/.test($('bankMatchesStatus').textContent);`),'« Garder la droite » retire la gauche et reporte ses tags');
+  await click('viewImports');
+  check(await evaluate(`$('importHistory').open=true;$('importHistory').dispatchEvent(new Event('toggle'));const items=[...document.querySelectorAll('#importHistoryList .import-log-entry')];return $('importHistoryCount').textContent==='3'&&items.length===3&&/test\\.csv : 1 opération\\(s\\) ajoutée\\(s\\), 1 déjà présente/.test(items[0].textContent)&&/Opérations ajoutées/.test(items[0].textContent);`),'historique des imports : une entrée par import, opérations ajoutées consultables');
+  await evaluate(`$('importModeReplace').checked=true;`);
+  await upload(head+'2026-10-02;Qonto;Pro;Client;500,00;EUR;;',1);
+  check(await evaluate(`return model.rows.length===1&&$('importModeAdd').checked&&model.importLog[0].mode==='remplacement';`),'remplacement total : seulement sur choix explicite, puis retour à l’ajout');
   assert.deepEqual(errors.filter(e=>e.source?.context===context&&e.type==='javascript'),[]);check(true,'aucune erreur JavaScript applicative');
   console.log(`${checks} contrôles navigateur réussis.`);
  }catch(error){if(logs)console.error(logs);throw error}

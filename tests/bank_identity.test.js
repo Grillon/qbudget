@@ -242,7 +242,8 @@ test('identité : vrai chemin UI, annulation sans mutation et décision exporté
  const ui=fs.readFileSync('src/ui.js','utf8');
  const context={model:empty(),QBudgetEngine:engine,QBudgetAnnotations:annotations,confirm:()=>true,resolveBankIdentity:()=>null,showOrphanAnnotations(){},clearChartSelection(){},clearBulkSelection(){},save(){},render(){}};
  vm.createContext(context);
- vm.runInContext(ui.slice(ui.indexOf('function applyBankRows(items){'),ui.indexOf("$('importRaw').onclick=")),context);
+ Object.assign(context,{$:id=>context.elements[id]??={checked:false,hidden:true,textContent:''},elements:{},tableDate:d=>d});
+ vm.runInContext(ui.slice(ui.indexOf('function applyBankRows(items'),ui.indexOf('function renderImportHistory(')),context);
  const original=JSON.stringify(context.model);
  assert.throws(()=>context.applyBankRows(engine.readCsv(csv(a,a))),/annul/i);
  assert.equal(JSON.stringify(context.model),original);

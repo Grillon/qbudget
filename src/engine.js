@@ -22,6 +22,86 @@ function mergeAnnotations(rows,annotations={},resolve){
  return identity.reconcile(result,rows,resolve);
 }
 function reimportBankRows(model,rows,resolve){return identity.reconcile({...model,labelAssociations:validateLabelAssociations(model.labelAssociations===undefined?[]:model.labelAssociations)},rows,resolve)}
+// Import en ajout (0.23.1) : les opérations déjà importées sont conservées.
+// Une ligne strictement identique (compte, date, libellé, montant) est reconnue, un pour un.
+// Les cas douteux sont ajoutés quand même et listés dans model.importReviews :
+//  - pair : nouvelle opération qui ressemble à une existante (même compte, même montant, ±3 jours) ;
+//  - missing : opération déjà présente dans la période couverte par le fichier mais absente de celui-ci.
+const accountOf=r=>JSON.stringify([String(r.bank).trim(),String(r.sourceAccount??r.account??r.bank).trim()]);
+const isBank=r=>!r.manual&&!r.forecast&&r.bank!==undefined&&r.desc!==undefined&&!!r.date;
+const dayGap=(a,b)=>Math.round(Math.abs(Date.parse(a+'T12:00:00Z')-Date.parse(b+'T12:00:00Z'))/864e5);
+function mergeBankRows(model,items,resolve,info={}){
+ const oldRows=model.rows||[],oldBank=oldRows.filter(isBank),oldOther=oldRows.filter(r=>!r.manual&&!isBank(r));
+ const incoming=items.filter(isBank),incomingOther=items.filter(r=>!r.manual&&!isBank(r));
+ const ignored=new Map();for(const k of model.importIgnored||[])ignored.set(k,(ignored.get(k)||0)+1);
+ const oldByKey=new Map();for(const r of oldBank){const k=identity.key(r);if(!oldByKey.has(k))oldByKey.set(k,[]);oldByKey.get(k).push(r)}
+ const recognized=new Set(),unmatched=[];let skipped=0;
+ for(const r of incoming){
+  const k=identity.key(r),same=oldByKey.get(k);
+  if(same?.length){recognized.add(same.shift().id);continue}
+  if(ignored.get(k)>0){ignored.set(k,ignored.get(k)-1);skipped++;continue}
+  unmatched.push({...r,appendedByImport:true});
+ }
+ const oldIds=new Set(oldBank.map(r=>r.id)),oldKeys=new Set(oldBank.map(r=>identity.key(r)));
+ const wrapped=issue=>{
+  // Un surplus d'opérations identiques à des opérations déjà présentes : nouvelle opération, signalée ensuite.
+  if(issue.row?.appendedByImport&&oldKeys.has(identity.key(issue.row))&&issue.candidates.every(c=>oldIds.has(c.id)))return 'new';
+  if(typeof resolve==='function')return resolve(issue);
+  const error=Error(issue.message+' — résoudre dans l’interface.');error.code='BANK_IDENTITY_AMBIGUOUS';error.issue=issue;throw error;
+ };
+ const merged=reimportBankRows(model,[...oldBank,...oldOther,...unmatched,...incomingOther],wrapped);
+ const added=[];
+ merged.rows=merged.rows.map(r=>{if(!r.appendedByImport)return r;const {appendedByImport,...clean}=r;added.push(clean);return clean});
+ // Fenêtre couverte par le fichier, par compte.
+ const windows=new Map();
+ for(const r of incoming){const a=accountOf(r),w=windows.get(a);if(!w)windows.set(a,{from:r.date,to:r.date});else{if(r.date<w.from)w.from=r.date;if(r.date>w.to)w.to=r.date}}
+ const importId='import-'+(info.at||new Date().toISOString())+'-'+((model.importLog||[]).length+1);
+ const reviews=[...(model.importReviews||[])],used=new Set(reviews.flatMap(v=>[v.leftId,v.rightId].filter(Boolean)));
+ let n=reviews.length;const nextId=()=>importId+'-r'+(++n);
+ for(const a of added){
+  const near=oldBank.filter(o=>!used.has(o.id)&&accountOf(o)===accountOf(a)&&Math.abs(Number(o.amount)-Number(a.amount))<0.005&&dayGap(o.date,a.date)<=3)
+   .sort((x,y)=>dayGap(x.date,a.date)-dayGap(y.date,a.date)||(normalizeLabel(y.desc)===normalizeLabel(a.desc))-(normalizeLabel(x.desc)===normalizeLabel(a.desc)));
+  if(!near.length)continue;
+  used.add(near[0].id);used.add(a.id);reviews.push({id:nextId(),kind:'pair',leftId:near[0].id,rightId:a.id,importId});
+ }
+ for(const o of oldBank){
+  const w=windows.get(accountOf(o));
+  if(!w||o.date<w.from||o.date>w.to||recognized.has(o.id)||used.has(o.id))continue;
+  used.add(o.id);reviews.push({id:nextId(),kind:'missing',leftId:o.id,importId});
+ }
+ const accounts=[...windows].map(([a,w])=>{const [bank,account]=JSON.parse(a);return {bank,account,from:w.from,to:w.to,
+  added:added.filter(r=>accountOf(r)===a).length,recognized:incoming.filter(r=>accountOf(r)===a).length-added.filter(r=>accountOf(r)===a).length}});
+ const entry={id:importId,at:info.at||new Date().toISOString(),source:String(info.source||''),mode:'ajout',lines:incoming.length,added:added.map(r=>r.id),recognized:recognized.size,skipped,review:reviews.length-(model.importReviews||[]).length,accounts};
+ merged.importReviews=reviews;
+ merged.importLog=[entry,...(model.importLog||[])].slice(0,100);
+ return {model:merged,log:entry};
+}
+// Décision sur un cas à examiner. choice : 'left' (garder l'existante), 'right' (garder la nouvelle), 'both' ; pour missing : 'keep' ou 'remove'.
+function resolveImportReview(model,reviewId,choice,{reportTags=false}={}){
+ const review=(model.importReviews||[]).find(v=>v.id===reviewId);
+ if(!review)throw Error('Cas à examiner introuvable');
+ const rows=model.rows||[],left=rows.find(r=>r.id===review.leftId),right=review.rightId?rows.find(r=>r.id===review.rightId):null;
+ const allowed=review.kind==='pair'?['left','right','both']:['keep','remove'];
+ if(!allowed.includes(choice))throw Error('Choix invalide');
+ const notes={...(model.notes||{})};let removeId=null,ignoredKey=null;
+ // Reporter : union des tags ; en gardant un seul côté, les autres annotations (récurrence liée…) complètent celles du côté gardé.
+ const tagsOf=row=>manualTagsFor({notes},row);
+ const report=(from,to,tagsOnly=false)=>{
+  if(!from||!to)return;const a=notes[from.id]||{},b=notes[to.id]||{};
+  const tags=uniqueTags([...tagsOf(to),...tagsOf(from)]);
+  const next=tagsOnly?{...b}:{...a,...b};delete next.tag;if(tags.length)next.tags=tags;else delete next.tags;
+  if(Object.keys(next).length)notes[to.id]=next;
+ };
+ if(choice==='left'){if(reportTags)report(right,left);removeId=right?.id}
+ else if(choice==='right'){if(reportTags)report(left,right);removeId=left?.id}
+ else if(choice==='both'&&reportTags){report(right,left,true);report(left,right,true)}
+ else if(choice==='remove')removeId=left?.id;
+ const removed=removeId?rows.find(r=>r.id===removeId):null;
+ if(removed){ignoredKey=identity.key(removed);delete notes[removed.id]}
+ return {...model,notes,rows:removed?rows.filter(r=>r!==removed):rows,
+  importIgnored:ignoredKey?[...(model.importIgnored||[]),ignoredKey]:(model.importIgnored||[]),
+  importReviews:model.importReviews.filter(v=>v!==review&&!(removed&&(v.leftId===removed.id||v.rightId===removed.id)))};
+}
 function pendingBankMatches(model){return identity.pendingMatches(model)}
 function resolveBankMatch(model,id,choice){return identity.resolvePending(model,id,choice)}
 function safeBankMatchChoice(model,issue){return identity.safeChoice(model,issue)}
@@ -418,5 +498,5 @@ function check(model){const errors=[],warnings=[];
  if(orphanCount)warnings.push(orphanCount+' annotation(s) sans opération chargée : conservées, rattachement possible dans l’éditeur');
  return {ok:errors.length===0,errors,warnings};
 }
-return {version:'0.22.0',validDate,addMonths,createReadContext,currencyDiagnostics,compileSearch,readCsv,mergeAnnotations,reimportBankRows,reassignAnnotation,pendingBankMatches,resolveBankMatch,safeBankMatchChoice,resolveSafeBankMatches,tagCategories,tagsByCategory,organizedTags,expenseBreakdown,expenseCategoryTotals,validateTagCategories,validateLabelAssociations,automaticTagsFor,manualTagsFor,labelAssociationPreview,knownTags,isFloating,accountNames,cashAccountNames,includedAccountNames,excludedAccountNames,tagsFor,rowHasTag,tagMatcher,matchesTagStates,operationMatchesFilter,hasOperationFilter,filteredImpact,pendingOperations,balanceAt,totalBalance,shiftDate,recurrenceEvents,forecast,check,auditOperations,auditCsv,recurrencePreview};
+return {version:'0.23.1',validDate,addMonths,createReadContext,currencyDiagnostics,compileSearch,readCsv,mergeAnnotations,reimportBankRows,mergeBankRows,resolveImportReview,reassignAnnotation,pendingBankMatches,resolveBankMatch,safeBankMatchChoice,resolveSafeBankMatches,tagCategories,tagsByCategory,organizedTags,expenseBreakdown,expenseCategoryTotals,validateTagCategories,validateLabelAssociations,automaticTagsFor,manualTagsFor,labelAssociationPreview,knownTags,isFloating,accountNames,cashAccountNames,includedAccountNames,excludedAccountNames,tagsFor,rowHasTag,tagMatcher,matchesTagStates,operationMatchesFilter,hasOperationFilter,filteredImpact,pendingOperations,balanceAt,totalBalance,shiftDate,recurrenceEvents,forecast,check,auditOperations,auditCsv,recurrencePreview};
 });

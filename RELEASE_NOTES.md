@@ -2,6 +2,10 @@
 
 Le [README](README.md) décrit l’utilisation actuelle. Le [CHANGELOG](CHANGELOG.md) conserve le détail historique.
 
+## 0.23.1 — Importer sans effacer
+
+Importer un relevé ne supprime plus les autres : il s’ajoute. Les lignes déjà connues sont reconnues avec leurs tags. Les doublons possibles se tranchent dans Classer › Rapprochements, en comparatif gauche / droite (garder l’une, l’autre ou les deux, tags reportés au choix). Un historique des imports garde la trace de chaque fichier importé.
+
 ## 0.23.0 — Une seule barre de temps
 
 Le compte et la période se règlent à un seul endroit, en haut de Pilotage, Classer et Analyser : **Du**, **Au**, et deux rangées de raccourcis, **Passé** et **Prévision**. Par défaut, 12 mois de réalisé et 1 mois de prévision. La prévision est toujours marquée à part (pointillés, hachures, jaune). La date bancaire se règle désormais dans Réglages › Comptes. Les flux mensuels montrent enfin la prévision.

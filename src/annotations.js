@@ -6,8 +6,8 @@
  root.QBudgetAnnotations=api;
 })(typeof globalThis!=='undefined'?globalThis:this,function(root){
  'use strict';
- const version='0.23.0';
- const fields=['transferBacklog','recurrenceBacklog','labelAssociations','bankIdentities','pendingClassifications','version','notes','references','rules','accounts','excludedAccounts','tagCategories','donutCategory','sunburstDepth','hierarchyView','hierarchyDimensions','excludeTransfersFromCharts','tagDefaultsVersion','manualRows'];
+ const version='0.23.1';
+ const fields=['transferBacklog','recurrenceBacklog','labelAssociations','bankIdentities','pendingClassifications','version','notes','references','rules','accounts','excludedAccounts','tagCategories','donutCategory','sunburstDepth','hierarchyView','hierarchyDimensions','excludeTransfersFromCharts','tagDefaultsVersion','manualRows','importLog','importReviews','importIgnored'];
  const plain=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
  const bankId=/^[a-f0-9]{64}-\d{4,}$/;
  const classificationKey=entry=>JSON.stringify([entry.kind,entry.id,entry.reference||'']);
@@ -16,6 +16,8 @@
   const obj={...(model.annotationExtras||{}),version:3,transferBacklog:model.transferBacklog||[],recurrenceBacklog:model.recurrenceBacklog||[],labelAssociations:model.labelAssociations||[],bankIdentities:model.bankIdentities||[],notes:model.notes||{},references:model.references||{},rules:model.rules||{},accounts:model.accounts||[],excludedAccounts:model.excludedAccounts||[],tagCategories:model.tagCategories||[],donutCategory:model.donutCategory||'',sunburstDepth:model.sunburstDepth||2,hierarchyView:model.hierarchyView||'sunburst',...(Array.isArray(model.hierarchyDimensions)?{hierarchyDimensions:[...model.hierarchyDimensions]}:{}),excludeTransfersFromCharts:model.excludeTransfersFromCharts!==false,tagDefaultsVersion:model.tagDefaultsVersion||2,manualRows:(model.rows||[]).filter(r=>r.manual)};
   // Snapshot independant : manipuler la representation exportee ne modifie pas l'application.
   if(model.pendingClassifications?.length)obj.pendingClassifications=model.pendingClassifications;
+  // 0.23.1 : historique des imports, doublons à examiner et opérations écartées voyagent avec le budget.
+  for(const k of ['importLog','importReviews','importIgnored'])if(model[k]?.length)obj[k]=model[k];
   return JSON.parse(JSON.stringify(obj));
  }
  function validateInput(input){
@@ -50,6 +52,11 @@
   const extras=Object.fromEntries(Object.entries(o).filter(([k])=>!fields.includes(k)&&!(legacyRows&&k==='rows')));
   const imported={...model,hierarchyDimensions:o.hierarchyDimensions===undefined?undefined:[...new Set(o.hierarchyDimensions)],labelAssociations,transferBacklog,recurrenceBacklog,bankIdentities:o.bankIdentities??model.bankIdentities??[],notes:o.notes,references:o.references,rules:o.rules||{},accounts:o.accounts||[],excludedAccounts:o.excludedAccounts||[],tagCategories:categories,tagDefaultsVersion:o.tagDefaultsVersion,donutCategory:o.donutCategory||'',excludeTransfersFromCharts:o.excludeTransfersFromCharts!==false,sunburstDepth:Math.max(1,Math.min(8,Number(o.sunburstDepth)||2)),hierarchyView:o.hierarchyView==='treemap'?'treemap':'sunburst',rows:[...oldBankRows,...manualRows.map(r=>({...r}))],annotationExtras:extras};
   imported.pendingClassifications=validateClassifications(o.pendingClassifications??[]);
+  for(const k of ['importLog','importReviews','importIgnored']){
+   const value=o[k]??model[k]??[];
+   if(!Array.isArray(value)||value.some(v=>k==='importIgnored'?typeof v!=='string':!plain(v)))throw Error('Historique des imports invalide : '+k);
+   imported[k]=JSON.parse(JSON.stringify(value));
+  }
   return reconcileClassification(engine.reimportBankRows(tagsApi.normalizePersonalTag(tagsApi.upgradeCategories(imported)),imported.rows,resolve));
  }
  function exportJson(model){return JSON.stringify(exportObject(model),null,2)}

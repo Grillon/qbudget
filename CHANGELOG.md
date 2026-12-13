@@ -1,3 +1,14 @@
+# qbudget V0.23.1 — Importer sans effacer
+
+- Correction : importer un relevé remplaçait toutes les opérations bancaires ; importer un deuxième compte effaçait le premier. Un relevé **s’ajoute** désormais.
+- Une ligne strictement identique à une opération déjà présente (compte, date, libellé, montant) est reconnue et garde ses tags, récurrence et identifiant. Les opérations identiques le même jour sont appariées une à une ; un surplus est ajouté et signalé.
+- **Doublons à examiner** (Classer › Rapprochements, compteur À faire) : une opération ajoutée qui ressemble à une existante (même compte, même montant, à 3 jours près) est présentée en comparatif. Gauche = déjà présente, droite = nouvelle ; « Garder la gauche », « Garder la droite » ou « Garder les deux », avec **Reporter les tags** (coché par défaut). En gardant un seul côté, la récurrence liée suit aussi ; en gardant les deux, seuls les tags sont recopiés.
+- Une opération déjà présente sur la période couverte par le nouveau relevé mais absente de celui-ci est signalée (« Garder » / « Retirer »), jamais supprimée d’office.
+- Une opération écartée ne revient pas au réimport du même fichier.
+- **Historique des imports** dans Importer : date, fichier, opérations ajoutées / reconnues / à examiner par compte, liste dépliable des opérations ajoutées. Sauvegardé avec le budget.
+- Le remplacement total reste disponible (« remplace toutes les opérations bancaires »), confirmé, puis retour automatique à l’ajout. La démo reste un remplacement.
+- Moteur 0.23.1 : `mergeBankRows`, `resolveImportReview`. 11 tests unitaires, 6 contrôles navigateur ajoutés ; garde-fou : chiffres identiques dans les 27 situations.
+
 # qbudget V0.23.0 — Une seule barre de temps
 
 - **Une barre en haut**, commune à Pilotage, Classer › Journal et Analyser : Compte, **Du**, **Au**, raccourcis **Passé** (Mois en cours, 12 mois, Année en cours, Tout) et **Prévision** (Aucune, 1, 3, 12 mois : Au = fin du mois N mois après la date bancaire). Saisir Au fixe la date. Défaut : 12 mois de réalisé + 1 mois de prévision.
