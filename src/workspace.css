@@ -1002,3 +1002,10 @@ details.help > p {
 .recurrence-card p { margin: 0; }
 .recurrence-evidence { font-size: 13px; color: var(--workspace-muted); overflow-wrap: anywhere; }
 @media (max-width: 600px) { .recurrence-card .import-review-actions button { flex: 1 1 100%; } }
+
+/* 0.25.3 : tags devinés à confirmer */
+.guessed-rows { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 4px; }
+.guessed-rows li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13px; border-top: 1px solid var(--workspace-line); padding-top: 4px; }
+.guessed-rows li span { flex: 1 1 260px; overflow-wrap: anywhere; }
+.guessed-rows li button { padding: 4px 10px; min-height: 0; }
+@media (max-width: 600px) { .guessed-rows li button { flex: 1 1 40%; min-height: 40px; } }

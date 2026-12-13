@@ -5,7 +5,7 @@
  root.QBudgetTags=api;
 })(typeof globalThis!=='undefined'?globalThis:this,function(root){
  'use strict';
- const version='0.25.2',defaultsVersion=3;
+ const version='0.25.3',defaultsVersion=3;
  // Dictionnaire d’exploration ; le schéma reste en version 1.
  const defaultData=[
   {name:'Entité',tags:['Micro','SASU','Perso','exploration'],source:'tags'},
@@ -191,6 +191,38 @@
   }
   return suggestions;
  }
+ // 0.25.3 : tags devinés par les associations de libellés, à confirmer ou refuser opération par opération.
+ // Confirmer = le tag devient manuel (il reste si l'association change) ; refuser = l'association ne l'applique plus à cette opération.
+ function guessedTags(model){
+  const engine=root.QBudgetEngine||(typeof require==='function'?require('./engine.js'):null);
+  const context=engine.createReadContext(model),groups=new Map();
+  for(const a of model.labelAssociations||[])groups.set(a.tag.toLocaleLowerCase('fr'),{tag:a.tag,patterns:[...a.patterns],rows:[]});
+  if(!groups.size)return [];
+  for(const row of model.rows||[]){
+   if(row.forecast)continue;
+   const manual=new Set(engine.manualTagsFor(model,row).map(t=>t.toLocaleLowerCase('fr')));
+   for(const tag of engine.automaticTagsFor(model,row,context)){const key=tag.toLocaleLowerCase('fr');if(!manual.has(key))groups.get(key)?.rows.push(row)}
+  }
+  return [...groups.values()].filter(g=>g.rows.length).map(g=>({...g,rows:g.rows.sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')))})).sort((a,b)=>a.tag.localeCompare(b.tag,'fr'));
+ }
+ function confirmGuessed(model,ids,tag){return addTags(model,ids,tag)}
+ function refuseGuessed(model,id,tag){
+  if(!(model.rows||[]).some(r=>r.id===id))throw Error('Opération introuvable');
+  const old=model.notes?.[id]||{},refused=Array.isArray(old.refusedTags)?old.refusedTags:[];
+  if(refused.some(t=>t.toLocaleLowerCase('fr')===tag.toLocaleLowerCase('fr')))return false;
+  model.notes={...model.notes,[id]:{...old,refusedTags:[...refused,tag]}};return true;
+ }
+ function restoreRefused(model,id,tag){
+  const old=model.notes?.[id];if(!old||!Array.isArray(old.refusedTags))return false;
+  const rest=old.refusedTags.filter(t=>t.toLocaleLowerCase('fr')!==tag.toLocaleLowerCase('fr'));
+  const next={...old};if(rest.length)next.refusedTags=rest;else delete next.refusedTags;
+  model.notes={...model.notes,[id]:next};return true;
+ }
+ function refusedGuesses(model){
+  const rows=new Map((model.rows||[]).map(r=>[r.id,r])),out=[];
+  for(const [id,note] of Object.entries(model.notes||{}))if(Array.isArray(note?.refusedTags)&&rows.has(id))for(const tag of note.refusedTags)out.push({row:rows.get(id),tag});
+  return out.sort((a,b)=>a.tag.localeCompare(b.tag,'fr')||String(b.row.date||'').localeCompare(String(a.row.date||'')));
+ }
  // API historique : conserve la validation d'un seul tag.
  function addTag(model,ids,tag){
   const value=String(tag??'').trim();
@@ -244,5 +276,5 @@
   if(changes.length){const notes={...model.notes};for(const {id,note} of changes){if(note===null)delete notes[id];else notes[id]=note}model.notes=notes}
   return result;
  }
- return Object.freeze({version,defaultsVersion,defaults,upgradeCategories,normalizePersonalTag,validate,exportJson,parseJson,retagOperation,retagGroup,retagAffinities,moveCategory,parseTagList,addTag,addTags,removeTag,removeTagPreview,withoutTag});
+ return Object.freeze({version,defaultsVersion,defaults,upgradeCategories,normalizePersonalTag,validate,exportJson,parseJson,retagOperation,retagGroup,retagAffinities,moveCategory,parseTagList,addTag,addTags,removeTag,removeTagPreview,withoutTag,guessedTags,confirmGuessed,refuseGuessed,restoreRefused,refusedGuesses});
 });

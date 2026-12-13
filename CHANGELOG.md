@@ -1,3 +1,10 @@
+# qbudget V0.25.3 — Tags devinés à confirmer
+
+- **Classer › Rapprochements › Tags devinés à confirmer** : les tags posés par une association de libellés et pas encore confirmés sont listés par association (motifs affichés), opération par opération.
+- **Confirmer** : le tag devient un tag manuel de l’opération (il reste si l’association change ou disparaît). **Tout confirmer** : toutes les opérations de l’association. **Refuser** : l’association ne pose plus ce tag sur cette opération seulement (`refusedTags` dans la note, sauvegardé) ; un tag manuel prime toujours. **Tags refusés** : liste avec **Rétablir**.
+- Le compteur et le bandeau des rapprochements incluent les tags devinés en attente. Le détail d’une opération indique « Tags devinés : … · à confirmer dans Classer › Rapprochements ».
+- Moteur 0.25.3 (refus par opération dans les associations). Chiffres de référence identiques dans 25 situations ; 5 tests unitaires, 4 contrôles navigateur.
+
 # qbudget V0.25.2 — Récurrence : une seule fois par période ; annuel ; rattachement après import
 
 - **Règle « une fois par période »** (remplace le filtre de la 0.25.1) : un libellé n’est récurrent que s’il revient une seule fois par mois, par trimestre ou par an sur la durée de la série. Une opération de plus du même libellé dans cette durée (courses, café, achat ponctuel chez le même marchand) : pas de proposition. Exception : paiements jumeaux, le même jour et du même montant à chaque échéance.

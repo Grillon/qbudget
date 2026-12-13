@@ -192,7 +192,9 @@ function createReadContext(model){return {model,rowsById:new Map((model.rows||[]
 function automaticTagsFor(model,row,context){
  const compiled=context?.model===model?context.compiledAssociations:compiledLabelAssociations(model);
  const text=normalizeLabel(row.desc);
- return compiled.filter(a=>a.patterns.some(pattern=>pattern.test(text))).map(a=>a.tag);
+ // 0.25.3 : un tag deviné refusé pour cette opération n'est plus appliqué par son association.
+ const refused=model.notes?.[row.id]?.refusedTags,skip=Array.isArray(refused)&&refused.length?new Set(refused.map(fold)):null;
+ return compiled.filter(a=>(!skip||!skip.has(fold(a.tag)))&&a.patterns.some(pattern=>pattern.test(text))).map(a=>a.tag);
 }
 function labelAssociationPreview(model,association){
  const compiled=compileLabelAssociation(validateLabelAssociations([association])[0]);
@@ -546,5 +548,5 @@ function check(model){const errors=[],warnings=[];
  if(orphanCount)warnings.push(orphanCount+' annotation(s) sans opération chargée : conservées, rattachement possible dans l’éditeur');
  return {ok:errors.length===0,errors,warnings};
 }
-return {version:'0.25.0',averagedRuleAmounts,ruleAmount,validDate,addMonths,createReadContext,currencyDiagnostics,compileSearch,readCsv,mergeAnnotations,reimportBankRows,mergeBankRows,resolveImportReview,restoreIgnored,reassignAnnotation,pendingBankMatches,resolveBankMatch,safeBankMatchChoice,resolveSafeBankMatches,tagCategories,tagsByCategory,organizedTags,expenseBreakdown,expenseCategoryTotals,validateTagCategories,validateLabelAssociations,automaticTagsFor,manualTagsFor,labelAssociationPreview,knownTags,isFloating,accountNames,cashAccountNames,includedAccountNames,excludedAccountNames,tagsFor,rowHasTag,tagMatcher,matchesTagStates,operationMatchesFilter,hasOperationFilter,filteredImpact,pendingOperations,balanceAt,totalBalance,shiftDate,recurrenceEvents,forecast,check,auditOperations,auditCsv,recurrencePreview};
+return {version:'0.25.3',averagedRuleAmounts,ruleAmount,validDate,addMonths,createReadContext,currencyDiagnostics,compileSearch,readCsv,mergeAnnotations,reimportBankRows,mergeBankRows,resolveImportReview,restoreIgnored,reassignAnnotation,pendingBankMatches,resolveBankMatch,safeBankMatchChoice,resolveSafeBankMatches,tagCategories,tagsByCategory,organizedTags,expenseBreakdown,expenseCategoryTotals,validateTagCategories,validateLabelAssociations,automaticTagsFor,manualTagsFor,labelAssociationPreview,knownTags,isFloating,accountNames,cashAccountNames,includedAccountNames,excludedAccountNames,tagsFor,rowHasTag,tagMatcher,matchesTagStates,operationMatchesFilter,hasOperationFilter,filteredImpact,pendingOperations,balanceAt,totalBalance,shiftDate,recurrenceEvents,forecast,check,auditOperations,auditCsv,recurrencePreview};
 });

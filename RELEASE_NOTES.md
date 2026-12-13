@@ -2,6 +2,10 @@
 
 Le [README](README.md) décrit l’utilisation actuelle. Le [CHANGELOG](CHANGELOG.md) conserve le détail historique.
 
+## 0.25.3 — Tags devinés à confirmer
+
+Les tags posés automatiquement par une association de libellés apparaissent dans Classer › Rapprochements : confirmez-les (un par un ou tous d’un coup) ou refusez-les pour une opération précise. Un refus peut être rétabli.
+
 ## 0.25.2 — Une seule fois par période
 
 Une opération est récurrente si elle revient une seule fois par mois, par trimestre ou par an ; plus souvent, ce n’est pas une récurrence (sauf deux paiements identiques le même jour). Les paiements annuels sont détectés dès deux années. Après chaque import, les nouvelles occurrences de vos récurrences sont proposées au rattachement sans relancer la détection.

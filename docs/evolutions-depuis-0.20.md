@@ -1,6 +1,6 @@
 # Évolutions de qbudget depuis la 0.20.0
 
-Ce document résume ce qui a changé entre la **0.20.0** et la **0.25.2**, regroupé par usage. Le détail technique de chaque version se trouve dans le [CHANGELOG](../CHANGELOG.md).
+Ce document résume ce qui a changé entre la **0.20.0** et la **0.25.3**, regroupé par usage. Le détail technique de chaque version se trouve dans le [CHANGELOG](../CHANGELOG.md).
 
 ## En bref
 
@@ -44,6 +44,7 @@ Ce document résume ce qui a changé entre la **0.20.0** et la **0.25.2**, regro
 | 0.22.1 | On peut de nouveau **lier une opération existante à une récurrence** depuis le journal (« ＋ Créer une récurrence… ») et en créer une depuis Réglages. |
 | 0.22.3 | Les **prévisions en jaune** sont de retour dans le journal et dans Opérations filtrées. |
 | 0.25.0 | **Détection des récurrences relancée, à la demande** : Classer › Rapprochements › *Lancer la détection*. Même compte, même libellé (sans dates ni références), à 3 jours près, au moins 3 fois, mensuel ou trimestriel, série toujours en cours. Montant variable : prévision en moyenne des 3 dernières. Nouvelles occurrences proposées au rattachement. *Créer / Ignorer / Rétablir*. 0.25.2 : **une seule fois par mois, trimestre ou an**, sinon ce n’est pas récurrent (jumeaux exceptés) ; **annuel** dès 2 occurrences ; nouvelles occurrences proposées au rattachement **après chaque import**. |
+| 0.25.3 | **Tags devinés à confirmer** (Classer › Rapprochements) : les tags posés par une association de libellés sont listés par association. *Confirmer* en fait un tag manuel, *Refuser* le retire de cette opération seulement (l’association reste), *Tout confirmer* d’un coup, *Rétablir* un refus. Le détail d’une opération indique ses tags devinés. |
 | 0.22.4 | **Deux paiements identiques le même jour** (par exemple deux virements) donnent deux récurrences, donc deux prévisions par mois. Un choix explicite remplace la question « OK / Annuler ». |
 | 0.22.5 | **Prochaines échéances** : toutes les échéances s’affichent dans une liste qui défile. |
 | 0.23.0 | La courbe du Pilotage va de **Du à Au**, avec un trait **« Date bancaire »**. « Solde en fin de période » remplace la projection. |
@@ -81,7 +82,7 @@ Ce document résume ce qui a changé entre la **0.20.0** et la **0.25.2**, regro
 
 ## Prochaines pistes
 
-Prochaine étape décidée : **0.25.3**, tags devinés par les associations à confirmer dans Rapprochements. Points connus, non planifiés :
+Aucune étape n’est engagée après la 0.25.3. Points connus, non planifiés :
 - appariement manuel des virements jumeaux dans la détection des transferts ;
 - prévisualisation des périodes antérieures au premier import ;
 - import en ajout pour le CLI et le REPL (ils remplacent encore).
