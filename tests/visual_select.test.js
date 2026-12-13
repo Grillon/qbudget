@@ -48,7 +48,7 @@ test('interface : le sélecteur de vue et le panneau de détail sont présents, 
  const html=fs.readFileSync('index.html','utf8'),ui=fs.readFileSync('src/ui.js','utf8');
  for(const id of ['chartDrilldown','chartDrilldownText','clearChartDrilldown'])assert.ok(html.includes(`id="${id}"`));
  assert.ok(html.includes('value="treemap"'));
- assert.match(ui,/Plotly\.react\('sunburstChart'/);
+ assert.match(ui,/Plotly\.react\(ids\.sun,/);assert.match(ui,/sun:'sunburstChart'/);assert.match(ui,/sun:'sunburstIncomeChart'/);
  assert.match(ui,/bindBreakdownClick/);
  assert.match(ui,/QBudgetVisualSelect\.select/);
 });

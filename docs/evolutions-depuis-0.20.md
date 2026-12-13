@@ -1,6 +1,6 @@
 # Évolutions de qbudget depuis la 0.20.0
 
-Ce document résume ce qui a changé entre la **0.20.0** et la **0.23.3**, regroupé par usage. Le détail technique de chaque version se trouve dans le [CHANGELOG](../CHANGELOG.md).
+Ce document résume ce qui a changé entre la **0.20.0** et la **0.24.0**, regroupé par usage. Le détail technique de chaque version se trouve dans le [CHANGELOG](../CHANGELOG.md).
 
 ## En bref
 
@@ -8,7 +8,7 @@ Ce document résume ce qui a changé entre la **0.20.0** et la **0.23.3**, regro
 - **Se repérer** : quatre espaces suivent le cycle *importer → classer → piloter → analyser*. Une **seule barre de temps** (Compte, Du, Au, Passé, Prévision) est commune au Pilotage, à Classer et à Analyser.
 - **Prévoir** : la date bancaire sépare le réalisé de la prévision. La prévision est partout marquée à part : pointillés, hachures, lignes jaunes.
 - **Classer** : tags à trois états (sélectionné, exclu, neutre), retagage opération par opération, nouveau dictionnaire de catégories.
-- **Analyser** : Sunburst / Treemap guidés, recettes en plus des dépenses, flux mensuels avec prévision.
+- **Analyser** : tout sur un seul écran (dépenses, recettes ou les deux ; Sunburst et camembert côte à côte ; liste en dessous), Sunburst / Treemap guidés, flux mensuels avec prévision.
 - **Sauvegarder** : une sauvegarde complète restaure le budget sans CSV.
 - **Fiabilité** : interface entièrement en français, et un filet de non-régression contrôle les chiffres à chaque version.
 
@@ -68,6 +68,7 @@ Ce document résume ce qui a changé entre la **0.20.0** et la **0.23.3**, regro
 | 0.21.1 | Onglets **Recettes** et **Répartition des recettes**. |
 | 0.22.0 | Période d’analyse libre. Le Sunburst n’additionne plus tout l’historique : ses totaux concordent avec ceux du journal. |
 | 0.23.0 | **Flux mensuels** : la prévision, jusque-là ignorée, s’affiche en barres hachurées. Les analyses incluent la prévision quand la période dépasse la date bancaire, et l’indiquent (« dont X € de dépenses prévues »). |
+| 0.24.0 | **Un seul écran, sans onglets** : bascule *Dépenses / Recettes / Les deux*, Sunburst / Treemap et camembert côte à côte, *Flux mensuels* repliable, liste des opérations en bas (un clic sur un graphique la filtre). Camembert : catégories retirées par la légende mémorisées, case **Lier au Sunburst** (décochée par défaut), étiquettes sans chevauchement. |
 
 ## Fiabilité et non-régression
 
@@ -77,10 +78,9 @@ Ce document résume ce qui a changé entre la **0.20.0** et la **0.23.3**, regro
 | 0.22.2 | **Filet de non-régression** : 27 situations ont leurs chiffres de référence (soldes, totaux, graphiques), et une garde rejette tout format anglais ou mot banni sur chaque écran. |
 | 0.23.x | Plus de 330 tests unitaires et 170 contrôles navigateur ; les chiffres de référence sont vérifiés à chaque version. |
 
-## Prochaine étape prévue
+## Prochaines pistes
 
-**0.24.0 — Analyser sur un seul écran** :
-- le camembert s’affiche à côté du Sunburst / Treemap, avec une case **Lier au Sunburst** décochée par défaut ;
-- les dépenses et les recettes sont côte à côte ;
-- une seule liste d’opérations ;
-- les étiquettes du camembert ne se chevauchent plus.
+Aucune étape n’est engagée après la 0.24.0. Points connus, non planifiés :
+- appariement manuel des virements jumeaux dans la détection des transferts ;
+- prévisualisation des périodes antérieures au premier import ;
+- import en ajout pour le CLI et le REPL (ils remplacent encore).

@@ -957,3 +957,39 @@ details.help > p {
 .import-ignored ul { list-style: none; margin: 6px 0 0; padding: 0; }
 .import-ignored li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 5px 0; border-bottom: 1px solid #e9edf3; }
 .import-ignored li button { padding: 5px 10px; font-size: 12px; }
+
+/* 0.24.0 : Analyser sur un seul écran. */
+.analysis-side-switch .workspace-tab { min-width: 110px; }
+.analysis-board { display: grid; gap: 14px; margin-bottom: 16px; }
+.analysis-board > .card { margin: 0; }
+.analysis-columns { display: grid; gap: 14px; }
+.analysis-side { display: grid; gap: 10px; min-width: 0; }
+.analysis-side-title { margin: 0; font-size: 15px; color: var(--workspace-muted); }
+.analysis-side-charts { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+.analysis-chart-card { margin: 0; min-width: 0; }
+.analysis-chart-card h3 { margin: 0 0 6px; font-size: 14px; }
+.analysis-board[data-side="expense"] #incomeSide,
+.analysis-board[data-side="income"] #expenseSide { display: none; }
+.analysis-board[data-side="expense"] .analysis-side-title,
+.analysis-board[data-side="income"] .analysis-side-title { display: none; }
+.analysis-board[data-side="both"] .analysis-columns { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.analysis-board[data-side="both"] .analysis-side-charts { grid-template-columns: minmax(0, 1fr); }
+.donut-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-top: 10px; }
+.donut-controls-label { font-size: 13px; font-weight: 650; color: var(--workspace-muted); }
+.donut-controls .transfer-toggle { margin: 0; }
+.donut-hidden { margin: 0 0 6px; }
+#flowsCard > summary { cursor: pointer; list-style: none; }
+#flowsCard > summary::-webkit-details-marker { display: none; }
+#flowsCard > summary h2 { display: inline; margin: 0; }
+#flowsCard > summary::before { content: "▸ "; color: var(--workspace-blue); }
+#flowsCard[open] > summary::before { content: "▾ "; }
+#sunburstIncomeChart { min-height: 410px; }
+#donutIncomeChart, #donutChart { min-height: 360px; }
+@media (max-width: 1100px) {
+  .analysis-board[data-side="both"] .analysis-columns { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 900px) {
+  .analysis-side-charts { grid-template-columns: minmax(0, 1fr); }
+}
+.donut-controls .transfer-toggle { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; white-space: normal; }
+.donut-controls .transfer-toggle small { flex-basis: 100%; padding-left: 24px; }

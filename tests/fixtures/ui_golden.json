@@ -78,18 +78,7 @@
   "analysisScopeInfo": [
    1162.28
   ],
-  "sunburst": {
-   "nodes": 49,
-   "root": 7676.01,
-   "leaves": 7676.01
-  },
-  "tableRows": 0
- },
- "analyser répartition": {
-  "periodInfo": [],
-  "analysisScopeInfo": [
-   1162.28
-  ],
+  "tableInfo": [],
   "donutChart": [
    {
     "n": 20,
@@ -99,26 +88,21 @@
     "x1": null
    }
   ],
-  "tableRows": 0
+  "sunburst": {
+   "nodes": 49,
+   "root": 7676.01,
+   "leaves": 7676.01
+  },
+  "analysisRows": 208,
+  "tableRows": 208
  },
  "analyser recettes": {
   "periodInfo": [],
   "analysisScopeInfo": [
    2800
   ],
-  "sunburst": {
-   "nodes": 6,
-   "root": 8445,
-   "leaves": 8445
-  },
-  "tableRows": 0
- },
- "analyser répartition recettes": {
-  "periodInfo": [],
-  "analysisScopeInfo": [
-   2800
-  ],
-  "donutChart": [
+  "tableInfo": [],
+  "donutIncomeChart": [
    {
     "n": 2,
     "sum": 8445,
@@ -127,10 +111,58 @@
     "x1": null
    }
   ],
-  "tableRows": 0
+  "sunburstIncome": {
+   "nodes": 6,
+   "root": 8445,
+   "leaves": 8445
+  },
+  "analysisRows": 208,
+  "tableRows": 208
+ },
+ "analyser les deux": {
+  "periodInfo": [],
+  "analysisScopeInfo": [
+   1162.28,
+   2800
+  ],
+  "tableInfo": [],
+  "donutChart": [
+   {
+    "n": 20,
+    "sum": 7676.01,
+    "max": 2760,
+    "x0": null,
+    "x1": null
+   }
+  ],
+  "donutIncomeChart": [
+   {
+    "n": 2,
+    "sum": 8445,
+    "max": 8400,
+    "x0": null,
+    "x1": null
+   }
+  ],
+  "sunburst": {
+   "nodes": 49,
+   "root": 7676.01,
+   "leaves": 7676.01
+  },
+  "sunburstIncome": {
+   "nodes": 6,
+   "root": 8445,
+   "leaves": 8445
+  },
+  "analysisRows": 208,
+  "tableRows": 208
  },
  "analyser flux": {
   "periodInfo": [],
+  "analysisScopeInfo": [
+   1162.28
+  ],
+  "tableInfo": [],
   "flowsChart": [
    {
     "n": 3,
@@ -161,11 +193,20 @@
     "x1": "2026-11"
    }
   ],
-  "tableRows": 0
- },
- "analyser opérations": {
-  "periodInfo": [],
-  "tableInfo": [],
+  "donutChart": [
+   {
+    "n": 20,
+    "sum": 7676.01,
+    "max": 2760,
+    "x0": null,
+    "x1": null
+   }
+  ],
+  "sunburst": {
+   "nodes": 49,
+   "root": 7676.01,
+   "leaves": 7676.01
+  },
   "analysisRows": 208,
   "tableRows": 208
  },
@@ -186,27 +227,53 @@
   "analysisScopeInfo": [
    1162.28
   ],
+  "tableInfo": [],
+  "donutChart": [
+   {
+    "n": 20,
+    "sum": 7676.01,
+    "max": 2760,
+    "x0": null,
+    "x1": null
+   }
+  ],
   "sunburst": {
    "nodes": 49,
    "root": 7676.01,
    "leaves": 7676.01
   },
-  "tableRows": 0
+  "analysisRows": 208,
+  "tableRows": 208
  },
  "tout + prévision · Income": {
   "periodInfo": [],
   "analysisScopeInfo": [
    2800
   ],
-  "sunburst": {
+  "tableInfo": [],
+  "donutIncomeChart": [
+   {
+    "n": 2,
+    "sum": 8445,
+    "max": 8400,
+    "x0": null,
+    "x1": null
+   }
+  ],
+  "sunburstIncome": {
    "nodes": 6,
    "root": 8445,
    "leaves": 8445
   },
-  "tableRows": 0
+  "analysisRows": 208,
+  "tableRows": 208
  },
  "tout + prévision · Flows": {
   "periodInfo": [],
+  "analysisScopeInfo": [
+   1162.28
+  ],
+  "tableInfo": [],
   "flowsChart": [
    {
     "n": 3,
@@ -237,7 +304,22 @@
     "x1": "2026-11"
    }
   ],
-  "tableRows": 0
+  "donutChart": [
+   {
+    "n": 20,
+    "sum": 7676.01,
+    "max": 2760,
+    "x0": null,
+    "x1": null
+   }
+  ],
+  "sunburst": {
+   "nodes": 49,
+   "root": 7676.01,
+   "leaves": 7676.01
+  },
+  "analysisRows": 208,
+  "tableRows": 208
  },
  "tout + prévision · pilotage": {
   "balance": [
@@ -272,15 +354,28 @@
  "tag courses · dépenses": {
   "periodInfo": [],
   "analysisScopeInfo": [],
+  "tableInfo": [],
+  "donutChart": [
+   {
+    "n": 1,
+    "sum": 1364.33,
+    "max": 1364.33,
+    "x0": null,
+    "x1": null
+   }
+  ],
   "sunburst": {
    "nodes": 4,
    "root": 1364.33,
    "leaves": 1364.33
   },
-  "tableRows": 0
+  "analysisRows": 48,
+  "tableRows": 48
  },
  "tag courses · flux": {
   "periodInfo": [],
+  "analysisScopeInfo": [],
+  "tableInfo": [],
   "flowsChart": [
    {
     "n": 2,
@@ -297,7 +392,22 @@
     "x1": "2026-10"
    }
   ],
-  "tableRows": 0
+  "donutChart": [
+   {
+    "n": 1,
+    "sum": 1364.33,
+    "max": 1364.33,
+    "x0": null,
+    "x1": null
+   }
+  ],
+  "sunburst": {
+   "nodes": 4,
+   "root": 1364.33,
+   "leaves": 1364.33
+  },
+  "analysisRows": 48,
+  "tableRows": 48
  },
  "tag courses · pilotage": {
   "balance": [
@@ -357,12 +467,23 @@
  "sans courses · dépenses": {
   "periodInfo": [],
   "analysisScopeInfo": [],
+  "tableInfo": [],
+  "donutChart": [
+   {
+    "n": 19,
+    "sum": 5149.4,
+    "max": 1840,
+    "x0": null,
+    "x1": null
+   }
+  ],
   "sunburst": {
    "nodes": 47,
    "root": 5149.4,
    "leaves": 5149.4
   },
-  "tableRows": 0
+  "analysisRows": 142,
+  "tableRows": 142
  },
  "compte BPS · pilotage": {
   "balance": [
@@ -397,11 +518,22 @@
  "compte BPS · dépenses": {
   "periodInfo": [],
   "analysisScopeInfo": [],
+  "tableInfo": [],
+  "donutChart": [
+   {
+    "n": 8,
+    "sum": 2371.82,
+    "max": 1180,
+    "x0": null,
+    "x1": null
+   }
+  ],
   "sunburst": {
    "nodes": 25,
    "root": 2371.82,
    "leaves": 2371.82
   },
-  "tableRows": 0
+  "analysisRows": 46,
+  "tableRows": 46
  }
 }

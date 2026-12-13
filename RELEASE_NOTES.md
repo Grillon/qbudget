@@ -2,6 +2,10 @@
 
 Le [README](README.md) décrit l’utilisation actuelle. Le [CHANGELOG](CHANGELOG.md) conserve le détail historique.
 
+## 0.24.0 — Analyser sur un seul écran
+
+Plus besoin de changer d’onglet pour analyser : dépenses, recettes ou les deux en vis-à-vis, Sunburst et camembert côte à côte, flux mensuels repliables et liste des opérations en dessous. Le camembert garde sa légende cliquable pour retirer des catégories ; la case « Lier au Sunburst » applique ces retraits au Sunburst et à la liste.
+
 ## 0.23.3 — Saisies manuelles en doublon, opérations rétablissables
 
 Une dépense saisie à la main puis retrouvée dans le relevé bancaire est proposée en doublon. Une opération écartée par erreur se rétablit depuis la liste « Opérations écartées ». Un [résumé des évolutions depuis la 0.20.0](docs/evolutions-depuis-0.20.md) est disponible.

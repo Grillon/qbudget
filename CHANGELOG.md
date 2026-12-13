@@ -1,3 +1,14 @@
+# qbudget V0.24.0 — Analyser sur un seul écran
+
+- **Plus d’onglets dans Analyser.** Une bascule **Dépenses / Recettes / Les deux** ; pour chaque côté, Sunburst / Treemap et camembert côte à côte. « Les deux » met dépenses et recettes en vis-à-vis (une colonne sous 1 100 px de large, tout empilé sur mobile).
+- Les onglets **Répartition**, **Répartition des recettes**, **Flux mensuels** et **Opérations filtrées →** disparaissent : le camembert est à côté du Sunburst, les **Flux mensuels** sont un bloc repliable (fermé par défaut), la liste des **Opérations** est en bas du même écran.
+- Clic sur une zone ou un secteur : la liste en bas se limite aux opérations concernées, sans changer d’écran ; **← Retour au graphique** remonte au graphique cliqué ; **Classer ces opérations** ouvre le journal de Classer.
+- **Camembert** : choix de la catégorie (**Camembert par**) dans les réglages du graphique ; une catégorie retirée par la légende est mémorisée et signalée (« Retiré du camembert : … · Tout réafficher ») et reste retirée quand les filtres changent.
+- **Lier au Sunburst** (une case, décochée par défaut) : le camembert prend la première dimension du Sunburst, et une catégorie retirée de sa légende disparaît aussi du Sunburst et de la liste. Changer de catégorie efface les retraits, qui ne s’appliquent plus.
+- **Étiquettes du camembert** : pourcentages à l’intérieur des secteurs, masqués quand le secteur est trop petit pour être lisible (survol et légende restent complets) ; plus de chevauchement.
+- La ligne de périmètre indique les prévisions des deux côtés (« dont … de dépenses prévues · dont … de recettes prévues »).
+- Non-régression : montants identiques à la 0.23.3 (dépenses 7 676,01 €, recettes 8 445 €, flux, tags, compte BPS) ; référence mise à jour pour la nouvelle disposition (graphiques et liste visibles ensemble, situation « Les deux » ajoutée). 176 contrôles navigateur.
+
 # qbudget V0.23.3 — Saisies manuelles en doublon, opérations écartées rétablissables
 
 - À l’import, une **saisie manuelle datée** (réalisée ou prévue) du même compte, de même montant et à 3 jours près d’une nouvelle ligne bancaire est proposée dans **Doublons à examiner** (« Gauche · saisie manuelle réalisée / prévue »). Garder la droite remplace la saisie par la ligne bancaire et reporte ses tags et sa récurrence.

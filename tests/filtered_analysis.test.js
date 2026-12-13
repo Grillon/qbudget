@@ -94,5 +94,5 @@ test('interface : filtres reliés, tracé analytique sur axe secondaire, balance
  assert.match(html,/yaxis:'y2'/);
  assert.match(html,/overlaying:'y'/);
  assert.match(html,/QBudgetEngine\.hasOperationFilter\(operationFilter\(\)\)/);
- assert.match(html,/if\(analysisPage==='rows'\)renderRows\(\);\s*else renderVisuals\(\)/);
+ assert.match(html,/renderVisuals\(\);renderRows\(\)/);
 });

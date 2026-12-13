@@ -40,7 +40,7 @@ test('vues séparées : aucun rendu de Plotly depuis l’éditeur et aucune reco
  assert.match(editorBranch,/editorApi\?\.render\(\)/);
  assert.doesNotMatch(editorBranch,/renderSummary|renderVisuals/);
  assert.match(render,/if\(activeView==='pilotage'\)renderPilotDetails\(renderSummary\(\)\)/);
- assert.match(render,/if\(analysisPage==='rows'\)renderRows\(\);\s*else renderVisuals\(\)/);
+ assert.match(render,/renderVisuals\(\);renderRows\(\)/);
  const save=ui.slice(ui.indexOf('function save()'),ui.indexOf('function load()'));
  assert.doesNotMatch(save,/editorApi\?\.render/);
  assert.match(ui,/QBudgetHistoryPlot\.points\(history,/);

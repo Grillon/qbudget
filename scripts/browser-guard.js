@@ -17,15 +17,16 @@ async function freePort(){const s=net.createServer();s.listen(0,'127.0.0.1');awa
 // Relevé effectué dans la page : uniquement des nombres, indépendants des libellés.
 const MEASURE=`
  const amounts=t=>(String(t||'').match(/[−-]?\\d{1,3}(?:[\\s\\u00a0\\u202f.,]\\d{3})*(?:[.,]\\d{2})(?=\\s*€)/g)||[]).map(x=>{x=x.replace(/[\\s\\u00a0\\u202f]/g,'').replace('−','-');const dec=x.slice(-3,-2);x=x.slice(0,-3).replace(/[.,]/g,'')+'.'+x.slice(-2);return Math.round(Number(x)*100)/100});
- const vis=id=>{const e=$(id);return !!e&&e.getClientRects().length>0};
+ const vis=id=>{const e=$(id);return !!e&&e.getClientRects().length>0&&!e.closest('details:not([open]) > :not(summary)')};
  const r2=n=>Math.round(Number(n)*100)/100;
  const sum=a=>r2((a||[]).reduce((s,v)=>s+(Number(v)||0),0));
  const plot=id=>{if(!vis(id))return null;const d=$(id).data||[];return d.map(t=>{const v=t.values||t.y||[];return {n:v.length,sum:sum(v),max:v.length?r2(Math.max(...v.map(Number).filter(Number.isFinite))):null,x0:t.x?.[0]??null,x1:t.x?.[t.x.length-1]??null}})};
- const sun=()=>{if(!vis('sunburstChart'))return null;const t=($('sunburstChart').data||[])[0];if(!t)return [];const rootIndex=t.parents.findIndex(p=>p==='');return {nodes:t.values.length,root:r2(t.values[rootIndex]),leaves:sum(t.values.filter((v,i)=>!t.ids.some(id=>t.parents[t.ids.indexOf(id)]===t.ids[i])))}};
+ const sun=(id='sunburstChart')=>{if(!vis(id))return null;const t=($(id).data||[])[0];if(!t)return [];const rootIndex=t.parents.findIndex(p=>p==='');return {nodes:t.values.length,root:r2(t.values[rootIndex]),leaves:sum(t.values.filter((v,i)=>!t.ids.some(id=>t.parents[t.ids.indexOf(id)]===t.ids[i])))}};
  const out={};
  for(const id of ['balance','projection','minBalance','filteredInfo','periodInfo','analysisScopeInfo','editorCount','tableInfo'])if(vis(id))out[id]=amounts($(id).textContent);
- for(const id of ['chart','flowsChart','donutChart'])if(vis(id))out[id]=plot(id);
+ for(const id of ['chart','flowsChart','donutChart','donutIncomeChart'])if(vis(id))out[id]=plot(id);
  const s=sun();if(s)out.sunburst=s;
+ const si=sun('sunburstIncomeChart');if(si)out.sunburstIncome=si;
  if(vis('editorCount'))out.journalRows=document.querySelectorAll('#editorJournal tbody tr').length;
  if(vis('rows'))out.analysisRows=document.querySelectorAll('#rows > tr, #rows > tbody > tr').length;
  out.tableRows=[...document.querySelectorAll('main tbody tr')].filter(t=>t.getClientRects().length).length;
@@ -92,12 +93,10 @@ async function main(){
    'classer catégories':`$('editorCategoriesTab').click()`,
    'classer modifier':`$('editorJournalTab').click();document.querySelector('#editorJournal tbody tr button').click()`,
    'analyser dépenses':`$('viewAnalysis').click();$('analysisExpenses').click()`,
-   'analyser répartition':`$('analysisBreakdown').click()`,
    'analyser recettes':`$('analysisIncome').click()`,
-   'analyser répartition recettes':`$('analysisIncomeBreakdown').click()`,
-   'analyser flux':`$('analysisFlows').click()`,
-   'analyser opérations':`$('analysisRows').click()`,
-   'réglages comptes':`$('viewSettings').click();$('settingsAccounts').click()`,
+   'analyser les deux':`$('analysisBoth').click()`,
+   'analyser flux':`$('analysisExpenses').click();$('flowsCard').open=true;$('flowsCard').dispatchEvent(new Event('toggle'))`,
+   'réglages comptes':`$('flowsCard').open=false;$('viewSettings').click();$('settingsAccounts').click()`,
    'réglages récurrences':`$('settingsRules').click()`,
    'réglages fichiers':`$('settingsFiles').click()`,
    'importer':`$('viewImports').click()`
@@ -105,11 +104,12 @@ async function main(){
   for(const [name,action] of Object.entries(views))await visit(name,action);
   // Situations : tout l'historique avec prévision, tag sélectionné puis exclu, un seul compte.
   await ev(`$('viewAnalysis').click();document.querySelector('[data-period="all"]').click();document.querySelector('[data-horizon="1"]').click();`);
-  for(const tab of ['Expenses','Income','Flows'])await visit('tout + prévision · '+tab,`$('analysis${tab}').click()`);
-  await visit('tout + prévision · pilotage',`$('viewDashboard').click()`);
+  for(const tab of ['Expenses','Income'])await visit('tout + prévision · '+tab,`$('analysis${tab}').click()`);
+  await visit('tout + prévision · Flows',`$('analysisExpenses').click();$('flowsCard').open=true;$('flowsCard').dispatchEvent(new Event('toggle'))`);
+  await visit('tout + prévision · pilotage',`$('flowsCard').open=false;$('viewDashboard').click()`);
   await ev(`document.querySelector('[data-period="12m"]').click();document.querySelector('[data-horizon="0"]').click();$('viewAnalysis').click();$('analysisExpenses').click();const d=$('analysisTagFilter').querySelector('details');if(d)d.open=true;`);await settle();
   await ev(`[...$('analysisTagFilter').querySelectorAll('button[data-tag]')].find(b=>b.dataset.tag==='courses').click()`);
-  for(const [name,action] of [['tag courses · dépenses',`$('analysisExpenses').click()`],['tag courses · flux',`$('analysisFlows').click()`],['tag courses · pilotage',`$('viewDashboard').click()`],['tag courses · journal',`$('viewEditor').click();$('editorJournalTab').click()`]])await visit(name,action);
+  for(const [name,action] of [['tag courses · dépenses',`$('analysisExpenses').click()`],['tag courses · flux',`$('flowsCard').open=true;$('flowsCard').dispatchEvent(new Event('toggle'))`],['tag courses · pilotage',`$('flowsCard').open=false;$('viewDashboard').click()`],['tag courses · journal',`$('viewEditor').click();$('editorJournalTab').click()`]])await visit(name,action);
   await ev(`$('viewAnalysis').click();$('analysisExpenses').click()`);await settle();
   await ev(`[...$('analysisTagFilter').querySelectorAll('button[data-tag]')].find(b=>b.dataset.tag==='courses').click()`);
   await visit('sans courses · dépenses',`$('analysisExpenses').click()`);

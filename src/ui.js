@@ -1,14 +1,19 @@
 // Interface navigateur, comportement et disposition.
 'use strict';
-const UI_VERSION='0.23.3';
+const UI_VERSION='0.24.0';
 globalThis.QBudgetUI=Object.freeze({version:UI_VERSION});
 const $=id=>document.getElementById(id),KEY='qbudget-mvp-1',LAYOUT_KEY='qbudget-layout-v1';
 $('appVersion').textContent='V'+QBudgetVersion.version;document.title='qbudget V'+QBudgetVersion.version+' — tableau de bord & éditeur';let model={rows:[],notes:{},references:{},rules:{},accounts:[],excludedAccounts:[],labelAssociations:[],tagCategories:QBudgetTags.defaults(),donutCategory:'',sunburstDepth:2,hierarchyView:'sunburst',excludeTransfersFromCharts:true,tagDefaultsVersion:QBudgetTags.defaultsVersion};let selected='';const selectedRowIds=new Set();let displayedEditableIds=[];let tableRowLimit=150;let editorApi=null;let chartSelection=null;let breakdownSnapshot=null;const currencyFormatter=new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}),decimalFormatter=new Intl.NumberFormat('fr-FR');const amount=n=>currencyFormatter.format(n);const numeric=v=>{const x=String(v??'').trim().replace(/\s/g,'').replace(',','.');return x===''?null:Number.isFinite(Number(x))?Number(x):null};const dateStr=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;const asDate=s=>new Date(s+'T12:00:00');const today=dateStr(new Date());$('asof').value=today;
 const views={pilotage:'viewDashboard',imports:'viewImports',editor:'viewEditor',analysis:'viewAnalysis',settings:'viewSettings'};
-const analysisTabs={expenses:'analysisExpenses',breakdown:'analysisBreakdown',income:'analysisIncome',incomeBreakdown:'analysisIncomeBreakdown',flows:'analysisFlows',rows:'analysisRows'};
+const analysisTabs={expenses:'analysisExpenses',income:'analysisIncome',both:'analysisBoth'};
 // Les vues Recettes réutilisent les cartes Dépenses / Répartition : même moteur, appliqué aux montants positifs.
-const incomePages={income:'expenses',incomeBreakdown:'breakdown'};
-const isIncomePage=page=>Object.hasOwn(incomePages,page);
+// 0.24.0 : Analyser sur un seul écran. analysisPage = côté affiché : expenses, income ou both.
+// Les anciens noms de pages restent acceptés (liens internes, tests) et sont ramenés à un côté.
+const legacyAnalysisPages={breakdown:'expenses',incomeBreakdown:'income',flows:null,rows:null};
+const analysisSideIds={expense:{sun:'sunburstChart',donut:'donutChart',title:'breakdownTitle',hidden:'donutHidden'},income:{sun:'sunburstIncomeChart',donut:'donutIncomeChart',title:'breakdownIncomeTitle',hidden:'donutIncomeHidden'}};
+const visibleAnalysisSides=()=>analysisPage==='both'?['expense','income']:[analysisPage==='income'?'income':'expense'];
+const donutHiddenBySide={expense:new Set(),income:new Set()},chartSnapshots=new Map();
+let donutLinked=false,analysisExcludedIds=new Set(),lastDonutCategory='';
 // Le moteur ventile les montants négatifs : les recettes lui sont présentées en miroir (même id, montant opposé).
 const mirroredIncome=rows=>rows.filter(r=>Number(r.amount)>0).map(r=>({...r,amount:-Number(r.amount)}));
 const settingsTabs={accounts:'settingsAccounts',rules:'settingsRules',files:'settingsFiles'};
@@ -206,7 +211,8 @@ function clearChartSelection(){
  chartSelection=null;
  $('chartDrilldown').classList.add('hidden');
 }
-function chooseGraphRows(kind,source,label,nodeId=''){
+function chooseGraphRows(kind,source,label,nodeId='',element=''){
+ const breakdownSnapshot=chartSnapshots.get(element);
  if(!breakdownSnapshot)return;
  const result=QBudgetVisualSelect.select(model,breakdownSnapshot.rows,{
   kind,category:breakdownSnapshot.category,dimensions:breakdownSnapshot.dimensions,label,nodeId
@@ -215,15 +221,16 @@ function chooseGraphRows(kind,source,label,nodeId=''){
  chartSelection={ids:new Set(result.ids),source,label,total:result.total,count:result.count};
  $('chartDrilldownText').textContent=`${source} · ${label} · ${result.count} opération(s), réalisées ou prévues · ${amount(result.total)} de ${breakdownSnapshot.income?'recettes':'dépenses'}. Somme vérifiable dans le tableau.`;
  $('chartDrilldown').classList.remove('hidden');
- if(analysisPage!=='rows')drilldownFrom=analysisPage;
- clearBulkSelection();showView('analysis','rows');
+ drilldownFrom=element;
+ // La liste est sur le même écran : elle se limite à la sélection, sans changer de vue.
+ clearBulkSelection();tableRowLimit=150;renderRows();
  $('chartDrilldown').focus({preventScroll:true});
- $('chartDrilldown').scrollIntoView({block:'nearest'});
+ $('chartDrilldown').scrollIntoView({block:'start',behavior:'smooth'});
 }
 $('clearChartDrilldown').onclick=()=>{clearChartSelection();clearBulkSelection();renderRows()};
 // Depuis le détail d'un graphique : revenir au graphique ou classer ses opérations réalisées dans le journal.
-let drilldownFrom='expenses';
-$('backToChart').onclick=()=>{clearChartSelection();clearBulkSelection();showView('analysis',drilldownFrom,false)};
+let drilldownFrom='sunburstChart';
+$('backToChart').onclick=()=>{clearChartSelection();clearBulkSelection();renderRows();$(drilldownFrom)?.scrollIntoView({block:'center',behavior:'smooth'})};
 $('classifyChartSelection').onclick=()=>{
  if(!chartSelection)return;
  const known=new Set(model.rows.map(r=>r.id)),ids=[...chartSelection.ids].filter(id=>known.has(id));
@@ -251,20 +258,34 @@ function renderTodo(pending){
  $('editorUntaggedCount').textContent=untagged?String(untagged):'';
  $('editorMatchesCount').textContent=matches?String(matches):'';
 }
-function bindBreakdownClick(element,kind){
+function bindBreakdownClick(element,kind,side){
  const chart=$(element);
  if(chart.__qbudgetClickBound)return;
  chart.__qbudgetClickBound=true;
  chart.on('plotly_click',event=>{
   const point=event?.points?.[0];if(!point)return;
-  if(kind==='pie')chooseGraphRows('pie','Camembert',point.label||point.data?.labels?.[point.pointNumber]||'');
+  if(kind==='pie')chooseGraphRows('pie','Camembert',point.label||point.data?.labels?.[point.pointNumber]||'','',element);
   else {
    const nodeId=point.id||point.data?.ids?.[point.pointNumber]||point.data?.ids?.[point.pointIndex];
    if(!nodeId)return;
-   const name=point.label||point.data?.labels?.[point.pointNumber]||(isIncomePage(analysisPage)?'Recettes':'Dépenses');
-   chooseGraphRows('hierarchy',model.hierarchyView==='treemap'?'Treemap':'Sunburst',name,nodeId);
+   const name=point.label||point.data?.labels?.[point.pointNumber]||(side==='income'?'Recettes':'Dépenses');
+   chooseGraphRows('hierarchy',model.hierarchyView==='treemap'?'Treemap':'Sunburst',name,nodeId,element);
   }
  });
+ // Légende du camembert : les catégories retirées sont mémorisées (elles survivent aux changements de filtre).
+ if(kind==='pie')chart.on('plotly_relayout',event=>{
+  if(!event||!('hiddenlabels' in event))return;
+  donutHiddenBySide[side]=new Set(event.hiddenlabels||[]);
+  renderDonutHidden(side);
+  if(donutLinked){renderVisuals({skipDonut:side});tableRowLimit=150;renderRows()}
+ });
+}
+function renderDonutHidden(side){
+ const host=$(analysisSideIds[side].hidden),hidden=[...donutHiddenBySide[side]];host.replaceChildren();host.hidden=!hidden.length;
+ if(!hidden.length)return;
+ host.append(document.createTextNode(`Retiré${hidden.length>1?'s':''} du camembert${donutLinked?', du Sunburst et de la liste':''} : ${hidden.join(', ')} · `));
+ const b=document.createElement('button');b.type='button';b.className='editor-link';b.textContent='Tout réafficher';
+ b.onclick=()=>{donutHiddenBySide[side]=new Set();renderVisuals();renderRows()};host.append(b);
 }
 
 function drawChart(actual,forecast,limit){
@@ -314,7 +335,7 @@ function renderDonutRadios(){
   const label=document.createElement('label');label.className='donut-radio';
   const radio=document.createElement('input');radio.type='radio';radio.name='donutCategory';radio.value=category.name;
   radio.checked=category.name===selectedDonutCategory();
-  radio.onchange=()=>{model.donutCategory=category.name;save();renderVisuals()};
+  radio.onchange=()=>{model.donutCategory=category.name;for(const set of Object.values(donutHiddenBySide))set.clear();save();renderVisuals();renderRows()};
   label.append(radio,document.createTextNode(category.name));host.append(label);
  }
 }
@@ -373,61 +394,83 @@ function renderAnalysisTagFilter(){
  host.append(details);
  if(analysisTagFocus){const target=[...host.querySelectorAll('details button[data-tag]')].find(b=>b.dataset.tag===analysisTagFocus)||[...host.querySelectorAll('button[data-tag]')].find(b=>b.dataset.tag===analysisTagFocus);analysisTagFocus='';target?.focus({preventScroll:true})}
 }
-function renderVisuals(){
+function renderFlows(period=analysisPeriod()){
+ if(!$('flowsCard').open)return;
+ const at=period.at,until=period.to;
+ // Flux mensuels : réalisé jusqu'à la date bancaire, puis prévision (hachurée) si la période va au-delà.
+ const rows=filteredAnalysisRows(aggregateRows().filter(r=>!QBudgetEngine.isFloating(r)&&r.date<=at&&r.date<=until&&(!period.from||r.date>=period.from)&&r.nature!=='planned'&&(!r.currency||r.currency==='EUR')));
+ const future=period.forecast?QBudgetVisualSelect.analysisRows(model,{at,until,from:period.from,account:selected,filter:operationFilter()}).rows.filter(r=>(r.forecast||r.nature==='planned')&&r.date>at&&(!r.currency||r.currency==='EUR')):[];
+ const monthly=new Map(),add=(r,kind)=>{const m=r.date.slice(0,7),v=monthly.get(m)||{income:0,expense:0,plannedIncome:0,plannedExpense:0};if(kind==='planned'){if(r.amount>=0)v.plannedIncome+=r.amount;else v.plannedExpense+=-r.amount}else{if(r.amount>=0)v.income+=r.amount;else v.expense+=-r.amount}monthly.set(m,v)};
+ for(const r of rows)add(r,'actual');for(const r of future)add(r,'planned');
+ const months=[...monthly.keys()].sort(),value=key=>months.map(m=>monthly.get(m)[key]);
+ const traces=[{x:months,y:value('income'),name:'Recettes',type:'bar',marker:{color:'#12805c'}},{x:months,y:value('expense').map(v=>-v),name:'Dépenses',type:'bar',marker:{color:'#dc5e69'}}];
+ if(future.length)traces.push({x:months,y:value('plannedIncome'),name:'Recettes prévues',type:'bar',marker:{color:'#a7d8c2',pattern:{shape:'/',fgcolor:'#12805c'}}},{x:months,y:value('plannedExpense').map(v=>-v),name:'Dépenses prévues',type:'bar',marker:{color:'#f3c1c6',pattern:{shape:'/',fgcolor:'#dc5e69'}}});
+ $('flowsTitle').textContent=future.length?'Flux mensuels · recettes et dépenses, réalisées puis prévues':'Flux mensuels · recettes et dépenses réalisées';
+ Plotly.react('flowsChart',traces,plotLayout({height:340,barmode:'relative',xaxis:{title:'Mois',type:'date',hoverformat:'%B %Y',tickformat:'%b %Y',dtick:'M1'},yaxis:{title:'Flux (€)',tickformat:',.0f',hoverformat:',.2f'},legend:{orientation:'h',y:1.17}}),{responsive:true,displaylogo:false,locale:'fr'});
+}
+// Un côté (dépenses ou recettes) : Sunburst / Treemap et camembert, chacun avec ses propres opérations pour le clic.
+function renderAnalysisSide(side,ctx,skipDonut){
+ const ids=analysisSideIds[side],income=side==='income',word=income?'recettes':'dépenses';
+ const rows=income?mirroredIncome(ctx.scopedRows):ctx.scopedRows,hidden=donutHiddenBySide[side];
+ const noData=text=>({annotations:[{text,showarrow:false,x:.5,y:.5,xref:'paper',yref:'paper'}]});
+ // Lier au Sunburst : les catégories retirées du camembert sont retirées des mêmes opérations que le clic.
+ let sunRows=rows;
+ if(donutLinked&&hidden.size){
+  const out=new Set();
+  for(const label of hidden)for(const id of QBudgetVisualSelect.select(model,rows,{kind:'pie',category:ctx.category,label})?.ids||[])out.add(id);
+  sunRows=rows.filter(r=>!out.has(r.id));for(const id of out)analysisExcludedIds.add(id);
+ }
+ $(ids.title).textContent=`Répartition des ${word} par ${ctx.category||'premier tag'}`;
+ if(!skipDonut){
+  const pie=QBudgetEngine.expenseCategoryTotals(model,rows,ctx.category);
+  chartSnapshots.set(ids.donut,{rows,category:ctx.category,dimensions:[],income});
+  // Étiquettes lisibles : pourcentage à l'intérieur, masqué quand le secteur est trop petit (la légende et le survol restent complets).
+  Plotly.react(ids.donut,pie.length?[{type:'pie',hole:.57,labels:pie.map(x=>x[0]),values:pie.map(x=>x[1]),textinfo:'percent',textposition:'inside',insidetextorientation:'horizontal',hovertemplate:'%{label}<br>%{value:,.2f} € · %{percent}<extra></extra>'}]:[],
+   plotLayout({height:360,margin:{l:12,r:12,t:12,b:12},showlegend:true,legend:{orientation:'h',y:-.08},uniformtext:{minsize:11,mode:'hide'},hiddenlabels:[...hidden],...(pie.length?{}:noData(`Aucune ${income?'recette':'dépense'} pour la période`))}),{responsive:true,displaylogo:false,locale:'fr'}).then(()=>bindBreakdownClick(ids.donut,'pie',side));
+ }
+ renderDonutHidden(side);
+ const tree=QBudgetEngine.expenseBreakdown(model,sunRows,ctx.names);
+ const has=ctx.names.length>0&&tree.values[0]>0;
+ if(income&&tree.labels.length)tree.labels[0]='Recettes';
+ chartSnapshots.set(ids.sun,{rows:sunRows,category:ctx.category,dimensions:ctx.names,income});
+ Plotly.react(ids.sun,has?[{type:ctx.chartType,ids:tree.ids,labels:tree.labels,parents:tree.parents,values:tree.values,branchvalues:'total',maxdepth:ctx.depth+1,hovertemplate:'%{label}<br>%{value:,.2f} €<extra></extra>'}]:[],
+  plotLayout({height:410,margin:{l:12,r:12,t:15,b:12},...(has?{}:noData(ctx.names.length?`Aucune ${income?'recette':'dépense'} pour la période`:`Choisis au moins une dimension pour explorer tes ${word}`))}),{responsive:true,displaylogo:false,locale:'fr'}).then(()=>bindBreakdownClick(ids.sun,'hierarchy',side));
+ return rows.filter(r=>(r.forecast||r.nature==='planned')&&Number(r.amount)<0).reduce((sum,r)=>sum-Number(r.amount),0);
+}
+function renderVisuals({skipDonut=''}={}){
  const period=analysisPeriod(),at=period.at,until=period.to;
  renderPeriodInfo(period);
- if(analysisPage==='flows'){
-  // Flux mensuels : réalisé jusqu'à la date bancaire, puis prévision (hachurée) si la période va au-delà.
-  const rows=filteredAnalysisRows(aggregateRows().filter(r=>!QBudgetEngine.isFloating(r)&&r.date<=at&&r.date<=until&&(!period.from||r.date>=period.from)&&r.nature!=='planned'&&(!r.currency||r.currency==='EUR')));
-  const future=period.forecast?QBudgetVisualSelect.analysisRows(model,{at,until,from:period.from,account:selected,filter:operationFilter()}).rows.filter(r=>(r.forecast||r.nature==='planned')&&r.date>at&&(!r.currency||r.currency==='EUR')):[];
-  const monthly=new Map(),add=(r,kind)=>{const m=r.date.slice(0,7),v=monthly.get(m)||{income:0,expense:0,plannedIncome:0,plannedExpense:0};if(kind==='planned'){if(r.amount>=0)v.plannedIncome+=r.amount;else v.plannedExpense+=-r.amount}else{if(r.amount>=0)v.income+=r.amount;else v.expense+=-r.amount}monthly.set(m,v)};
-  for(const r of rows)add(r,'actual');for(const r of future)add(r,'planned');
-  const months=[...monthly.keys()].sort(),value=key=>months.map(m=>monthly.get(m)[key]);
-  const traces=[{x:months,y:value('income'),name:'Recettes',type:'bar',marker:{color:'#12805c'}},{x:months,y:value('expense').map(v=>-v),name:'Dépenses',type:'bar',marker:{color:'#dc5e69'}}];
-  if(future.length)traces.push({x:months,y:value('plannedIncome'),name:'Recettes prévues',type:'bar',marker:{color:'#a7d8c2',pattern:{shape:'/',fgcolor:'#12805c'}}},{x:months,y:value('plannedExpense').map(v=>-v),name:'Dépenses prévues',type:'bar',marker:{color:'#f3c1c6',pattern:{shape:'/',fgcolor:'#dc5e69'}}});
-  $('flowsTitle')&&($('flowsTitle').textContent=future.length?'Recettes et dépenses, réalisées puis prévues':'Recettes et dépenses réalisées');
-  Plotly.react('flowsChart',traces,plotLayout({height:340,barmode:'relative',xaxis:{title:'Mois',type:'date',hoverformat:'%B %Y',tickformat:'%b %Y',dtick:'M1'},yaxis:{title:'Flux (€)',tickformat:',.0f',hoverformat:',.2f'},legend:{orientation:'h',y:1.17}}),{responsive:true,displaylogo:false,locale:'fr'});
-  return;
- }
  const analysis=QBudgetVisualSelect.analysisRows(model,{at,until,from:period.from,account:selected,filter:operationFilter()});
  const scopeText=`${period.from?'Du '+displayDate(period.from):'Depuis le début'} au ${displayDate(analysis.end)} · ${analysis.actualCount} réalisées`+(period.forecast||analysis.plannedCount||analysis.forecastCount?` · ${analysis.plannedCount} prévues · ${analysis.forecastCount} échéances calculées (après le ${displayDate(at)} : prévision, pas du réalisé)`:'')+'.';
- $('analysisScopeInfo').textContent=scopeText;
- const income=isIncomePage(analysisPage),page=incomePages[analysisPage]||analysisPage;
- $('expensesTitle').textContent=income?'Explorer les recettes':'Explorer les dépenses';
- $('breakdownTitle').textContent=income?'Répartition des recettes par catégorie':'Répartition des dépenses par catégorie';
- const noData={annotations:[{text:income?'Aucune recette pour la période':'Aucune dépense pour la période',showarrow:false,x:.5,y:.5,xref:'paper',yref:'paper'}]};
+ const sides=visibleAnalysisSides();
+ $('analysisBoard').dataset.side=sides.length>1?'both':sides[0];
+ $('expensesTitle').textContent=sides.length>1?'Explorer les dépenses et les recettes':sides[0]==='income'?'Explorer les recettes':'Explorer les dépenses';
  // Écarter les virements internes SEULEMENT des graphiques de répartition.
  // Les soldes, le tableau, l'impact filtré et les flux mensuels gardent toutes les écritures.
  const exclude=model.excludeTransfersFromCharts!==false;
- const scopedRows=exclude?QBudgetTags.withoutTag(model,analysis.rows,'transfert_intercomptes'):analysis.rows;
- const breakdownRows=income?mirroredIncome(scopedRows):scopedRows;
- // Part prévue (après la date bancaire) annoncée à part : le graphique additionne réalisé et prévu.
- const plannedPart=breakdownRows.filter(r=>(r.forecast||r.nature==='planned')&&Number(r.amount)<0).reduce((sum,r)=>sum-Number(r.amount),0);
- if(plannedPart>0.004)$('analysisScopeInfo').textContent=scopeText.replace(/\.$/,'')+` · dont ${amount(plannedPart)} ${income?'de recettes prévues':'de dépenses prévues'}.`;
  $('excludeTransfersDonut').checked=exclude;
- if(page==='breakdown'){
-  const category=selectedDonutCategory();
-  breakdownSnapshot={rows:breakdownRows,category,dimensions:[],income};
-  renderDonutRadios();
-  const pie=QBudgetEngine.expenseCategoryTotals(model,breakdownRows,category);
-  Plotly.react('donutChart',pie.length?[{type:'pie',hole:.57,labels:pie.map(x=>x[0]),values:pie.map(x=>x[1]),textinfo:'percent',hovertemplate:'%{label}<br>%{value:,.2f} €<extra></extra>'}]:[],plotLayout({height:340,margin:{l:12,r:12,t:12,b:12},showlegend:true,legend:{orientation:'h',y:-.1},...(pie.length?{}:noData)}),{responsive:true,displaylogo:false,locale:'fr'}).then(()=>bindBreakdownClick('donutChart','pie'));
-  return;
- }
+ const scopedRows=exclude?QBudgetTags.withoutTag(model,analysis.rows,'transfert_intercomptes'):analysis.rows;
  const categories=QBudgetVisualSelect.hierarchyDimensions(model);
  renderHierarchyControls();
  const depth=Math.max(1,Math.min(8,Number($('sunburstDepth').value)||2));
  $('sunburstDepthText').textContent=depth;
  const names=categories.slice(0,depth);
  $('sunburstDimensions').textContent=names.length?names.join(' → ')+(categories.length<depth?' · profondeur limitée aux catégories disponibles':''):'Aucune dimension sélectionnée';
- const tree=QBudgetEngine.expenseBreakdown(model,breakdownRows,names);
- const hasExpenses=names.length>0&&tree.values[0]>0;
- if(income&&tree.labels.length)tree.labels[0]='Recettes';
- if(!names.length)noData.annotations[0].text=income?'Choisis au moins une dimension pour explorer tes recettes':'Choisis au moins une dimension pour explorer tes dépenses';
  // Sunburst et Treemap utilisent EXACTEMENT la même arborescence et les mêmes montants.
- breakdownSnapshot={rows:breakdownRows,category:selectedDonutCategory(),dimensions:names,income};
  const chartType=model.hierarchyView==='treemap'?'treemap':'sunburst';
  for(const radio of document.querySelectorAll('input[name="hierarchyView"]'))radio.checked=radio.value===chartType;
- Plotly.react('sunburstChart',hasExpenses?[{type:chartType,ids:tree.ids,labels:tree.labels,parents:tree.parents,values:tree.values,branchvalues:'total',maxdepth:depth+1,hovertemplate:'%{label}<br>%{value:,.2f} €<extra></extra>'}]:[],plotLayout({height:410,margin:{l:12,r:12,t:15,b:12},...(hasExpenses?{}:noData)}),{responsive:true,displaylogo:false,locale:'fr'}).then(()=>bindBreakdownClick('sunburstChart','hierarchy'));
+ renderDonutRadios();
+ $('donutLinked').checked=donutLinked;
+ // Lié : le camembert prend la première dimension du Sunburst.
+ const category=donutLinked&&names[0]?names[0]:selectedDonutCategory();
+ if(category!==lastDonutCategory){for(const set of Object.values(donutHiddenBySide))set.clear();lastDonutCategory=category}
+ for(const radio of $('donutRadios').querySelectorAll('input[type=radio]')){radio.disabled=donutLinked;if(donutLinked)radio.checked=radio.value===category}
+ analysisExcludedIds=new Set();
+ const ctx={scopedRows,category,names,depth,chartType},planned={};
+ for(const side of sides)planned[side]=renderAnalysisSide(side,ctx,skipDonut===side);
+ const parts=[planned.expense>0.004?`dont ${amount(planned.expense)} de dépenses prévues`:'',planned.income>0.004?`dont ${amount(planned.income)} de recettes prévues`:''].filter(Boolean);
+ $('analysisScopeInfo').textContent=parts.length?scopeText.replace(/\.$/,'')+' · '+parts.join(' · ')+'.':scopeText;
+ renderFlows(period);
 }
 // Le vocabulaire est configurable sans transformer les tags enregistrés.
 // Ordre des dimensions : onglets natifs glissables, sans nouvelle bibliothèque.
@@ -617,6 +660,10 @@ for(const radio of document.querySelectorAll('input[name="hierarchyView"]'))radi
  if(!radio.checked)return;
  model.hierarchyView=radio.value;clearChartSelection();save();renderRows();renderVisuals();
 };
+$('donutLinked').onchange=()=>{donutLinked=$('donutLinked').checked;
+ // Le camembert peut changer de catégorie : les retraits faits sur l'ancienne n'ont plus de sens.
+ for(const set of Object.values(donutHiddenBySide))set.clear();clearChartSelection();tableRowLimit=150;renderVisuals();renderRows()};
+$('flowsCard').addEventListener('toggle',()=>{if($('flowsCard').open){renderFlows();resizePlots()}});
 $('sunburstDepth').oninput=()=>{model.sunburstDepth=Number($('sunburstDepth').value);$('hierarchyPerspectiveStatus').textContent='Exploration libre · profondeur du graphique modifiée.';save();renderVisuals()};
 $('excludeTransfersDonut').onchange=e=>{
  model.excludeTransfersFromCharts=e.target.checked;save();renderVisuals();
@@ -759,6 +806,8 @@ function renderRows(){
  const filter=operationFilter();
  let rows=filteredAnalysisRows([...saved,...forecastRows]);
  if(chartSelection)rows=rows.filter(r=>chartSelection.ids.has(r.id));
+ // Lier au Sunburst : les catégories retirées du camembert quittent aussi la liste.
+ else if(donutLinked&&analysisExcludedIds.size)rows=rows.filter(r=>!analysisExcludedIds.has(r.id));
  matchingSavedRows=rows.filter(r=>!r.forecast);
  const futureCount=rows.length-matchingSavedRows.length;
  $('searchPreview').textContent=filter.searchError
@@ -871,8 +920,7 @@ function render(){
   if(activeView==='pilotage')renderPilotDetails(renderSummary());
   else if(activeView==='analysis'){
    renderAnalysisTagFilter();
-   if(analysisPage==='rows')renderRows();
-   else renderVisuals();
+   renderVisuals();renderRows();
   }else if(activeView==='settings'&&settingsPage==='rules')renderRules();
  }
  renderImportHistory();
@@ -1258,8 +1306,7 @@ $('periodTo').onchange=()=>{horizonMode=QBudgetEngine.validDate($('periodTo').va
 let filterTimer=0;
 for(const id of ['search','searchMode','typeFilter'])$(id).addEventListener('input',()=>{
  clearTimeout(filterTimer);clearChartSelection();clearBulkSelection();tableRowLimit=150;
- if(analysisPage==='rows')renderRows();
- else filterTimer=setTimeout(()=>{if(activeView==='analysis'&&analysisPage!=='rows')renderVisuals()},220);
+ filterTimer=setTimeout(()=>{if(activeView==='analysis'){renderVisuals();renderRows()}},220);
 });
 $('sort').addEventListener('input',()=>{clearBulkSelection();tableRowLimit=150;renderRows()});$('saveRef').onclick=()=>{if(!selected)return;const b=numeric($('refBalance').value),date=$('refDate').value;if(b===null||!date){alert('Renseigne une date et un solde valides.');return}model.references[selected]={date,balance:b};save();renderSummary()};$('clearData').onclick=()=>{if(!confirm('Effacer opérations, tags et références stockés dans ce navigateur ?'))return;model={rows:[],notes:{},references:{},rules:{},accounts:[],excludedAccounts:[],labelAssociations:[],tagCategories:QBudgetTags.defaults(),donutCategory:'',sunburstDepth:2,hierarchyView:'sunburst',excludeTransfersFromCharts:true,tagDefaultsVersion:QBudgetTags.defaultsVersion};selected='';followBankDate=true;horizonMode=1;periodFromMode='12m';clearChartSelection();clearBulkSelection();try{localStorage.removeItem(KEY);$('storageWarning').hidden=true}catch{save()}$('sunburstDepth').value=2;render()};
 $('exportCli').onclick=()=>download(QBudgetAnnotations.exportJson(model),'qbudget-data.json','application/json');$('auditAt').value=$('asof').value;
@@ -1414,14 +1461,20 @@ function initializeLayout(){
 let draggedCard=null;
 function dropAfter(event,card){const r=card.getBoundingClientRect();return event.clientY>r.top+r.height/2}
 function storeLayout(){try{localStorage.setItem(LAYOUT_KEY,JSON.stringify([...$('dashboard').querySelectorAll(':scope > .card')].map(c=>c.dataset.panel)))}catch{}}
-function resizePlots(){if(typeof Plotly==='undefined')return;for(const id of ['chart','flowsChart','donutChart','sunburstChart']){if($(id).offsetWidth)try{Plotly.Plots.resize($(id))}catch{}}}
+function resizePlots(){if(typeof Plotly==='undefined')return;for(const id of ['chart','flowsChart','donutChart','sunburstChart','donutIncomeChart','sunburstIncomeChart']){if($(id).offsetWidth)try{Plotly.Plots.resize($(id))}catch{}}}
 
 $('editorPendingHost').append($('pendingCard'));
 initializeLayout();
 editorApi=QBudgetEditor.mount({getModel:()=>model,getForecast:m=>{const at=$('asof').value||today,until=$('horizon').value||at;return until>at?QBudgetEngine.recurrencePreview(m,at,until,selected):[]},getAccount:()=>selected,createRule:id=>{const r=model.rows.find(row=>row.id===id);if(r)connectRule(r)},asOf:()=>$('asof').value||today,tagFilter:sharedFilter,onFilterChange:sharedFilterChanged,getPeriod:()=>{const p=analysisPeriod();return {from:p.from,to:p.to}},setPeriod,onChange:()=>{clearChartSelection();const saved=save();render();return saved}});
 function showView(name,page,scroll=true){
  activeView=name;
- if(page&&name==='analysis')analysisPage=page;
+ if(page&&name==='analysis'){
+  // Anciennes pages : flux → ouvrir le bloc repliable ; liste → défiler jusqu'à elle.
+  if(page==='flows')$('flowsCard').open=true;
+  const mapped=Object.hasOwn(legacyAnalysisPages,page)?legacyAnalysisPages[page]:page;
+  if(mapped)analysisPage=mapped;
+  if(page==='rows')scroll=false,setTimeout(()=>$('analysisRowsCard').scrollIntoView({block:'start'}),0);
+ }
  if(page&&name==='settings')settingsPage=page;
  if(page&&name==='editor')editorPage=page;
  updateWorkspace();
@@ -1432,7 +1485,8 @@ function showView(name,page,scroll=true){
 function updateWorkspace(){
  const editor=activeView==='editor',analysis=activeView==='analysis',settings=activeView==='settings',pilotage=activeView==='pilotage';
  document.body.dataset.view=activeView;
- const panel=analysis?(incomePages[analysisPage]||analysisPage):settings?settingsPage:activeView;
+ const panel=analysis?'analysis':settings?settingsPage:activeView;
+ $('analysisBoard').hidden=!analysis;
  $('dashboardScreen').hidden=editor;
  $('editorScreen').hidden=!editor;
  // Barre de temps unique : Pilotage, Analyser et le journal de Classer (les autres pages ne dépendent pas de la période).
@@ -1442,7 +1496,7 @@ function updateWorkspace(){
  $('workspaceContext').classList.toggle('account-only',accountOnly);
  $('analysisNav').hidden=!analysis;
  $('analysisFilters').hidden=!analysis;
- $('analysisExpenseScope').hidden=!(analysis&&['expenses','breakdown'].includes(panel));
+ $('analysisExpenseScope').hidden=!analysis;
  $('settingsNav').hidden=!settings;
  const untaggedOnly=editorPage==='journal'&&$('editorWithoutTags').checked;
  for(const [name,id] of Object.entries(editorHosts))$(id).hidden=name!==editorPage;
