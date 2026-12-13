@@ -172,7 +172,7 @@ function operationFilter(){
  $('searchError').textContent=error;
  return {search,searchMode,searchRegex,searchError:error,type:$('typeFilter').value,...(({include,exclude})=>({tags:include,excludeTags:exclude}))(sharedTagSelection()),tagMode:sharedFilter.combine,compose:sharedFilter.compose};
 }
-function filteredAnalysisRows(rows){const filter=operationFilter();return rows.filter(r=>QBudgetEngine.operationMatchesFilter(model,r,filter))}
+function filteredAnalysisRows(rows){const filter=operationFilter(),context=QBudgetEngine.createReadContext(model);return rows.filter(r=>QBudgetEngine.operationMatchesFilter(model,r,filter,context))}
 
 // La sélection du graphique agit seulement sur les lignes du tableau, jamais sur les soldes.
 function clearChartSelection(){
@@ -667,7 +667,9 @@ $('bulkTag').addEventListener('input',()=>{updateMatchingTagButton();updateBulkS
 $('applyMatchingTag').onclick=()=>{
  const filter=operationFilter();
  if(!filter.search.trim()||filter.searchError)return;
- const matches=inAccount().filter(r=>!QBudgetEngine.isFloating(r)&&QBudgetEngine.operationMatchesFilter(model,r,filter)&&(!chartSelection||chartSelection.ids.has(r.id)));
+ // Mêmes opérations que l'aperçu : période partagée comprise.
+ const period=analysisPeriod(),context=QBudgetEngine.createReadContext(model);
+ const matches=inAccount().filter(r=>!QBudgetEngine.isFloating(r)&&r.date<=period.to&&(!period.from||r.date>=period.from)&&QBudgetEngine.operationMatchesFilter(model,r,filter,context)&&(!chartSelection||chartSelection.ids.has(r.id)));
  const tag=$('bulkTag').value.trim();
  if(!matches.length||!tag)return;
  try{

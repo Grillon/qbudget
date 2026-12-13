@@ -48,7 +48,8 @@
  function analysisRows(model,{at,until,from='',account='',filter={}}={}){
   const end=until>=at?until:at;
   const accounts=new Set(account?[account]:engine.includedAccountNames(model));
-  const valid=row=>accounts.has(row.bank)&&(!row.currency||row.currency==='EUR')&&engine.operationMatchesFilter(model,row,filter);
+  const context=engine.createReadContext(model);
+  const valid=row=>accounts.has(row.bank)&&(!row.currency||row.currency==='EUR')&&engine.operationMatchesFilter(model,row,filter,context);
   const stored=(model.rows||[]).filter(row=>!engine.isFloating(row)&&row.date<=until&&(!from||row.date>=from)&&valid(row));
   const recurrent=until>at?engine.recurrencePreview(model,at,until,account).filter(row=>(!from||row.date>=from)&&valid(row)):[];
   return {

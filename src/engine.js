@@ -175,11 +175,25 @@ function compileSearch(search='',mode='text'){
 // Les tags ne créent aucune logique métier ni multiplication des montants.
 // Un tag est reconnu à travers sa catégorie : une catégorie alimentée par le type
 // (Récurrent / Ponctuel) répond aussi pour les opérations sans tag de cette catégorie.
-function rowHasTag(model,row,tag,context){
- const wanted=fold(tag);if(!wanted)return false;
- const category=tagCategories(model).find(c=>(c.tags||[]).some(t=>fold(t)===wanted));
- return (category?tagsByCategory(model,row,category,context):rowTags(model,row,context)).some(t=>fold(t)===wanted);
+const categoryIndexCache=new WeakMap();
+function categoryIndex(model){
+ const list=tagCategories(model);let index=categoryIndexCache.get(list);
+ if(!index){index=new Map();for(const c of list)for(const t of c.tags||[])if(!index.has(fold(t)))index.set(fold(t),c);categoryIndexCache.set(list,index)}
+ return index;
 }
+// Lit les tags d'une opération UNE fois, puis répond pour chaque tag demandé (même règle que tagsByCategory).
+function tagMatcher(model,row,context,raw=rowTags(model,row,context)){
+ const present=new Set(raw.map(fold)),index=categoryIndex(model);
+ return tag=>{
+  const wanted=fold(tag);if(!wanted)return false;
+  if(present.has(wanted))return true;
+  const category=index.get(wanted);
+  if(category?.source!=='type'||(category.tags||[]).some(t=>present.has(fold(t))))return false;
+  const type=operationType(model,row);
+  return fold(type==='recurrent'?'Récurrent':type==='ponctuel'?'Ponctuel':'')===wanted;
+ };
+}
+function rowHasTag(model,row,tag,context){return tagMatcher(model,row,context)(tag)}
 // Tags à trois états. include : sélectionnés (combine 'any' = OU, 'all' = ET) ; exclude : exclus.
 // Par défaut l'exclusion prime ; compose=true garde une opération qui porte aussi un tag sélectionné.
 function matchesTagStates(has,{include=[],exclude=[],combine='all',compose=false}={}){
@@ -188,9 +202,10 @@ function matchesTagStates(has,{include=[],exclude=[],combine='all',compose=false
  return !!(compose&&include.length);
 }
 function operationMatchesFilter(model,row,{search='',searchMode='text',searchRegex=null,type='',tags=[],tagMode='all',excludeTags=[],compose=false}={},context){
- const rowTags=(row.forecast?(row.tags||[]):tagsFor(model,row,context)).map(t=>String(t).toLocaleLowerCase('fr'));
+ const raw=row.forecast?(row.tags||[]):tagsFor(model,row,context);
+ const rowTags=raw.map(t=>String(t).toLocaleLowerCase('fr'));
  const include=tags.map(t=>String(t).trim()).filter(Boolean),exclude=excludeTags.map(t=>String(t).trim()).filter(Boolean);
- if((include.length||exclude.length)&&!matchesTagStates(tag=>rowHasTag(model,row,tag,context),{include,exclude,combine:tagMode==='any'?'any':'all',compose}))return false;
+ if((include.length||exclude.length)&&!matchesTagStates(tagMatcher(model,row,context,raw),{include,exclude,combine:tagMode==='any'?'any':'all',compose}))return false;
  const kind=row.forecast?'recurrent':(model.notes?.[row.id]?.type||'');
  if(type&&kind!==type)return false;
  const term=String(search).trim();
@@ -403,5 +418,5 @@ function check(model){const errors=[],warnings=[];
  if(orphanCount)warnings.push(orphanCount+' annotation(s) sans opération chargée : conservées, rattachement possible dans l’éditeur');
  return {ok:errors.length===0,errors,warnings};
 }
-return {version:'0.22.0',validDate,addMonths,createReadContext,currencyDiagnostics,compileSearch,readCsv,mergeAnnotations,reimportBankRows,reassignAnnotation,pendingBankMatches,resolveBankMatch,safeBankMatchChoice,resolveSafeBankMatches,tagCategories,tagsByCategory,organizedTags,expenseBreakdown,expenseCategoryTotals,validateTagCategories,validateLabelAssociations,automaticTagsFor,manualTagsFor,labelAssociationPreview,knownTags,isFloating,accountNames,cashAccountNames,includedAccountNames,excludedAccountNames,tagsFor,rowHasTag,matchesTagStates,operationMatchesFilter,hasOperationFilter,filteredImpact,pendingOperations,balanceAt,totalBalance,shiftDate,recurrenceEvents,forecast,check,auditOperations,auditCsv,recurrencePreview};
+return {version:'0.22.0',validDate,addMonths,createReadContext,currencyDiagnostics,compileSearch,readCsv,mergeAnnotations,reimportBankRows,reassignAnnotation,pendingBankMatches,resolveBankMatch,safeBankMatchChoice,resolveSafeBankMatches,tagCategories,tagsByCategory,organizedTags,expenseBreakdown,expenseCategoryTotals,validateTagCategories,validateLabelAssociations,automaticTagsFor,manualTagsFor,labelAssociationPreview,knownTags,isFloating,accountNames,cashAccountNames,includedAccountNames,excludedAccountNames,tagsFor,rowHasTag,tagMatcher,matchesTagStates,operationMatchesFilter,hasOperationFilter,filteredImpact,pendingOperations,balanceAt,totalBalance,shiftDate,recurrenceEvents,forecast,check,auditOperations,auditCsv,recurrencePreview};
 });

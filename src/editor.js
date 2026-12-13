@@ -515,7 +515,7 @@
    const all=itemList(model),rowById=new Map((model.rows||[]).map(r=>[r.id,r]));
    const tagFilters={withoutTags:byId('editorWithoutTags').checked,partialTags:byId('editorPartialTags').checked},hasTagFilter=tagFilterActive(),review=hasTagFilter?tagReview(model):null;
    currentTagReview=review;
-   const tags=tagSelection(),tagsActive=tagSelectionActive();
+   const tags=tagSelection(),tagsActive=tagSelectionActive(),readContext=tagsActive?root.QBudgetEngine.createReadContext(model):null;
    const visible=sortItems(model,all.filter(i=>{
     if(scope!=='all'&&i.kind!==scope)return false;
     if(searchError)return false;
@@ -528,7 +528,7 @@
     if(term){const content=[i.label,i.detail,i.search].join(' ');if(mode==='regex'?!regex.test(content):!lower(content).includes(lower(term)))return false}
     if(!tagsActive)return true;
     const row=rowById.get(i.id);
-    if(row)return matchesTagStates(tag=>root.QBudgetEngine.rowHasTag(model,row,tag),tags);
+    if(row)return matchesTagStates(root.QBudgetEngine.tagMatcher(model,row,readContext),tags);
     if(i.kind==='orphan'){const own=(model.notes[i.id]?.tags||[]).map(lower);return matchesTagStates(tag=>own.includes(lower(tag)),tags)}
     return false;
    }),sorting);
@@ -536,7 +536,9 @@
    const editable=visible.filter(i=>i.kind==='manual'||i.kind==='bank');
    matchingEditableIds=editable.map(i=>i.id);
    matchingEditableKeys=editable.map(i=>i.key);
-   const filteredTotal=formatTotals(operationTotals(matchingEditableIds.map(id=>rowById.get(id))));
+   // Total de la période : les opérations à dater n'ont pas de date, elles sont annoncées à part.
+   const matchingRows=matchingEditableIds.map(id=>rowById.get(id)).filter(Boolean),undated=matchingRows.filter(r=>!r.date);
+   const filteredTotal=[formatTotals(operationTotals(matchingRows.filter(r=>r.date))),undated.length?`${undated.length} à dater non comptée(s) (${formatTotals(operationTotals(undated)).replace(/^total /,'')})`:''].filter(Boolean).join(' · ');
    byId('editorCount').textContent=`${visible.length} / ${all.length} élément(s)`+(idFilter?' · '+idFilter.label:'')+(tagsActive?' · tags'+(tags.include.length?' ✓ '+tags.include.join(tags.combine==='all'?' × ':' + '):'')+(tags.exclude.length?' ✕ '+tags.exclude.join(', '):'')+(tags.compose&&tags.exclude.length&&tags.include.length?' (compositions acceptées)':''):'')+(bounds.active?' · filtre montant':'')+(period.from||period.to?` · période ${period.from?'du '+frDate(period.from):'depuis le début'}${period.to?' au '+frDate(period.to):''}`:'')+(tagFilters.withoutTags&&review?(n=>n?` · ${n} sans tags hors période`:'')([...review.untagged].filter(id=>outOfPeriod(rowById.get(id))).length):'')+(tagFilters.withoutTags?' · sans tags':'')+(tagFilters.partialTags?' · libellés partiellement tagués':'')+(filteredTotal?' · '+filteredTotal:'')+(visible.length>visibleLimit?` · ${visibleLimit} affichés`:'')+` · ${matchingEditableIds.length} opération(s) taguables`;
    byId('editorMobileSort').value=sorting.column;
    byId('editorMobileSortDirection').textContent=sorting.direction==='asc'?'Croissant ↑':'Décroissant ↓';

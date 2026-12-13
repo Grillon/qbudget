@@ -141,6 +141,14 @@ async function main(){
   await click('viewDashboard');
   check(await evaluate(`return $('periodBar').hidden&&!$('filteredInfo').textContent;`),'Pilotage sans filtre : ni période ni courbe d’impact');
   await click('viewAnalysis');
+  await evaluate(`sharedFilter.tags.set('transfert_intercomptes',{tag:'transfert_intercomptes',state:'exclude'});sharedFilterChanged();`);
+  await click('analysisExpenses');
+  const sunRoot=await evaluate(`for(let i=0;i<60;i++){await new Promise(r=>setTimeout(r,25));}return $('sunburstChart').data?.[0]?.values?.[0]||0;`);
+  await click('viewEditor');await click('editorJournalTab');
+  const journal=await evaluate(`const text=$('editorCount').textContent.replace(/[\\u202f\\u00a0]/g,' ');const m=text.match(/\\(−([\\d ]+,\\d\\d) € de dépenses/)||text.match(/total −([\\d ]+,\\d\\d) €/);return {debit:m?Number(m[1].replace(/ /g,'').replace(',','.')):null,text,excluded:model.excludedAccounts.length,undated:/à dater non comptée/.test(text)};`);
+  check(journal.excluded===0&&journal.debit!==null&&Math.abs(journal.debit-sunRoot)<0.005,`référentiel unique : dépenses du journal (${journal.debit}) = racine du sunburst (${sunRoot}) · tous comptes, 12 mois, ✕ transfert_intercomptes, à dater à part`);
+  await evaluate(`sharedFilter.tags.clear();sharedFilterChanged();`);
+  await click('viewAnalysis');
   await choose('account','BPS');
   await click('viewSettings');await click('settingsAccounts');
   check(await evaluate(`return $('account').getClientRects().length>0&&$('account').value==='BPS'&&$('newAccountName').getClientRects().length>0;`),'la gestion des comptes reprend le compte sélectionné');
