@@ -1,3 +1,9 @@
+# qbudget V0.22.5 — Toutes les échéances dans le Pilotage
+
+- **Prochaines échéances** affiche toutes les échéances jusqu'à la fin de prévision, et non plus les 5 premières. La carte garde sa hauteur (environ cinq lignes) : la liste défile dans la carte, molette, glisser ou clavier après tabulation.
+- Le pied de carte indique le nombre total (« 29 échéance(s) jusqu'au 25 janv. 2027 · faire défiler la liste »). Les dates restent sur une ligne.
+- Aucun calcul modifié ; filet de non-régression : chiffres identiques.
+
 # qbudget V0.22.4 — Paiements identiques le même jour
 
 - Correction : deux opérations identiques le même jour (même compte, libellé, montant, par exemple deux virements vers deux comptes que le CSV ne distingue pas) ne pouvaient devenir récurrentes que si l'on répondait « Annuler » à « Rattacher à la même récurrence ? ». Répondre OK les liait à une seule règle : une seule prévision par mois au lieu de deux.

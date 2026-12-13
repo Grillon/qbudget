@@ -2,6 +2,10 @@
 
 Le [README](README.md) décrit l’utilisation actuelle. Le [CHANGELOG](CHANGELOG.md) conserve le détail historique.
 
+## 0.22.5 — Toutes les échéances
+
+La carte **Prochaines échéances** du Pilotage liste toutes les échéances jusqu'à la fin de prévision, dans une liste qui défile, sans changer de taille.
+
 ## 0.22.4 — Deux paiements identiques, deux récurrences
 
 Deux opérations identiques le même jour, par exemple deux virements que la banque ne distingue pas, deviennent chacune récurrente sans question piège, et la prévision affiche bien les deux chaque mois. Quand une récurrence de même libellé existe, qbudget demande clairement s'il s'agit du même paiement ou d'un paiement de plus.
