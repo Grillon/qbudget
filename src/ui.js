@@ -1,6 +1,6 @@
 // Interface navigateur, comportement et disposition.
 'use strict';
-const UI_VERSION='0.24.0';
+const UI_VERSION='0.24.1';
 globalThis.QBudgetUI=Object.freeze({version:UI_VERSION});
 const $=id=>document.getElementById(id),KEY='qbudget-mvp-1',LAYOUT_KEY='qbudget-layout-v1';
 $('appVersion').textContent='V'+QBudgetVersion.version;document.title='qbudget V'+QBudgetVersion.version+' — tableau de bord & éditeur';let model={rows:[],notes:{},references:{},rules:{},accounts:[],excludedAccounts:[],labelAssociations:[],tagCategories:QBudgetTags.defaults(),donutCategory:'',sunburstDepth:2,hierarchyView:'sunburst',excludeTransfersFromCharts:true,tagDefaultsVersion:QBudgetTags.defaultsVersion};let selected='';const selectedRowIds=new Set();let displayedEditableIds=[];let tableRowLimit=150;let editorApi=null;let chartSelection=null;let breakdownSnapshot=null;const currencyFormatter=new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}),decimalFormatter=new Intl.NumberFormat('fr-FR');const amount=n=>currencyFormatter.format(n);const numeric=v=>{const x=String(v??'').trim().replace(/\s/g,'').replace(',','.');return x===''?null:Number.isFinite(Number(x))?Number(x):null};const dateStr=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;const asDate=s=>new Date(s+'T12:00:00');const today=dateStr(new Date());$('asof').value=today;
@@ -806,8 +806,9 @@ function renderRows(){
  const filter=operationFilter();
  let rows=filteredAnalysisRows([...saved,...forecastRows]);
  if(chartSelection)rows=rows.filter(r=>chartSelection.ids.has(r.id));
- // Lier au Sunburst : les catégories retirées du camembert quittent aussi la liste.
- else if(donutLinked&&analysisExcludedIds.size)rows=rows.filter(r=>!analysisExcludedIds.has(r.id));
+ // Lier au Sunburst : les catégories retirées du camembert quittent aussi la liste (signalé sous la liste).
+ let linkedHidden=0;
+ if(!chartSelection&&donutLinked&&analysisExcludedIds.size){const before=rows.length;rows=rows.filter(r=>!analysisExcludedIds.has(r.id));linkedHidden=before-rows.length;}
  matchingSavedRows=rows.filter(r=>!r.forecast);
  const futureCount=rows.length-matchingSavedRows.length;
  $('searchPreview').textContent=filter.searchError
@@ -824,7 +825,7 @@ function renderRows(){
  $('moreOperations').hidden=rows.length<=tableRowLimit;
  $('tableInfo').textContent=chartSelection
   ?`${chartSelection.source} · ${rows.length} opération(s) à l'origine de ${amount(chartSelection.total)} de dépenses · sélection sans effet sur les soldes`
-  :`${saved.length} opération(s) datée(s) enregistrée(s) · ${forecastRows.length} prévision(s) calculée(s), non enregistrée(s) · ${Math.min(rows.length,tableRowLimit)}/${rows.length} lignes affichées · prévisions en jaune du ${displayDate(at)} au ${displayDate(forecastUntil)} · tags et contrôles sous chaque opération`;
+  :`${saved.length} opération(s) datée(s) enregistrée(s) · ${forecastRows.length} prévision(s) calculée(s), non enregistrée(s) · ${Math.min(rows.length,tableRowLimit)}/${rows.length} lignes affichées${linkedHidden?` · ${linkedHidden} masquée(s) : catégories retirées du camembert (lié au Sunburst)`:''} · prévisions en jaune du ${displayDate(at)} au ${displayDate(forecastUntil)} · tags et contrôles sous chaque opération`;
  for(const r of rows.slice(0,tableRowLimit)){
   const n=r.forecast?{}:notes(r),tr=document.createElement('tr');
   tr.className='operation-main'+(r.forecast?' forecast-row':!selected&&(model.excludedAccounts||[]).includes(r.bank)?' excluded-row':'');

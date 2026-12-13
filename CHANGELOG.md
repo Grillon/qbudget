@@ -1,3 +1,8 @@
+# qbudget V0.24.1 — Camembert lié : masquage signalé sous la liste
+
+- Avec **Lier au Sunburst**, la ligne d’information de la liste des opérations indique « N masquée(s) : catégories retirées du camembert (lié au Sunburst) », pour que l’écart avec le journal de Classer soit visible. La sélection groupée et « Taguer toutes les correspondances » ne portent que sur les opérations affichées (inchangé, vérifié).
+- Contrôle navigateur : la légende du camembert est désormais testée par un vrai clic souris (avant : appel direct à Plotly), avec et sans lien.
+
 # qbudget V0.24.0 — Analyser sur un seul écran
 
 - **Plus d’onglets dans Analyser.** Une bascule **Dépenses / Recettes / Les deux** ; pour chaque côté, Sunburst / Treemap et camembert côte à côte. « Les deux » met dépenses et recettes en vis-à-vis (une colonne sous 1 100 px de large, tout empilé sur mobile).
