@@ -993,3 +993,12 @@ details.help > p {
 }
 .donut-controls .transfer-toggle { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; white-space: normal; }
 .donut-controls .transfer-toggle small { flex-basis: 100%; padding-left: 24px; }
+
+/* 0.25.0 : détection des récurrences dans Rapprochements */
+.recurrence-detect { margin: 0 0 16px; padding-bottom: 8px; border-bottom: 1px solid var(--workspace-line); }
+.recurrence-detect-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.recurrence-detect-head h3 { margin: 0; }
+.recurrence-card { border: 1px solid #c9dcf5; background: #f7fbff; border-radius: 10px; padding: 10px; margin: 8px 0; display: grid; gap: 4px; }
+.recurrence-card p { margin: 0; }
+.recurrence-evidence { font-size: 13px; color: var(--workspace-muted); overflow-wrap: anywhere; }
+@media (max-width: 600px) { .recurrence-card .import-review-actions button { flex: 1 1 100%; } }

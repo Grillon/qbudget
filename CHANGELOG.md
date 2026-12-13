@@ -1,3 +1,12 @@
+# qbudget V0.25.0 — Détection des récurrences à la demande
+
+- **Classer › Rapprochements › Récurrences › Lancer la détection** : propose les séries mensuelles ou trimestrielles d’au moins 3 occurrences (même compte, même sens, même libellé sans les mots contenant des chiffres, à 3 jours près), toujours en cours. Ignorées : opérations déjà liées, saisies manuelles, prévues, à dater, autres devises, transferts intercomptes. Jumelles jamais fusionnées ; mensuel avant trimestriel.
+- **Créer la récurrence** : règle créée, opérations liées (« Récurrent »), prévision affichée. **Rattacher** : nouvelles occurrences d’une récurrence existante. **Ignorer** / **Rétablir** : propositions écartées enregistrées dans la sauvegarde (`recurrenceIgnored`).
+- **Montant variable** : nouveau mode de règle « moyenne des 3 dernières » (`amountMode: 'moyenne3'`), calculé par le moteur pour la prévision, le tableau de bord, l’audit et le CLI ; modifiable dans l’éditeur (**Montant prévu**), affiché dans Réglages › Récurrences. Une simulation de montant prime sur la moyenne. Règles existantes inchangées.
+- Le compteur de Rapprochements inclut les propositions de la dernière détection.
+- Les archives 0.20.x (`recurrenceBacklog`) restent passives et intactes. Moteur 0.25.0.
+- Non-régression : chiffres de référence identiques dans 25 situations ; 16 nouveaux tests unitaires (libellés à références, week-end, fin de mois, série arrêtée, trimestriel, jumelles, sens, transferts, moyenne recalculée, rattachement, ignorer/rétablir, sauvegarde, simulation) ; 5 contrôles navigateur.
+
 # qbudget V0.24.1 — Camembert lié : masquage signalé sous la liste
 
 - Avec **Lier au Sunburst**, la ligne d’information de la liste des opérations indique « N masquée(s) : catégories retirées du camembert (lié au Sunburst) », pour que l’écart avec le journal de Classer soit visible. La sélection groupée et « Taguer toutes les correspondances » ne portent que sur les opérations affichées (inchangé, vérifié).

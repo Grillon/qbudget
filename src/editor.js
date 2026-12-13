@@ -5,7 +5,7 @@
  root.QBudgetEditor=api;
 })(typeof globalThis!=='undefined'?globalThis:this,function(root){
  'use strict';
- const version='0.24.1';
+ const version='0.25.0';
  const NEW_RULE='__new_rule__';
  const lower=x=>String(x??'').toLocaleLowerCase('fr');
  const commaTags=text=>[...new Map(String(text||'').split(',').map(t=>t.trim()).filter(Boolean).map(t=>[lower(t),t])).values()];
@@ -277,6 +277,8 @@
    }else if(item.kind==='rule'){
     const r=model.rules[item.id];
     const desc=field(form,'Libellé',r.desc),amount=field(form,'Montant signé (€)',r.amount,'number',{step:'0.01'}),account=field(form,'Compte',r.account,'select',{items:root.QBudgetEngine.accountNames(model).map(a=>[a,a])}),frequency=field(form,'Fréquence',r.frequency,'select',{items:['quotidien','hebdomadaire','mensuel','trimestriel','semestriel','annuel'].map(s=>[s,s])}),anchor=field(form,'Date de référence',r.anchor||r.start,'date'),end=field(form,'Fin facultative',r.end||'','date');
+    // 0.25.0 : montant fixe, ou moyenne des 3 dernières opérations liées (recalculée à chaque rattachement).
+    const mode=field(form,'Montant prévu',r.amountMode||'','select',{items:[['','Fixe (montant ci-dessus)'],['moyenne3','Moyenne des 3 dernières opérations liées']]});
     const linked=(model.rows||[]).filter(row=>model.notes?.[row.id]?.ruleId===item.id);
     const connections=elt('div',undefined,'editor-connections');connections.append(elt('strong',`${linked.length} opération(s) liées`));
     for(const row of linked.slice(0,12))link(connections,(row.desc||'Sans libellé')+' · '+(row.date?frDate(row.date):'à dater'),'row:'+row.id);form.append(connections);
@@ -284,6 +286,7 @@
      const v=Number(amount.value);if(!desc.value.trim()||amount.value.trim()===''||!Number.isFinite(v)||!validDate(anchor.value)||!account.value)throw Error('Règle invalide : libellé, montant, date et compte nécessaires');
      if(end.value&&(!validDate(end.value)||end.value<anchor.value))throw Error('Date de fin invalide');
      Object.assign(m.rules[item.id],{desc:desc.value.trim(),amount:v,account:account.value,frequency:frequency.value,anchor:anchor.value,end:end.value});
+     if(mode.value==='moyenne3')m.rules[item.id].amountMode='moyenne3';else delete m.rules[item.id].amountMode;
     });form.append(save);
    }else if(item.kind==='account'){
     const ref=model.references?.[item.id];

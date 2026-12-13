@@ -1,0 +1,113 @@
+'use strict';
+// 0.25.0 : détection des récurrences à la demande (Classer › Rapprochements).
+const test=require('node:test');const assert=require('node:assert/strict');
+global.QBudgetEngine=require('../src/engine.js');
+const e=global.QBudgetEngine;
+const rec=require('../src/recurrences.js');
+const ann=require('../src/annotations.js');
+let n=0;
+const row=(date,desc,amount,bank='BPS')=>({id:'r'+(++n),bank,account:bank,sourceAccount:'Courant',date,desc,amount,currency:'EUR',nature:'actual'});
+const model=rows=>({rows,notes:{},references:{},rules:{},accounts:[]});
+const detect=m=>rec.detect(m);
+
+test('libellé : les mots contenant des chiffres (dates, références) sont ignorés',()=>{
+ assert.equal(rec.labelKey('PRLV SEPA EDF ECH/050326 REF 123456'),'prlv sepa edf ref');
+ assert.equal(rec.labelKey('CARTE 05/03/26 NETFLIX CB*1234'),'carte netflix');
+ assert.equal(rec.labelKey('12345'),'12345');
+});
+test('3 mois, même montant, même date ±3 jours (week-end) : récurrence mensuelle à montant fixe',()=>{
+ const m=model([row('2026-08-05','PRLV FREE 0805',-19.99),row('2026-09-07','PRLV FREE 0709',-19.99),row('2026-10-05','PRLV FREE 0510',-19.99),row('2026-10-20','Autre',-5)]);
+ const {proposals}=detect(m);
+ assert.equal(proposals.length,1);const p=proposals[0];
+ assert.equal(p.frequency,'mensuel');assert.equal(p.variable,false);assert.equal(p.amount,-19.99);assert.equal(p.evidence.length,3);
+});
+test('2 mois seulement : rien de proposé',()=>{
+ const m=model([row('2026-09-05','Netflix',-15.99),row('2026-10-05','Netflix',-15.99)]);
+ assert.equal(detect(m).proposals.length,0);
+});
+test('date qui dérive de plus de 3 jours : pas de série',()=>{
+ const m=model([row('2026-08-05','Netflix',-15.99),row('2026-09-12','Netflix',-15.99),row('2026-10-05','Netflix',-15.99)]);
+ assert.equal(detect(m).proposals.length,0);
+});
+test('montant variable : moyenne des 3 dernières, mode moyenne',()=>{
+ const m=model([row('2026-07-12','EDF',-70),row('2026-08-12','EDF',-80),row('2026-09-12','EDF',-90),row('2026-10-12','EDF',-100)]);
+ const p=detect(m).proposals[0];
+ assert.equal(p.variable,true);assert.equal(p.amount,-90);assert.equal(p.evidence.length,4);
+});
+test('fin de mois : 31 janvier, 28 février, 31 mars reconnus',()=>{
+ const m=model([row('2026-01-31','Loyer',-900),row('2026-02-28','Loyer',-900),row('2026-03-31','Loyer',-900)]);
+ assert.equal(detect(m).proposals.length,1);
+});
+test('série arrêtée (échéance manquante depuis) : pas proposée',()=>{
+ const m=model([row('2026-03-05','Ancien abonnement',-9.99),row('2026-04-05','Ancien abonnement',-9.99),row('2026-05-05','Ancien abonnement',-9.99),row('2026-10-25','Courses',-50)]);
+ assert.equal(detect(m).proposals.length,0);
+});
+test('trimestriel détecté, mensuel prioritaire',()=>{
+ const m=model([row('2026-01-16','Charges copro',-255),row('2026-04-16','Charges copro',-255),row('2026-07-16','Charges copro',-255),row('2026-10-16','Charges copro',-255)]);
+ const p=detect(m).proposals;
+ assert.equal(p.length,1);assert.equal(p[0].frequency,'trimestriel');
+});
+test('deux paiements identiques chaque mois : deux propositions jumelles, jamais fusionnées',()=>{
+ const rows=[];for(const mo of ['08','09','10'])rows.push(row(`2026-${mo}-01`,'Ticket métro',-2.5),row(`2026-${mo}-01`,'Ticket métro',-2.5));
+ const p=detect(model(rows)).proposals;
+ assert.equal(p.length,2);assert.notEqual(p[0].key,p[1].key);
+ assert.equal(new Set([...p[0].evidence,...p[1].evidence].map(x=>x.id)).size,6);
+});
+test('remboursements et débits du même libellé ne se mélangent pas ; transferts exclus',()=>{
+ const rows=[row('2026-08-05','Mutuelle',-30),row('2026-09-05','Mutuelle',45),row('2026-10-05','Mutuelle',-30)];
+ const t=[row('2026-08-10','Virement épargne',-100),row('2026-09-10','Virement épargne',-100),row('2026-10-10','Virement épargne',-100)];
+ const m=model([...rows,...t]);for(const r of t)m.notes[r.id]={tags:['transfert_intercomptes']};
+ assert.equal(detect(m).proposals.length,0);
+});
+test('accepter : crée la règle, lie les opérations, la prévision apparaît (moyenne)',()=>{
+ const m=model([row('2026-08-12','EDF',-80),row('2026-09-12','EDF',-90),row('2026-10-12','EDF',-100)]);
+ const p=detect(m).proposals[0];
+ const rule=rec.accept(m,p,{id:'rule-edf'});
+ assert.equal(rule.amountMode,'moyenne3');assert.equal(rule.anchor,'2026-10-12');assert.equal(rule.frequency,'mensuel');
+ for(const x of p.evidence)assert.deepEqual(m.notes[x.id],{type:'recurrent',ruleId:'rule-edf'});
+ const events=e.recurrenceEvents(m,'2026-10-25','2026-12-31','BPS').filter(x=>x.ruleId==='rule-edf');
+ assert.deepEqual(events.map(x=>[x.date,x.amount]),[['2026-11-12',-90],['2026-12-12',-90]]);
+ assert.equal(detect(m).proposals.length,0,'plus rien à proposer une fois lié');
+ assert.throws(()=>rec.accept(m,p),/relance la détection/);
+});
+test('nouvelle occurrence : proposée au rattachement, la moyenne se recalcule',()=>{
+ const m=model([row('2026-08-12','EDF',-80),row('2026-09-12','EDF',-90),row('2026-10-12','EDF',-100)]);
+ rec.accept(m,detect(m).proposals[0],{id:'rule-edf'});
+ m.rows.push(row('2026-11-13','EDF',-130),row('2026-11-20','EDF hors échéance',-1));
+ const {attachments}=detect(m);
+ assert.equal(attachments.length,1);assert.equal(attachments[0].evidence.length,1);assert.equal(attachments[0].evidence[0].date,'2026-11-13');
+ rec.attach(m,attachments[0]);
+ assert.equal(e.ruleAmount(m,'rule-edf','2026-11-30'),-106.67);
+ assert.equal(m.rules['rule-edf'].anchor,'2026-11-13');
+ assert.equal(detect(m).attachments.length,0);
+});
+test('règle à montant fixe existante : rattachement des opérations passées et nouvelles, montant suit la dernière',()=>{
+ const m=model([row('2026-08-03','Loyer',-900),row('2026-09-03','Loyer',-900),row('2026-10-04','Loyer',-950)]);
+ m.rules.loyer={id:'loyer',account:'BPS',desc:'Loyer',amount:-900,frequency:'mensuel',anchor:'2026-09-03',end:''};
+ m.notes[m.rows[1].id]={ruleId:'loyer',type:'recurrent'};
+ const {proposals,attachments}=detect(m);
+ assert.equal(proposals.length,0);assert.deepEqual(attachments[0].evidence.map(x=>x.date),['2026-08-03','2026-10-04']);
+ rec.attach(m,attachments[0]);
+ assert.equal(m.rules.loyer.amount,-950);assert.equal(m.rules.loyer.anchor,'2026-10-04');
+});
+test('ignorer : survit à une nouvelle détection, rétablir la fait revenir',()=>{
+ const m=model([row('2026-08-05','Netflix',-15.99),row('2026-09-05','Netflix',-15.99),row('2026-10-05','Netflix',-15.99)]);
+ const p=detect(m).proposals[0];rec.ignore(m,p,'2026-12-13T10:00:00.000Z');
+ assert.equal(detect(m).proposals[0].ignored,true);
+ rec.restore(m,0);assert.equal(detect(m).proposals[0].ignored,false);
+});
+test('sauvegarde : récurrences écartées exportées et relues',()=>{
+ const m=model([row('2026-08-05','Netflix',-15.99)]);m.tagCategories=[];
+ m.recurrenceIgnored=[{key:'k1',desc:'Netflix',account:'BPS',frequency:'mensuel',at:'2026-12-13T10:00:00.000Z'}];
+ const out=ann.exportObject(m);assert.deepEqual(out.recurrenceIgnored,m.recurrenceIgnored);
+ assert.throws(()=>rec.validateIgnored([{key:''}]),/invalides/);
+});
+test('règles sans mode moyenne : prévisions inchangées ; une simulation de montant prime sur la moyenne',()=>{
+ const m=model([row('2026-09-12','EDF',-80),row('2026-10-12','EDF',-100)]);
+ m.rules.a={id:'a',account:'BPS',desc:'EDF',amount:-50,frequency:'mensuel',anchor:'2026-10-12',end:''};
+ for(const r of m.rows)m.notes[r.id]={ruleId:'a',type:'recurrent'};
+ assert.equal(e.recurrenceEvents(m,'2026-10-25','2026-11-30','BPS')[0].amount,-50);
+ m.rules.a.amountMode='moyenne3';
+ assert.equal(e.recurrenceEvents(m,'2026-10-25','2026-11-30','BPS')[0].amount,-90);
+ assert.equal(e.forecast(m,'2026-10-25','2026-11-30','BPS',{rules:{a:{amount:-10}}}).events[0].amount,-10);
+});

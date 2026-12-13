@@ -369,7 +369,7 @@ async function main(){
   await send('input.performActions',{context,actions:[{type:'key',id:'retag-keyboard',actions:[{type:'keyDown',value:'\uE00C'},{type:'keyUp',value:'\uE00C'}]}]});
   check(await evaluate(`return $('editorDetailBackdrop').hidden;`),'Échap ferme le parcours de retagage');
   check(await evaluate(`$('editorRetag').focus();$('editorRetag').click();await new Promise(r=>setTimeout(r,100));$('editorClose').click();const field=$('editorSearch'),before=field.value;field.focus();field.value=before+'x';field.dispatchEvent(new Event('input',{bubbles:true}));const kept=document.activeElement===field;field.value=before;field.dispatchEvent(new Event('input',{bubbles:true}));return kept&&document.activeElement===field;`),'après la fermeture du retagage, la recherche du journal garde le focus à chaque frappe');
-  check(await evaluate(`return !$('detectRecurrences')&&!$('editorOpenRecurrences')&&!$('recurrenceBacklogCard')&&typeof QBudgetRecurrences.scan==='undefined'&&!!$('editorOpenTransfers')&&!!$('rules');`),'rapprochement automatique des récurrences retiré ; règles manuelles et transferts disponibles');
+  check(await evaluate(`return !!$('detectRecurrences')?.closest('#bankMatchesCard')&&!$('editorOpenRecurrences')&&!$('recurrenceBacklogCard')&&typeof QBudgetRecurrences.scan==='undefined'&&!!$('editorOpenTransfers')&&!!$('rules');`),'récurrences : détection à la demande dans Rapprochements (ancien backlog 0.20.x absent) ; règles manuelles et transferts disponibles');
   await protect();await click('clearData');
   const retiredFixture=JSON.parse(fs.readFileSync(path.join(root,'tests/fixtures/recurrences_retired.json'),'utf8'));
   await upload(retiredFixture.csv,16);
@@ -551,6 +551,18 @@ async function main(){
   await upload(head+'2026-10-15;Qonto;Pro;CB PATHE;-12,00;EUR;;',2);
   await click('viewEditor');await click('editorOpenBankMatches');
   check(await evaluate(`const card=document.querySelector('.import-review');return model.importReviews.length===1&&model.importReviews[0].leftId==='m-smoke'&&!!card&&/saisie manuelle réalisée/.test(card.textContent)&&/Tags : loisirs/.test(card.textContent);`),'saisie manuelle puis ligne bancaire : proposées en doublon');
+  // 0.25.0 : détection des récurrences lancée à la main dans Rapprochements.
+  await upload(head+['2026-08-20;Qonto;Pro;PRLV LOGICIEL REF 0820;-9,99;EUR;;','2026-09-21;Qonto;Pro;PRLV LOGICIEL REF 0921;-9,99;EUR;;','2026-10-20;Qonto;Pro;PRLV LOGICIEL REF 1020;-9,99;EUR;;','2026-08-05;Qonto;Pro;EDF;-70,00;EUR;;','2026-09-05;Qonto;Pro;EDF;-80,00;EUR;;','2026-10-06;Qonto;Pro;EDF;-90,00;EUR;;'].join('\n'),8);
+  await click('viewEditor');await click('editorOpenBankMatches');
+  check(await evaluate(`return !document.querySelector('.recurrence-card')&&!!$('detectRecurrences');`),'récurrences : rien n’est proposé tant que la détection n’est pas lancée');
+  await click('detectRecurrences');
+  check(await evaluate(`const cards=[...document.querySelectorAll('.recurrence-card')];return cards.length===2&&cards.some(c=>/PRLV LOGICIEL/.test(c.textContent)&&/par mois/.test(c.textContent))&&cards.some(c=>/EDF/.test(c.textContent)&&/Montant variable/.test(c.textContent)&&/80,00/.test(c.textContent))&&/2 récurrence\\(s\\) à créer/.test($('recurrenceStatus').textContent);`),'« Lancer la détection » : série mensuelle (références ignorées) et montant variable (moyenne) proposés');
+  await evaluate(`[...[...document.querySelectorAll('.recurrence-card')].find(c=>/EDF/.test(c.textContent)).querySelectorAll('button')].find(b=>b.textContent==='Créer la récurrence').click();await new Promise(r=>setTimeout(r,150));`);
+  check(await evaluate(`const rule=Object.values(model.rules).find(r=>r.desc==='EDF');const at=$('asof').value;const linked=model.rows.filter(r=>model.notes[r.id]?.ruleId===rule?.id).length;const preview=QBudgetEngine.recurrencePreview(model,'2026-10-25','2026-12-31','Qonto').filter(r=>r.ruleId===rule.id);return rule.amountMode==='moyenne3'&&linked===3&&preview.length===2&&preview.every(r=>r.amount===-80)&&/créée/.test($('recurrenceStatus').textContent)&&document.querySelectorAll('.recurrence-card').length===1;`),'« Créer la récurrence » : règle en moyenne, opérations liées, prévision ajoutée');
+  await evaluate(`[...document.querySelector('.recurrence-card').querySelectorAll('button')].find(b=>b.textContent==='Ignorer').click();await new Promise(r=>setTimeout(r,150));`);
+  check(await evaluate(`return !document.querySelector('.recurrence-card')&&model.recurrenceIgnored.length===1&&/Récurrences écartées · 1/.test($('recurrenceIgnoredDetails').textContent);`),'« Ignorer » : proposition écartée, listée et sauvegardée');
+  await evaluate(`$('recurrenceIgnoredDetails').open=true;document.querySelector('[data-recurrence-restore="0"]').click();await new Promise(r=>setTimeout(r,150));`);
+  check(await evaluate(`return document.querySelectorAll('.recurrence-card').length===1&&!(model.recurrenceIgnored||[]).length;`),'« Rétablir » : la proposition revient');
   assert.deepEqual(errors.filter(e=>e.source?.context===context&&e.type==='javascript'),[]);check(true,'aucune erreur JavaScript applicative');
   console.log(`${checks} contrôles navigateur réussis.`);
  }catch(error){if(logs)console.error(logs);throw error}

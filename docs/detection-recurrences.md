@@ -1,19 +1,32 @@
-# Rapprochement automatique des récurrences retiré
+# Détection des récurrences
 
-Depuis **0.20.7**, la détection automatique, son backlog et la validation de périodicités sont retirés de l’interface. Les expérimentations des versions 0.20.5 et 0.20.6 sont abandonnées.
+Depuis la **0.25.0**, qbudget peut chercher dans les relevés importés les opérations qui reviennent régulièrement et proposer d’en faire des récurrences, avec leur prévision. La détection se lance **à la main** et ne crée rien sans ton accord.
 
-## Règles manuelles et forecast
+## Lancer la détection
 
-Les récurrences restent configurables manuellement. Dans Classer › Journal › **Modifier**, le champ **Récurrence liée** rattache une opération à une règle ou en crée une (« Créer une récurrence ») ; **Réglages › Récurrences** permet aussi d’ajouter une règle directement. Les paramètres se modifient dans la section **Récurrences** ou dans l’éditeur : montant, fréquence, date de référence et fin facultative.
+**Classer › Rapprochements › Récurrences › Lancer la détection.** Les propositions ne sont pas enregistrées : elles sont recalculées à chaque clic et après chaque décision.
 
-Les règles déjà validées restent actives. Le calendrier semestriel est conservé pour que les règles créées avec cette fréquence continuent à produire les mêmes échéances. Le retrait du détecteur ne supprime ni ne réécrit les règles.
+Une série est proposée quand :
+- les opérations sont sur **le même compte**, avec **le même libellé** une fois retirés les mots contenant des chiffres (dates, références, numéros de carte : `PRLV SEPA EDF REF 123456` et `PRLV SEPA EDF REF 654321` sont le même libellé) ;
+- elles sont de même sens (un remboursement ne se mélange pas avec un débit) ;
+- elles reviennent **chaque mois** ou **chaque trimestre**, à **3 jours près** de l’échéance précédente (week-ends, 31 du mois) ;
+- il y en a **au moins 3** ;
+- la série est **toujours en cours** : si une échéance attendue manque dans les relevés importés depuis, l’abonnement est considéré comme arrêté et n’est pas proposé.
 
-## Anciennes annotations
+Sont ignorées : les opérations déjà liées à une récurrence, les saisies manuelles, les opérations prévues ou à dater, les devises autres que l’euro et les transferts intercomptes (tag `transfert_intercomptes`). Le mensuel est cherché avant le trimestriel. Deux paiements identiques chaque mois donnent deux propositions jumelles, jamais fusionnées.
 
-Les sauvegardes contenant `recurrenceBacklog` restent lisibles. Les anciennes propositions, preuves et décisions sont conservées comme archives passives dans les exports ; elles ne sont plus présentées dans un backlog ni utilisées pour produire de nouveaux rapprochements.
+## Montant fixe ou moyenne
 
-Les tags, commentaires, classifications, liens et champs supplémentaires enregistrés sur les opérations restent conservés. Le retour arrière ne peut pas retrouver automatiquement leur valeur antérieure à une validation : les éventuelles corrections d’annotations ou de règles se font dans l’éditeur. La dimension Périodicité reprend la lecture Récurrent / Ponctuel ; les métadonnées expérimentales de fréquence restent dans la sauvegarde sans être exploitées pour le classement automatique.
+- Si les 3 dernières occurrences ont le même montant, la récurrence a un **montant fixe**.
+- Sinon elle prévoit la **moyenne des 3 dernières** opérations qui lui sont liées. Cette moyenne se recalcule dès qu’une nouvelle occurrence est rattachée. Le mode se change dans l’éditeur (champ **Montant prévu**) ; Réglages › Récurrences affiche le montant moyen en vigueur.
+- Une simulation de montant (CLI, REPL, perspectives) prime sur la moyenne.
 
-Le CSV bancaire et le format natif des annotations restent inchangés. L’export d’audit et les projections des règles existantes sont vérifiés identiques après relecture des anciennes sauvegardes.
+## Décisions
 
-Les transferts intercomptes et leur backlog restent disponibles : leur fonctionnement n’est pas concerné par ce retrait.
+- **Créer la récurrence** : la règle est créée (fréquence détectée, dernière occurrence comme date de référence), les opérations de la série passent en « Récurrent » et lui sont liées, la prévision apparaît.
+- **Rattacher** : pour une récurrence qui existe déjà (créée à la main ou par la détection), les opérations non liées qui tombent sur ses échéances (à 3 jours près) lui sont rattachées. Une règle à montant fixe prend alors le montant de la plus récente, comme un rattachement manuel.
+- **Ignorer** : la proposition ne revient plus. Elle est listée dans **Récurrences écartées** et peut être **rétablie**. Cette liste est enregistrée dans la sauvegarde (`recurrenceIgnored`).
+
+## Anciennes sauvegardes (0.20.5 – 0.20.7)
+
+Une première détection, essayée en 0.20.5 et 0.20.6, avait été retirée en 0.20.7. Ses anciennes propositions (`recurrenceBacklog`) restent lues et réexportées telles quelles, comme archives passives : la nouvelle détection ne les lit pas et ne les modifie pas. Les règles déjà validées, y compris semestrielles, gardent exactement leurs prévisions.

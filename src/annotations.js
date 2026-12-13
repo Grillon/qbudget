@@ -6,8 +6,8 @@
  root.QBudgetAnnotations=api;
 })(typeof globalThis!=='undefined'?globalThis:this,function(root){
  'use strict';
- const version='0.24.1';
- const fields=['transferBacklog','recurrenceBacklog','labelAssociations','bankIdentities','pendingClassifications','version','notes','references','rules','accounts','excludedAccounts','tagCategories','donutCategory','sunburstDepth','hierarchyView','hierarchyDimensions','excludeTransfersFromCharts','tagDefaultsVersion','manualRows','importLog','importReviews','importIgnored'];
+ const version='0.25.0';
+ const fields=['transferBacklog','recurrenceBacklog','recurrenceIgnored','labelAssociations','bankIdentities','pendingClassifications','version','notes','references','rules','accounts','excludedAccounts','tagCategories','donutCategory','sunburstDepth','hierarchyView','hierarchyDimensions','excludeTransfersFromCharts','tagDefaultsVersion','manualRows','importLog','importReviews','importIgnored'];
  const plain=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
  const bankId=/^[a-f0-9]{64}-\d{4,}$/;
  const classificationKey=entry=>JSON.stringify([entry.kind,entry.id,entry.reference||'']);
@@ -17,7 +17,7 @@
   // Snapshot independant : manipuler la representation exportee ne modifie pas l'application.
   if(model.pendingClassifications?.length)obj.pendingClassifications=model.pendingClassifications;
   // 0.23.1 : historique des imports, doublons à examiner et opérations écartées voyagent avec le budget.
-  for(const k of ['importLog','importReviews','importIgnored'])if(model[k]?.length)obj[k]=model[k];
+  for(const k of ['importLog','importReviews','importIgnored','recurrenceIgnored'])if(model[k]?.length)obj[k]=model[k];
   return JSON.parse(JSON.stringify(obj));
  }
  function validateInput(input){
@@ -57,6 +57,7 @@
    if(!Array.isArray(value)||value.some(v=>k==='importIgnored'?typeof v!=='string'&&!(plain(v)&&(v.key===null||typeof v.key==='string')):!plain(v)))throw Error('Historique des imports invalide : '+k);
    imported[k]=JSON.parse(JSON.stringify(value));
   }
+  imported.recurrenceIgnored=recurrences.validateIgnored(o.recurrenceIgnored??model.recurrenceIgnored??[]);
   return reconcileClassification(engine.reimportBankRows(tagsApi.normalizePersonalTag(tagsApi.upgradeCategories(imported)),imported.rows,resolve));
  }
  function exportJson(model){return JSON.stringify(exportObject(model),null,2)}

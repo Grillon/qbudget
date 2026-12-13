@@ -427,13 +427,34 @@ function* ruleDates(rule,start,end){
   if(date>limit)return;if(date>start)yield date;
  }
 }
+// 0.25.0 : une règle « moyenne des 3 dernières » (amountMode 'moyenne3') prévoit la moyenne
+// des 3 dernières opérations réalisées qui lui sont liées, à la date de départ ; sans opération liée, son montant.
+function averagedRuleAmounts(model,at){
+ const lists=new Map();
+ for(const [id,rule] of Object.entries(model.rules||{}))if(rule?.amountMode==='moyenne3')lists.set(id,[]);
+ if(!lists.size)return lists;
+ for(const row of model.rows||[]){
+  const list=lists.get(model.notes?.[row.id]?.ruleId);
+  if(!list||isFloating(row)||row.nature==='planned'||at&&row.date>at||!Number.isFinite(Number(row.amount)))continue;
+  list.push(row);
+ }
+ const out=new Map();
+ for(const [id,list] of lists){
+  if(!list.length)continue;
+  const last=list.sort((a,b)=>b.date.localeCompare(a.date)).slice(0,3);
+  out.set(id,Math.round(last.reduce((sum,r)=>sum+Number(r.amount),0)/last.length*100)/100);
+ }
+ return out;
+}
+function ruleAmount(model,id,at){const rule=model.rules?.[id];if(!rule)return null;return averagedRuleAmounts(model,at).get(id)??Number(rule.amount)}
 function recurrenceEvents(model,start,end,account=''){
  if(!validDate(start)||!validDate(end))throw Error('Dates de prévision invalides');
  const scope=new Set(account?[account]:includedAccountNames(model));
- const rows=model.rows.filter(r=>scope.has(r.bank)),events=[];
- for(const rule of Object.values(model.rules||{})){
+ const rows=model.rows.filter(r=>scope.has(r.bank)),events=[],averaged=averagedRuleAmounts(model,start);
+ for(const [id,rule] of Object.entries(model.rules||{})){
   if(!scope.has(rule.account))continue;
-  for(const d of ruleDates(rule,start,end))events.push({date:d,amount:Number(rule.amount),desc:rule.desc,ruleId:rule.id,account:rule.account,...(currency(rule)!=='EUR'?{currency:currency(rule)}:{})});
+  const value=averaged.get(id)??Number(rule.amount);
+  for(const d of ruleDates(rule,start,end))events.push({date:d,amount:value,desc:rule.desc,ruleId:rule.id,account:rule.account,...(currency(rule)!=='EUR'?{currency:currency(rule)}:{})});
  }
  for(const row of rows.filter(r=>!isFloating(r)&&r.date>start&&r.date<=end)){
   // Une opération datée et l’échéance calculée restent visibles toutes les deux.
@@ -445,7 +466,7 @@ function recurrenceEvents(model,start,end,account=''){
 function forecast(model,at,until,account='',overrides={}){
  // Overrides act on a copy only, leaving saved model untouched.
  const simulated={...model,rules:Object.fromEntries(Object.entries(model.rules||{}).map(([id,r])=>[id,{...r}]))};
- for(const [ruleId,fields] of Object.entries(overrides.rules||{})){if(!simulated.rules[ruleId])throw Error('Unknown rule '+ruleId);Object.assign(simulated.rules[ruleId],fields)}
+ for(const [ruleId,fields] of Object.entries(overrides.rules||{})){if(!simulated.rules[ruleId])throw Error('Unknown rule '+ruleId);Object.assign(simulated.rules[ruleId],fields);if(Object.hasOwn(fields,'amount'))delete simulated.rules[ruleId].amountMode}
  const diagnostics=currencyDiagnostics(simulated,{account,at,until});
  const balance=diagnostics.length?null:totalBalance(simulated,at,account),events=recurrenceEvents(simulated,at,until,account);
  let running=balance;const timeline=events.map(e=>({...e,balance:running===null?null:(running=Math.round((running+e.amount)*100)/100)}));
@@ -466,6 +487,7 @@ function auditOperations(model,{scope='all',at,until,account='',overrides={}}={}
  }
  if(scope==='all'){
   const rules=Object.fromEntries(Object.entries(model.rules||{}).map(([id,r])=>[id,{...r}]));
+  for(const [id,value] of averagedRuleAmounts(model,at))rules[id].amount=value;
   for(const [id,fields] of Object.entries(overrides.rules||{})){
    if(!rules[id])throw Error('Unknown rule '+id);
    Object.assign(rules[id],fields);
@@ -524,5 +546,5 @@ function check(model){const errors=[],warnings=[];
  if(orphanCount)warnings.push(orphanCount+' annotation(s) sans opération chargée : conservées, rattachement possible dans l’éditeur');
  return {ok:errors.length===0,errors,warnings};
 }
-return {version:'0.23.3',validDate,addMonths,createReadContext,currencyDiagnostics,compileSearch,readCsv,mergeAnnotations,reimportBankRows,mergeBankRows,resolveImportReview,restoreIgnored,reassignAnnotation,pendingBankMatches,resolveBankMatch,safeBankMatchChoice,resolveSafeBankMatches,tagCategories,tagsByCategory,organizedTags,expenseBreakdown,expenseCategoryTotals,validateTagCategories,validateLabelAssociations,automaticTagsFor,manualTagsFor,labelAssociationPreview,knownTags,isFloating,accountNames,cashAccountNames,includedAccountNames,excludedAccountNames,tagsFor,rowHasTag,tagMatcher,matchesTagStates,operationMatchesFilter,hasOperationFilter,filteredImpact,pendingOperations,balanceAt,totalBalance,shiftDate,recurrenceEvents,forecast,check,auditOperations,auditCsv,recurrencePreview};
+return {version:'0.25.0',averagedRuleAmounts,ruleAmount,validDate,addMonths,createReadContext,currencyDiagnostics,compileSearch,readCsv,mergeAnnotations,reimportBankRows,mergeBankRows,resolveImportReview,restoreIgnored,reassignAnnotation,pendingBankMatches,resolveBankMatch,safeBankMatchChoice,resolveSafeBankMatches,tagCategories,tagsByCategory,organizedTags,expenseBreakdown,expenseCategoryTotals,validateTagCategories,validateLabelAssociations,automaticTagsFor,manualTagsFor,labelAssociationPreview,knownTags,isFloating,accountNames,cashAccountNames,includedAccountNames,excludedAccountNames,tagsFor,rowHasTag,tagMatcher,matchesTagStates,operationMatchesFilter,hasOperationFilter,filteredImpact,pendingOperations,balanceAt,totalBalance,shiftDate,recurrenceEvents,forecast,check,auditOperations,auditCsv,recurrencePreview};
 });

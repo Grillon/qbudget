@@ -1,6 +1,6 @@
 // Interface navigateur, comportement et disposition.
 'use strict';
-const UI_VERSION='0.24.1';
+const UI_VERSION='0.25.0';
 globalThis.QBudgetUI=Object.freeze({version:UI_VERSION});
 const $=id=>document.getElementById(id),KEY='qbudget-mvp-1',LAYOUT_KEY='qbudget-layout-v1';
 $('appVersion').textContent='V'+QBudgetVersion.version;document.title='qbudget V'+QBudgetVersion.version+' — tableau de bord & éditeur';let model={rows:[],notes:{},references:{},rules:{},accounts:[],excludedAccounts:[],labelAssociations:[],tagCategories:QBudgetTags.defaults(),donutCategory:'',sunburstDepth:2,hierarchyView:'sunburst',excludeTransfersFromCharts:true,tagDefaultsVersion:QBudgetTags.defaultsVersion};let selected='';const selectedRowIds=new Set();let displayedEditableIds=[];let tableRowLimit=150;let editorApi=null;let chartSelection=null;let breakdownSnapshot=null;const currencyFormatter=new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}),decimalFormatter=new Intl.NumberFormat('fr-FR');const amount=n=>currencyFormatter.format(n);const numeric=v=>{const x=String(v??'').trim().replace(/\s/g,'').replace(',','.');return x===''?null:Number.isFinite(Number(x))?Number(x):null};const dateStr=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;const asDate=s=>new Date(s+'T12:00:00');const today=dateStr(new Date());$('asof').value=today;
@@ -157,7 +157,7 @@ function addRuleFromForm(){
  for(const field of ['newRuleDesc','newRuleAmount','newRuleAnchor','newRuleEnd'])$(field).value='';
  save();render();return true;
 }
-function renderRules(){renderRuleForm();const tbody=$('rules');tbody.replaceChildren();for(const r of Object.values(model.rules).filter(r=>!selected||r.account===selected)){const tr=document.createElement('tr');const cell=t=>{const td=document.createElement('td');td.textContent=t;tr.append(td);return td};cell(r.account);cell(r.desc);cell(amount(r.amount));const f=document.createElement('select');for(const name of ['quotidien','hebdomadaire','mensuel','trimestriel','semestriel','annuel'])f.add(new Option(name,name));f.value=r.frequency;f.onchange=()=>{r.frequency=f.value;save()};let td=cell('');td.append(f);const anchor=document.createElement('input');anchor.type='date';anchor.value=r.anchor;anchor.onchange=()=>{if(anchor.value){r.anchor=anchor.value;save()}};td=cell('');td.append(anchor);const fin=document.createElement('input');fin.type='date';fin.value=r.end||'';fin.onchange=()=>{r.end=fin.value;save()};td=cell('');td.append(fin);const del=document.createElement('button');del.className='warn';del.textContent='Supprimer';del.onclick=()=>{if(!confirm('Supprimer cette récurrence (les opérations restent conservées) ?'))return;delete model.rules[r.id];for(const n of Object.values(model.notes))if(n.ruleId===r.id){delete n.ruleId;n.type='ponctuel'}save();render()};td=cell('');td.append(del);tbody.append(tr)}}
+function renderRules(){renderRuleForm();const tbody=$('rules');tbody.replaceChildren();for(const r of Object.values(model.rules).filter(r=>!selected||r.account===selected)){const tr=document.createElement('tr');const cell=t=>{const td=document.createElement('td');td.textContent=t;tr.append(td);return td};cell(r.account);cell(r.desc);cell(r.amountMode==='moyenne3'?amount(QBudgetEngine.ruleAmount(model,r.id,$('asof').value))+' · moyenne des 3 dernières':amount(r.amount));const f=document.createElement('select');for(const name of ['quotidien','hebdomadaire','mensuel','trimestriel','semestriel','annuel'])f.add(new Option(name,name));f.value=r.frequency;f.onchange=()=>{r.frequency=f.value;save()};let td=cell('');td.append(f);const anchor=document.createElement('input');anchor.type='date';anchor.value=r.anchor;anchor.onchange=()=>{if(anchor.value){r.anchor=anchor.value;save()}};td=cell('');td.append(anchor);const fin=document.createElement('input');fin.type='date';fin.value=r.end||'';fin.onchange=()=>{r.end=fin.value;save()};td=cell('');td.append(fin);const del=document.createElement('button');del.className='warn';del.textContent='Supprimer';del.onclick=()=>{if(!confirm('Supprimer cette récurrence (les opérations restent conservées) ?'))return;delete model.rules[r.id];for(const n of Object.values(model.notes))if(n.ruleId===r.id){delete n.ruleId;n.type='ponctuel'}save();render()};td=cell('');td.append(del);tbody.append(tr)}}
 // L’horizon du tableau de bord finit toujours à la fin du mois cible.
 function addMonths(iso,n){const target=new Date(QBudgetEngine.addMonths(iso,n)+'T12:00:00Z');target.setUTCMonth(target.getUTCMonth()+1,0);return target.toISOString().slice(0,10)}
 function latestBankDate(){
@@ -963,8 +963,8 @@ function openBankMatches(){
 function renderBankMatches(){
  const pending=(model.bankIdentities||[]).filter(e=>e.pendingMatch),ids=new Set(model.rows.map(r=>r.id));
  const present=pending.filter(e=>ids.has(e.id)).length;
- const classificationCount=model.pendingClassifications?.length||0,reviewCount=validImportReviews().length;
- $('bankMatchesCount').textContent=pending.length+classificationCount+reviewCount;
+ const classificationCount=model.pendingClassifications?.length||0,reviewCount=validImportReviews().length,recurrenceCount=pendingRecurrences().length;
+ $('bankMatchesCount').textContent=pending.length+classificationCount+reviewCount+recurrenceCount;
  $('bankMatchesNotice').hidden=pending.length+classificationCount+reviewCount===0||activeView==='editor'&&editorPage==='matches';
  $('bankMatchesNoticeText').textContent=[
   reviewCount?`${reviewCount} doublon(s) possible(s) à examiner`:'',
@@ -972,7 +972,7 @@ function renderBankMatches(){
   classificationCount?`${classificationCount} classement(s) à rattacher`:''
  ].filter(Boolean).join(' · ');
  if(!$('bankMatchesDetails').open||$('editorScreen').hidden)return;
- const host=$('bankMatchesList');host.replaceChildren();renderImportReviews();
+ const host=$('bankMatchesList');host.replaceChildren();renderImportReviews();renderRecurrenceDetection();
  if(!pending.length&&!classificationCount){if(!reviewCount&&!(model.importIgnored||[]).length)host.textContent='Aucun rapprochement à traiter.';return}
  const describe=n=>[...(n.tags||[]),...(n.tag?String(n.tag).split(','):[])].filter((v,i,all)=>all.indexOf(v)===i).join(', ')||'aucun tag manuel';
  const issues=QBudgetEngine.pendingBankMatches(model);
@@ -1254,6 +1254,68 @@ function renderImportReviews(){
  }
  host.prepend(box);
 }
+// 0.25.0 : détection des récurrences, lancée à la demande. Les propositions ne sont pas enregistrées :
+// elles sont recalculées à chaque clic sur « Lancer la détection » et après chaque décision.
+var recurrenceScan=null,recurrenceIgnoredOpen=false;
+var perPeriod={mensuel:'par mois',trimestriel:'par trimestre',semestriel:'par semestre',annuel:'par an',hebdomadaire:'par semaine',quotidien:'par jour'};
+function pendingRecurrences(){
+ if(!recurrenceScan)return [];
+ return [...recurrenceScan.proposals.filter(p=>!p.ignored),...recurrenceScan.attachments].filter(item=>QBudgetRecurrences.fresh(model,item)&&(item.kind!=='attach'||model.rules[item.ruleId]));
+}
+function rescanRecurrences(){recurrenceScan=QBudgetRecurrences.detect(model);return recurrenceScan}
+function renderRecurrenceDetection(){
+ const host=$('recurrenceList');host.replaceChildren();
+ const items=pendingRecurrences();
+ if(recurrenceScan&&!items.length&&!$('recurrenceStatus').textContent)$('recurrenceStatus').textContent='Aucune nouvelle récurrence trouvée.';
+ const evidenceLine=item=>{const p=document.createElement('p');p.className='recurrence-evidence';p.textContent=item.evidence.map(e=>`${tableDate(e.date)} ${amount(e.amount)}`).join(' · ');return p};
+ const act=(item,text,run)=>{const b=document.createElement('button');b.type='button';b.className='secondary';b.textContent=text;b.onclick=()=>{
+  try{const message=run();rescanRecurrences();clearChartSelection();clearBulkSelection();const saved=save();$('recurrenceStatus').textContent=message+(saved?'':' Traité en mémoire : sauvegarde le budget pour le conserver.');render()}
+  catch(error){$('recurrenceStatus').textContent=error.message}
+ };return b};
+ for(const item of items){
+  const card=document.createElement('div');card.className='recurrence-card';card.dataset.recurrence=item.key;
+  const title=document.createElement('strong'),detail=document.createElement('p');detail.className='mutednote';
+  const actions=document.createElement('div');actions.className='import-review-actions';
+  if(item.kind==='attach'){
+   const rule=model.rules[item.ruleId];
+   title.textContent=`« ${rule.desc} » · ${rule.account} : ${item.evidence.length} opération(s) à rattacher`;
+   detail.textContent=`Ces opérations tombent sur les échéances de la récurrence existante (${rule.frequency||'mensuel'})${rule.amountMode==='moyenne3'?' ; sa moyenne des 3 dernières sera recalculée':''}.`;
+   actions.append(act(item,'Rattacher',()=>{QBudgetRecurrences.attach(model,item);return `${item.evidence.length} opération(s) rattachée(s) à « ${rule.desc} ».`}),
+    act(item,'Ignorer',()=>{QBudgetRecurrences.ignore(model,item);return 'Ces opérations ne seront plus proposées.'}));
+  }else{
+   title.textContent=`« ${item.desc} » · ${item.account}${item.sourceAccount&&item.sourceAccount!==item.account?' · '+item.sourceAccount:''} · ${item.frequency}`;
+   detail.textContent=item.variable
+    ?`Montant variable : prévision de ${amount(item.amount)} ${perPeriod[item.frequency]}, moyenne des 3 dernières, recalculée à chaque rattachement.`
+    :`Prévision de ${amount(item.amount)} ${perPeriod[item.frequency]}.`;
+   actions.append(act(item,'Créer la récurrence',()=>{
+    const rule=QBudgetRecurrences.accept(model,item,{id:uid()});
+    return `Récurrence « ${rule.desc} » créée : ${item.evidence.length} opérations liées, prévision de ${amount(QBudgetEngine.ruleAmount(model,rule.id,$('asof').value))} ${perPeriod[rule.frequency]} à partir du ${displayDate(QBudgetEngine.shiftDate(rule.anchor,rule.frequency,1))}.`;
+   }),act(item,'Ignorer',()=>{QBudgetRecurrences.ignore(model,item);return `« ${item.desc} » ne sera plus proposée.`}));
+  }
+  card.append(title,detail,evidenceLine(item),actions);host.append(card);
+ }
+ const ignored=model.recurrenceIgnored||[];
+ if(ignored.length){
+  const details=document.createElement('details');details.className='import-ignored';details.id='recurrenceIgnoredDetails';details.open=recurrenceIgnoredOpen;
+  details.addEventListener('toggle',()=>{recurrenceIgnoredOpen=details.open});
+  const summary=document.createElement('summary');summary.textContent=`Récurrences écartées · ${ignored.length}`;details.append(summary);
+  const ul=document.createElement('ul');
+  ignored.forEach((entry,index)=>{
+   const li=document.createElement('li'),span=document.createElement('span');
+   span.textContent=`${entry.desc||'Sans libellé'} · ${entry.account||''}${entry.key.startsWith('row|')?' · opération à rattacher':' · '+(entry.frequency||'')}${entry.at?' · écartée le '+tableDate(entry.at.slice(0,10)):''}`;
+   const b=document.createElement('button');b.type='button';b.className='secondary';b.textContent='Rétablir';b.dataset.recurrenceRestore=String(index);
+   b.onclick=()=>{QBudgetRecurrences.restore(model,index);if(recurrenceScan)rescanRecurrences();const saved=save();$('recurrenceStatus').textContent='Proposition rétablie.'+(saved?'':' Traité en mémoire : sauvegarde le budget pour le conserver.');render()};
+   li.append(span,b);ul.append(li);
+  });
+  details.append(ul);host.append(details);
+ }
+}
+$('detectRecurrences').onclick=()=>{
+ const scan=rescanRecurrences(),n=pendingRecurrences().length;
+ const created=scan.proposals.filter(p=>!p.ignored).length,attach=scan.attachments.length;
+ $('recurrenceStatus').textContent=n?`${created} récurrence(s) à créer · ${attach} rattachement(s) à des récurrences existantes.`:'Aucune nouvelle récurrence trouvée.';
+ render();
+};
 // 0.23.3 : opérations écartées lors d'un examen de doublons, rétablissables.
 function renderIgnoredList(host){
  const list=model.importIgnored||[];if(!list.length)return;

@@ -2,6 +2,10 @@
 
 Le [README](README.md) décrit l’utilisation actuelle. Le [CHANGELOG](CHANGELOG.md) conserve le détail historique.
 
+## 0.25.0 — Détection des récurrences à la demande
+
+Dans Classer › Rapprochements, « Lancer la détection » propose les opérations qui reviennent chaque mois ou chaque trimestre (au moins 3 fois, à 3 jours près). Un clic crée la récurrence et sa prévision ; si le montant varie, la prévision prend la moyenne des 3 dernières. Les nouvelles occurrences se rattachent de la même façon. Rien n’est créé sans ton accord, et une proposition ignorée peut être rétablie.
+
 ## 0.24.1 — Masquage du camembert lié signalé
 
 Quand le camembert est lié au Sunburst, la liste des opérations indique combien d’opérations sont masquées par les catégories retirées.
