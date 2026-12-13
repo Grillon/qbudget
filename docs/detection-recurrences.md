@@ -4,7 +4,7 @@ Depuis **0.20.7**, la détection automatique, son backlog et la validation de p�
 
 ## Règles manuelles et forecast
 
-Les récurrences restent configurables manuellement. Dans les opérations du tableau de bord, **Lier / créer** permet de rattacher une opération à une règle ou d’en créer une. Les paramètres se modifient dans la section **Récurrences** ou dans l’éditeur : montant, fréquence, date de référence et fin facultative.
+Les récurrences restent configurables manuellement. Dans Classer › Journal › **Modifier**, le champ **Récurrence liée** rattache une opération à une règle ou en crée une (« Créer une récurrence ») ; **Réglages › Récurrences** permet aussi d’ajouter une règle directement. Les paramètres se modifient dans la section **Récurrences** ou dans l’éditeur : montant, fréquence, date de référence et fin facultative.
 
 Les règles déjà validées restent actives. Le calendrier semestriel est conservé pour que les règles créées avec cette fréquence continuent à produire les mêmes échéances. Le retrait du détecteur ne supprime ni ne réécrit les règles.
 

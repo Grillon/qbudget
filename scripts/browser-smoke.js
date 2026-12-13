@@ -405,6 +405,38 @@ async function main(){
   check(await evaluate(`return $('asof').value==='2026-11-19'&&$('horizon').value==='2027-02-19'&&$('auditAt').value==='2026-11-19';`),'le prochain relevé décale le départ et conserve l’horizon relatif choisi');
   await choose('account','BPS');
   check(await evaluate(`return $('asof').value==='2026-11-08'&&$('horizon').value==='2027-02-08';`),'la prévision de chaque compte part de ses propres écritures bancaires');
+  // 0.22.1 : créer une récurrence depuis le journal, sans piège « Récurrent » orphelin.
+  await choose('account','');await click('viewEditor');await click('editorJournalTab');
+  const recurrence=await evaluate(`
+   const wait=ms=>new Promise(r=>setTimeout(r,ms));
+   const target=model.rows.find(r=>r.date&&!model.notes[r.id]?.ruleId&&!r.manual);
+   const rulesBefore=Object.keys(model.rules).length;
+   $('editorSearch').value=target.desc;$('editorSearch').dispatchEvent(new Event('input'));await wait(350);
+   const open=()=>[...document.querySelectorAll('#editorJournal tr')].find(t=>t.textContent.includes(target.desc)).querySelector('button').click();
+   open();await wait(100);
+   const panel=$('editorDetail'),selects=()=>[...panel.querySelectorAll('select')];
+   const type=()=>selects().find(s=>[...s.options].some(o=>o.value==='recurrent')),rule=()=>selects().find(s=>[...s.options].some(o=>o.value==='__new_rule__'));
+   const saveBtn=()=>[...panel.querySelectorAll('button')].find(b=>b.textContent.trim()==='Enregistrer');
+   const out={hasCreate:!!rule()};
+   type().value='recurrent';type().dispatchEvent(new Event('change'));out.autoNew=rule().value==='__new_rule__';
+   rule().value='';rule().dispatchEvent(new Event('change'));saveBtn().click();await wait(100);
+   out.refused=Object.keys(model.rules).length===rulesBefore&&model.notes[target.id]?.type!=='recurrent'&&/doit être lié/.test($('editorStatus').textContent);
+   open();await wait(100);
+   type().value='recurrent';type().dispatchEvent(new Event('change'));saveBtn().click();await wait(100);
+   out.dialog=$('ruleDialog').open;$('newRuleFrequency').value='mensuel';$('ruleDialog').close('confirm');await wait(100);
+   const note=model.notes[target.id]||{};out.created=Object.keys(model.rules).length===rulesBefore+1&&note.type==='recurrent'&&!!model.rules[note.ruleId]&&model.rules[note.ruleId].anchor===target.date;
+   $('editorSearch').value='';$('editorSearch').dispatchEvent(new Event('input'));
+   return out;`);
+  check(recurrence.hasCreate&&recurrence.autoNew,'journal : « Récurrent » propose « Créer une récurrence »');
+  check(recurrence.refused,'journal : « Récurrent » sans règle est refusé avec un message');
+  check(recurrence.dialog&&recurrence.created,'journal : la fenêtre crée la règle et la lie à l’opération');
+  await click('viewSettings');await click('settingsRules');
+  check(await evaluate(`
+   const before=Object.keys(model.rules).length;$('newRuleForm').open=true;
+   $('addRule').click();const refused=Object.keys(model.rules).length===before&&window._alerts.length>0;
+   $('newRuleAccount').value='BPS';$('newRuleDesc').value='Mutuelle';$('newRuleAmount').value='-42';$('newRuleFreq').value='mensuel';$('newRuleAnchor').value='2026-12-05';
+   $('addRule').click();const rule=Object.values(model.rules).find(r=>r.desc==='Mutuelle');
+   return refused&&!!rule&&rule.account==='BPS'&&rule.amount===-42&&rule.anchor==='2026-12-05'&&[...$('rules').querySelectorAll('td')].some(td=>td.textContent==='Mutuelle');`),'Réglages : « Ajouter une récurrence » crée une règle complète, refuse un formulaire vide');
   assert.deepEqual(errors.filter(e=>e.source?.context===context&&e.type==='javascript'),[]);check(true,'aucune erreur JavaScript applicative');
   console.log(`${checks} contrôles navigateur réussis.`);
  }catch(error){if(logs)console.error(logs);throw error}

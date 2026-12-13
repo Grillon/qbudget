@@ -1,3 +1,11 @@
+# qbudget V0.22.1 — Création des récurrences rétablie
+
+- Régression corrigée : dans Classer › Journal › Modifier, choisir Périodicité « Récurrent » enregistrait le type sans créer de règle, donc sans aucune prévision et sans avertissement. La création n’était plus accessible que depuis Analyser › Écritures filtrées.
+- Le champ **Récurrence liée** propose « Créer une récurrence… », sélectionné automatiquement quand on choisit « Récurrent » ; Enregistrer ouvre la fenêtre de fréquence habituelle (rattachement proposé si une règle de même libellé existe sur le compte). Une opération à dater doit d’abord être datée.
+- « Récurrent » sans règle liée est refusé avec un message ; une ancienne annotation déjà dans cet état reste modifiable.
+- **Réglages › Récurrences › Ajouter une récurrence** : compte, libellé, montant, fréquence, première échéance et fin facultative.
+- Moteur, soldes, prévisions et formats de fichiers inchangés.
+
 # qbudget V0.22.0 — Référentiel unique : période et tags partagés
 
 - **Période d’analyse** « Analyser du … au … » choisie librement, avec raccourcis **Mois en cours**, **12 derniers mois** (par défaut), **Année en cours**, **Tout l’historique** et **Prolonger jusqu’à la fin de prévision**. La dernière date bancaire sépare le réalisé de la prévision : par défaut, l’analyse ne contient que du réalisé.

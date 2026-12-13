@@ -1,6 +1,6 @@
 // Interface navigateur, comportement et disposition.
 'use strict';
-const UI_VERSION='0.22.0';
+const UI_VERSION='0.22.1';
 globalThis.QBudgetUI=Object.freeze({version:UI_VERSION});
 const $=id=>document.getElementById(id),KEY='qbudget-mvp-1',LAYOUT_KEY='qbudget-layout-v1';
 $('appVersion').textContent='V'+QBudgetVersion.version;document.title='qbudget V'+QBudgetVersion.version+' — tableau de bord & éditeur';let model={rows:[],notes:{},references:{},rules:{},accounts:[],excludedAccounts:[],labelAssociations:[],tagCategories:QBudgetTags.defaults(),donutCategory:'',sunburstDepth:2,hierarchyView:'sunburst',excludeTransfersFromCharts:true,tagDefaultsVersion:QBudgetTags.defaultsVersion};let selected='';const selectedRowIds=new Set();let displayedEditableIds=[];let tableRowLimit=150;let editorApi=null;let chartSelection=null;let breakdownSnapshot=null;const currencyFormatter=new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}),decimalFormatter=new Intl.NumberFormat('fr-FR');const amount=n=>currencyFormatter.format(n);const numeric=v=>{const x=String(v??'').trim().replace(/\s/g,'').replace(',','.');return x===''?null:Number.isFinite(Number(x))?Number(x):null};const dateStr=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;const asDate=s=>new Date(s+'T12:00:00');const today=dateStr(new Date());$('asof').value=today;
@@ -127,7 +127,16 @@ function connectRule(r){
   };
   dialog.showModal();
 }
-function renderRules(){const tbody=$('rules');tbody.replaceChildren();for(const r of Object.values(model.rules).filter(r=>!selected||r.account===selected)){const tr=document.createElement('tr');const cell=t=>{const td=document.createElement('td');td.textContent=t;tr.append(td);return td};cell(r.account);cell(r.desc);cell(amount(r.amount));const f=document.createElement('select');for(const name of ['quotidien','hebdomadaire','mensuel','trimestriel','semestriel','annuel'])f.add(new Option(name,name));f.value=r.frequency;f.onchange=()=>{r.frequency=f.value;save()};let td=cell('');td.append(f);const anchor=document.createElement('input');anchor.type='date';anchor.value=r.anchor;anchor.onchange=()=>{if(anchor.value){r.anchor=anchor.value;save()}};td=cell('');td.append(anchor);const fin=document.createElement('input');fin.type='date';fin.value=r.end||'';fin.onchange=()=>{r.end=fin.value;save()};td=cell('');td.append(fin);const del=document.createElement('button');del.className='warn';del.textContent='Supprimer';del.onclick=()=>{if(!confirm('Supprimer cette récurrence (les opérations restent conservées) ?'))return;delete model.rules[r.id];for(const n of Object.values(model.notes))if(n.ruleId===r.id){delete n.ruleId;n.type='ponctuel'}save();render()};td=cell('');td.append(del);tbody.append(tr)}}
+function renderRuleForm(){const select=$('newRuleAccount'),current=select.value||selected;select.replaceChildren();for(const name of QBudgetEngine.accountNames(model))select.add(new Option(name,name));if(current&&[...select.options].some(o=>o.value===current))select.value=current;$('addRule').disabled=!select.options.length}
+function addRuleFromForm(){
+ const account=$('newRuleAccount').value,desc=$('newRuleDesc').value.trim(),value=numeric($('newRuleAmount').value),frequency=$('newRuleFreq').value,anchor=$('newRuleAnchor').value,end=$('newRuleEnd').value;
+ if(!account||!desc||value===null||!QBudgetEngine.validDate(anchor)){alert('Renseigne le compte, le libellé, le montant et la première échéance.');return false}
+ if(end&&(!QBudgetEngine.validDate(end)||end<anchor)){alert('La date de fin doit suivre la première échéance.');return false}
+ const id=uid();model.rules[id]={id,account,desc,amount:value,frequency,start:anchor,anchor,end};
+ for(const field of ['newRuleDesc','newRuleAmount','newRuleAnchor','newRuleEnd'])$(field).value='';
+ save();render();return true;
+}
+function renderRules(){renderRuleForm();const tbody=$('rules');tbody.replaceChildren();for(const r of Object.values(model.rules).filter(r=>!selected||r.account===selected)){const tr=document.createElement('tr');const cell=t=>{const td=document.createElement('td');td.textContent=t;tr.append(td);return td};cell(r.account);cell(r.desc);cell(amount(r.amount));const f=document.createElement('select');for(const name of ['quotidien','hebdomadaire','mensuel','trimestriel','semestriel','annuel'])f.add(new Option(name,name));f.value=r.frequency;f.onchange=()=>{r.frequency=f.value;save()};let td=cell('');td.append(f);const anchor=document.createElement('input');anchor.type='date';anchor.value=r.anchor;anchor.onchange=()=>{if(anchor.value){r.anchor=anchor.value;save()}};td=cell('');td.append(anchor);const fin=document.createElement('input');fin.type='date';fin.value=r.end||'';fin.onchange=()=>{r.end=fin.value;save()};td=cell('');td.append(fin);const del=document.createElement('button');del.className='warn';del.textContent='Supprimer';del.onclick=()=>{if(!confirm('Supprimer cette récurrence (les opérations restent conservées) ?'))return;delete model.rules[r.id];for(const n of Object.values(model.notes))if(n.ruleId===r.id){delete n.ruleId;n.type='ponctuel'}save();render()};td=cell('');td.append(del);tbody.append(tr)}}
 // L’horizon du tableau de bord finit toujours à la fin du mois cible.
 function addMonths(iso,n){const target=new Date(QBudgetEngine.addMonths(iso,n)+'T12:00:00Z');target.setUTCMonth(target.getUTCMonth()+1,0);return target.toISOString().slice(0,10)}
 function latestBankDate(){
@@ -1091,6 +1100,7 @@ $('horizon').onchange=()=>{
  horizonMode=$('horizon').value?'fixed':'month-end';
  clearChartSelection();render();
 };
+$('addRule').onclick=addRuleFromForm;
 $('useBankDate').onclick=()=>{followBankDate=true;clearChartSelection();render();$('asof').focus()};
 // Période d'analyse : raccourcis relatifs à la date bancaire, ou dates libres.
 for(const button of document.querySelectorAll('[data-period]'))button.onclick=()=>{periodFromMode=button.dataset.period;if(periodToMode==='fixed')periodToMode='bank';refreshPeriod();sharedFilterChanged()};
@@ -1260,7 +1270,7 @@ function resizePlots(){if(typeof Plotly==='undefined')return;for(const id of ['c
 
 $('editorPendingHost').append($('pendingCard'));
 initializeLayout();
-editorApi=QBudgetEditor.mount({getModel:()=>model,asOf:()=>$('asof').value||today,tagFilter:sharedFilter,onFilterChange:sharedFilterChanged,getPeriod:()=>{const p=analysisPeriod();return {from:p.from,to:p.to}},setPeriod,onChange:()=>{clearChartSelection();const saved=save();render();return saved}});
+editorApi=QBudgetEditor.mount({getModel:()=>model,createRule:id=>{const r=model.rows.find(row=>row.id===id);if(r)connectRule(r)},asOf:()=>$('asof').value||today,tagFilter:sharedFilter,onFilterChange:sharedFilterChanged,getPeriod:()=>{const p=analysisPeriod();return {from:p.from,to:p.to}},setPeriod,onChange:()=>{clearChartSelection();const saved=save();render();return saved}});
 function showView(name,page,scroll=true){
  activeView=name;
  if(page&&name==='analysis')analysisPage=page;

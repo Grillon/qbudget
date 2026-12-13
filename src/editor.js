@@ -5,7 +5,8 @@
  root.QBudgetEditor=api;
 })(typeof globalThis!=='undefined'?globalThis:this,function(root){
  'use strict';
- const version='0.22.0';
+ const version='0.22.1';
+ const NEW_RULE='__new_rule__';
  const lower=x=>String(x??'').toLocaleLowerCase('fr');
  const commaTags=text=>[...new Map(String(text||'').split(',').map(t=>t.trim()).filter(Boolean).map(t=>[lower(t),t])).values()];
  const frDate=d=>{const [y,m,day]=String(d).split('-');return day?`${day}/${m}/${y}`:String(d)};
@@ -188,7 +189,7 @@
   }
   function link(parent,label,key){const b=elt('button',label,'secondary editor-link');b.type='button';b.onclick=()=>{byId('editorScope').value='all';byId('editorSearch').value='';tagStates.clear();render();openDetail(key)};parent.append(b)}
   function status(text,failed=false){const e=byId('editorStatus');e.textContent=text;e.classList.toggle('editor-error',failed)}
-  function commit(change){try{change(getModel());const saved=options.onChange();if(saved===false)status('Modifications conservées en mémoire. Le stockage est indisponible : sauvegarde le budget avant de fermer la page.',true);else status('Modifications enregistrées dans ce navigateur.')}catch(e){status(e.message,true)}}
+  function commit(change){try{change(getModel());const saved=options.onChange();if(saved===false)status('Modifications conservées en mémoire. Le stockage est indisponible : sauvegarde le budget avant de fermer la page.',true);else status('Modifications enregistrées dans ce navigateur.');return true}catch(e){status(e.message,true);return false}}
   function renderDetail(list){
    if(retagSession){renderRetag();return}
    const panel=byId('editorDetail');panel.replaceChildren();const model=getModel();
@@ -218,7 +219,13 @@
     const type=field(form,'Périodicité',n.type||'','select',{items:[['','Non définie'],['ponctuel','Ponctuel'],['recurrent','Récurrent']]});
     const choices=[['','Aucune règle'],...Object.entries(model.rules||{}).map(([id,r])=>[id,(r.desc||id)+' · '+r.account+' ('+r.frequency+')'])];
     if(n.ruleId&&!model.rules?.[n.ruleId])choices.push([n.ruleId,'Règle introuvable : '+n.ruleId]);
+    // Créer une règle passe par la même fenêtre que partout ailleurs (options.createRule).
+    const canCreate=!!(row&&options.createRule&&!root.QBudgetEngine.isFloating(row)&&!model.rules?.[n.ruleId]);
+    if(canCreate)choices.push([NEW_RULE,'＋ Créer une récurrence…']);
     const rule=field(form,'Récurrence liée',n.ruleId||'','select',{items:choices});
+    if(row&&!canCreate&&!model.rules?.[n.ruleId]&&root.QBudgetEngine.isFloating(row))form.append(elt('p','Date cette opération pour pouvoir créer une récurrence.','mutednote'));
+    type.addEventListener('change',()=>{if(type.value==='recurrent'&&!rule.value&&canCreate)rule.value=NEW_RULE;if(type.value!=='recurrent'&&rule.value===NEW_RULE)rule.value=''});
+    rule.addEventListener('change',()=>{if(rule.value)type.value='recurrent'});
     if(item.kind==='orphan'){
      const target=field(form,'Rattacher cette annotation à une opération','', 'select',{items:[['','Choisir une opération'],...(model.rows||[]).map(r=>[r.id,`${r.date||'En attente'} · ${r.bank||'Sans compte'} · ${r.desc||''} · ${r.amount}`])]});
      const attach=elt('button','Rattacher l’annotation');attach.type='button';attach.onclick=()=>commit(m=>{
@@ -227,10 +234,14 @@
      });form.append(attach);
     }
     if(n.ruleId&&model.rules?.[n.ruleId])link(form,'Voir la règle « '+model.rules[n.ruleId].desc+' »','rule:'+n.ruleId);
-    const save=elt('button','Enregistrer','');save.type='button';save.onclick=()=>commit(m=>{
+    const save=elt('button','Enregistrer','');save.type='button';save.onclick=()=>{const creating=rule.value===NEW_RULE;if(commit(m=>{
      const old=m.notes[item.id]||{};const next={...old,tags:commaTags(tags.value)};next.tag=next.tags[0]||'';
-     if(type.value)next.type=type.value;else delete next.type;
-     if(rule.value){if(!m.rules[rule.value])throw Error('La règle associée n’existe plus');next.ruleId=rule.value}else delete next.ruleId;
+     if(creating){/* type et règle posés par la fenêtre de création, seulement si elle est confirmée */}
+     else{
+      if(type.value==='recurrent'&&!rule.value&&!(old.type==='recurrent'&&!old.ruleId))throw Error('« Récurrent » doit être lié à une récurrence : choisis-en une ou « Créer une récurrence… », sinon aucune prévision ne serait calculée.');
+      if(type.value)next.type=type.value;else delete next.type;
+      if(rule.value){if(!m.rules[rule.value])throw Error('La règle associée n’existe plus');next.ruleId=rule.value}else delete next.ruleId;
+     }
      if(row?.manual){
       const r=m.rows.find(r=>r.id===item.id);const val=Number(amount.value);
       if(!desc.value.trim()||amount.value.trim()===''||!Number.isFinite(val))throw Error('Libellé ou montant invalide');
@@ -241,7 +252,7 @@
       r.desc=desc.value.trim();r.amount=val;r.date=date.value||null;r.bank=account.value;r.account=account.value;r.nature=nature.value;
      }
      m.notes[item.id]=next;
-    });form.append(save);
+    })&&creating)options.createRule(item.id)};form.append(save);
    }else if(item.kind==='rule'){
     const r=model.rules[item.id];
     const desc=field(form,'Libellé',r.desc),amount=field(form,'Montant signé (€)',r.amount,'number',{step:'0.01'}),account=field(form,'Compte',r.account,'select',{items:root.QBudgetEngine.accountNames(model).map(a=>[a,a])}),frequency=field(form,'Fréquence',r.frequency,'select',{items:['quotidien','hebdomadaire','mensuel','trimestriel','semestriel','annuel'].map(s=>[s,s])}),anchor=field(form,'Date de référence',r.anchor||r.start,'date'),end=field(form,'Fin facultative',r.end||'','date');
