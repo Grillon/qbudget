@@ -2,6 +2,10 @@
 
 Le [README](README.md) décrit l’utilisation actuelle. Le [CHANGELOG](CHANGELOG.md) conserve le détail historique.
 
+## 0.23.3 — Saisies manuelles en doublon, opérations rétablissables
+
+Une dépense saisie à la main puis retrouvée dans le relevé bancaire est proposée en doublon. Une opération écartée par erreur se rétablit depuis la liste « Opérations écartées ». Un [résumé des évolutions depuis la 0.20.0](docs/evolutions-depuis-0.20.md) est disponible.
+
 ## 0.23.2 — Anciennes opérations reconnues
 
 Les opérations importées avec une version plus ancienne de qbudget sont reconnues au réimport, avec leurs tags, au lieu d’apparaître en double.

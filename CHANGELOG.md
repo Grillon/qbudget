@@ -1,3 +1,10 @@
+# qbudget V0.23.3 — Saisies manuelles en doublon, opérations écartées rétablissables
+
+- À l’import, une **saisie manuelle datée** (réalisée ou prévue) du même compte, de même montant et à 3 jours près d’une nouvelle ligne bancaire est proposée dans **Doublons à examiner** (« Gauche · saisie manuelle réalisée / prévue »). Garder la droite remplace la saisie par la ligne bancaire et reporte ses tags et sa récurrence.
+- **Opérations écartées** (Classer › Rapprochements) : chaque opération retirée lors d’un examen y est listée avec sa date de retrait ; **Rétablir** la remet dans le budget avec ses tags. Les opérations écartées en 0.23.1 / 0.23.2 restent écartées et peuvent être sorties de la liste.
+- Nouveau document : [évolutions depuis la 0.20.0](docs/evolutions-depuis-0.20.md), lié depuis le README.
+- Moteur 0.23.3 : `restoreIgnored` ; 3 tests unitaires et 3 contrôles navigateur ajoutés.
+
 # qbudget V0.23.2 — Anciennes opérations reconnues à l’import
 
 - Correction de la 0.23.1 : une opération enregistrée par une version ancienne (sans compte source) n’était pas reconnue au réimport et apparaissait en double, sans ses tags. Elle est maintenant reconnue par date, libellé et montant ; la ligne du nouveau relevé reprend ses tags et sa récurrence.

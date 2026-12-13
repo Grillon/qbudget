@@ -106,3 +106,33 @@ test('réimport d’un relevé brut normalisé : rien d’ajouté',async()=>{
   assert.equal(again.log.added.length,0,f);assert.equal(again.model.importReviews.length,0,f);assert.deepEqual(again.model.rows,first.rows,f);
  }
 });
+test('0.23.3 : une saisie manuelle puis la ligne bancaire correspondante → comparatif',()=>{
+ const m0=merge(empty(),...bourso).model;
+ const manual={id:'m-ciné',manual:true,bank:'BoursoBank',date:'2026-10-14',desc:'Cinéma (saisie)',amount:-12,nature:'actual'};
+ const base={...m0,rows:[...m0.rows,manual],notes:{'m-ciné':{tags:['loisirs']}}};
+ const r=merge(base,'2026-10-15;BoursoBank;Courant;CB PATHE;-12,00;EUR;;');
+ assert.equal(r.model.importReviews.length,1);assert.equal(r.model.importReviews[0].leftId,'m-ciné');
+ const kept=e.resolveImportReview(r.model,r.model.importReviews[0].id,'right',{reportTags:true});
+ const bank=kept.rows.find(x=>x.desc==='CB PATHE');
+ assert.ok(!kept.rows.some(x=>x.id==='m-ciné'));assert.deepEqual(kept.notes[bank.id],{tags:['loisirs']});
+ assert.equal(kept.importIgnored[0].key,null);assert.equal(kept.importIgnored[0].row.id,'m-ciné');
+ const back=e.restoreIgnored(kept,0);
+ assert.ok(back.rows.some(x=>x.id==='m-ciné'));assert.deepEqual(back.notes['m-ciné'],{tags:['loisirs']});assert.equal(back.importIgnored.length,0);
+});
+test('0.23.3 : rétablir une opération bancaire écartée, avec ses tags',()=>{
+ const m0=merge(empty(),'2026-10-10;BoursoBank;Courant;CB CARREFOUR;-42,10;EUR;;').model;
+ const base=merge({...m0,notes:{[m0.rows[0].id]:{tags:['courses']}}},'2026-10-12;BoursoBank;Courant;CARREFOUR MARKET;-42,10;EUR;;').model;
+ const v=base.importReviews[0],dropped=e.resolveImportReview(base,v.id,'right');
+ assert.equal(dropped.rows.length,1);assert.equal(dropped.importIgnored[0].row.desc,'CB CARREFOUR');
+ const back=e.restoreIgnored(dropped,0);
+ assert.equal(back.rows.length,2);const old=back.rows.find(x=>x.desc==='CB CARREFOUR');
+ assert.equal(old.id,v.leftId);assert.deepEqual(back.notes[old.id],{tags:['courses']});assert.equal(back.importIgnored.length,0);
+ const again=merge(back,'2026-10-10;BoursoBank;Courant;CB CARREFOUR;-42,10;EUR;;');assert.equal(again.log.added.length,0);assert.equal(again.log.recognized,1);
+});
+test('0.23.3 : les opérations écartées en 0.23.1 / 0.23.2 (clé seule) restent écartées',()=>{
+ const m0=merge(empty(),...bourso).model;
+ const key=require('../src/identity.js').key(e.readCsv(head+'2026-10-20;BoursoBank;Courant;Ciné;-12,00;EUR;;')[0]);
+ const r=merge({...m0,importIgnored:[key]},'2026-10-20;BoursoBank;Courant;Ciné;-12,00;EUR;;');
+ assert.equal(r.log.added.length,0);assert.equal(r.log.skipped,1);
+ assert.equal(e.restoreIgnored({...m0,importIgnored:[key]},0).importIgnored.length,0);
+});

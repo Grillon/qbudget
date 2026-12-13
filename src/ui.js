@@ -1,6 +1,6 @@
 // Interface navigateur, comportement et disposition.
 'use strict';
-const UI_VERSION='0.23.2';
+const UI_VERSION='0.23.3';
 globalThis.QBudgetUI=Object.freeze({version:UI_VERSION});
 const $=id=>document.getElementById(id),KEY='qbudget-mvp-1',LAYOUT_KEY='qbudget-layout-v1';
 $('appVersion').textContent='V'+QBudgetVersion.version;document.title='qbudget V'+QBudgetVersion.version+' — tableau de bord & éditeur';let model={rows:[],notes:{},references:{},rules:{},accounts:[],excludedAccounts:[],labelAssociations:[],tagCategories:QBudgetTags.defaults(),donutCategory:'',sunburstDepth:2,hierarchyView:'sunburst',excludeTransfersFromCharts:true,tagDefaultsVersion:QBudgetTags.defaultsVersion};let selected='';const selectedRowIds=new Set();let displayedEditableIds=[];let tableRowLimit=150;let editorApi=null;let chartSelection=null;let breakdownSnapshot=null;const currencyFormatter=new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}),decimalFormatter=new Intl.NumberFormat('fr-FR');const amount=n=>currencyFormatter.format(n);const numeric=v=>{const x=String(v??'').trim().replace(/\s/g,'').replace(',','.');return x===''?null:Number.isFinite(Number(x))?Number(x):null};const dateStr=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;const asDate=s=>new Date(s+'T12:00:00');const today=dateStr(new Date());$('asof').value=today;
@@ -924,7 +924,7 @@ function renderBankMatches(){
  ].filter(Boolean).join(' · ');
  if(!$('bankMatchesDetails').open||$('editorScreen').hidden)return;
  const host=$('bankMatchesList');host.replaceChildren();renderImportReviews();
- if(!pending.length&&!classificationCount){if(!reviewCount)host.textContent='Aucun rapprochement à traiter.';return}
+ if(!pending.length&&!classificationCount){if(!reviewCount&&!(model.importIgnored||[]).length)host.textContent='Aucun rapprochement à traiter.';return}
  const describe=n=>[...(n.tags||[]),...(n.tag?String(n.tag).split(','):[])].filter((v,i,all)=>all.indexOf(v)===i).join(', ')||'aucun tag manuel';
  const issues=QBudgetEngine.pendingBankMatches(model);
  if(issues.length)renderBankMatchGroups(host,issues,describe);
@@ -1164,10 +1164,11 @@ $('importHistory').addEventListener('toggle',renderImportHistory);
 function validImportReviews(){const ids=new Set(model.rows.map(r=>r.id));return (model.importReviews||[]).filter(v=>ids.has(v.leftId)&&(v.kind!=='pair'||ids.has(v.rightId)))}
 function renderImportReviews(){
  const host=$('importReviewList'),reviews=validImportReviews();host.replaceChildren();
+ renderIgnoredList(host);
  if(!reviews.length)return;
  const box=document.createElement('section');box.className='import-reviews';
  const title=document.createElement('h3');title.textContent=`Doublons à examiner · ${reviews.length}`;
- const help=document.createElement('p');help.className='mutednote';help.textContent='Ces opérations ont été ajoutées par un import mais ressemblent à une opération déjà présente (même compte, même montant, à 3 jours près), ou ont disparu du relevé importé. Rien n’est supprimé sans ton choix.';
+ const help=document.createElement('p');help.className='mutednote';help.textContent='Ces opérations ont été ajoutées par un import mais ressemblent à une opération déjà présente ou à une saisie manuelle (même compte, même montant, à 3 jours près), ou ont disparu du relevé importé. Rien n’est supprimé sans ton choix ; une opération écartée peut être rétablie.';
  box.append(title,help);
  const rows=new Map(model.rows.map(r=>[r.id,r])),logs=new Map((model.importLog||[]).map(l=>[l.id,l]));
  const side=(label,row)=>{
@@ -1181,7 +1182,7 @@ function renderImportReviews(){
   const card=document.createElement('div');card.className='import-review';card.dataset.review=v.id;
   const left=rows.get(v.leftId),log=logs.get(v.importId),when=log?tableDate(log.at.slice(0,10)):'';
   const sides=document.createElement('div');sides.className='import-review-sides';
-  if(v.kind==='pair')sides.append(side('Gauche · déjà présente',left),side(`Droite · nouvelle${when?' (import du '+when+')':''}`,rows.get(v.rightId)));
+  if(v.kind==='pair')sides.append(side(left.manual?`Gauche · saisie manuelle ${left.nature==='planned'?'prévue':'réalisée'}`:'Gauche · déjà présente',left),side(`Droite · nouvelle${when?' (import du '+when+')':''}`,rows.get(v.rightId)));
   else sides.append(side(`Absente du relevé importé${when?' le '+when:''}, sur la période qu’il couvre`,left));
   const actions=document.createElement('div');actions.className='import-review-actions';
   const report=document.createElement('input');report.type='checkbox';report.checked=true;
@@ -1202,8 +1203,29 @@ function renderImportReviews(){
   }
   card.append(sides,actions);box.append(card);
  }
- host.append(box);
+ host.prepend(box);
 }
+// 0.23.3 : opérations écartées lors d'un examen de doublons, rétablissables.
+function renderIgnoredList(host){
+ const list=model.importIgnored||[];if(!list.length)return;
+ const details=document.createElement('details');details.className='import-ignored';details.id='importIgnoredDetails';details.open=ignoredListOpen;
+ details.addEventListener('toggle',()=>{ignoredListOpen=details.open});
+ const summary=document.createElement('summary');summary.textContent=`Opérations écartées · ${list.length}`;
+ const help=document.createElement('p');help.className='mutednote';help.textContent='Elles ne reviennent pas quand tu réimportes un relevé. « Rétablir » les remet dans le budget, avec leurs tags.';
+ details.append(summary,help);
+ const ul=document.createElement('ul');
+ list.forEach((entry,index)=>{
+  const li=document.createElement('li');let text;
+  if(typeof entry==='string'||!entry.row){const [bank,account,desc,date,value]=JSON.parse(typeof entry==='string'?entry:entry.key);text=`${tableDate(date)} · ${desc} · ${amount(Number(value))} · ${bank}${account&&account!==bank?' · '+account:''}`}
+  else{const r=entry.row;text=`${tableDate(r.date)} · ${r.desc} · ${amount(r.amount)} · ${r.bank}${r.sourceAccount&&r.sourceAccount!==r.bank?' · '+r.sourceAccount:''}${r.manual?' · saisie manuelle':''}${entry.at?' · écartée le '+tableDate(entry.at.slice(0,10)):''}`}
+  const span=document.createElement('span');span.textContent=text;
+  const b=document.createElement('button');b.type='button';b.className='secondary';b.textContent='Rétablir';b.dataset.restore=String(index);
+  b.onclick=()=>{try{model=QBudgetEngine.restoreIgnored(model,index);clearChartSelection();clearBulkSelection();const saved=save();render();$('bankMatchesStatus').textContent='Opération rétablie.'+(saved?'':' Traité en mémoire : sauvegarde le budget pour le conserver.')}catch(error){$('bankMatchesStatus').textContent=error.message}};
+  li.append(span,b);ul.append(li);
+ });
+ details.append(ul);host.append(details);
+}
+let ignoredListOpen=false;
 $('importRaw').onclick=()=>{if(!normalization)return;try{if(applyBankRows(normalization.items,[...$('rawCsv').files].map(f=>f.name).join(', ')||'Relevés normalisés'))$('normalizationStatus').textContent+=` · ${normalization.items.length} lignes importées dans qbudget.`}catch(e){alert('Import interrompu : '+e.message)}};
 $('downloadNormalized').onclick=()=>{if(normalization)download(normalization.csv,'operations_normalisees.csv','text/csv;charset=utf-8')};
 $('csv').addEventListener('change',async ev=>{const f=ev.target.files[0];if(!f)return;try{const items=readCsv(await f.text());applyBankRows(items,f.name)}catch(e){alert('Import interrompu : '+e.message)}});

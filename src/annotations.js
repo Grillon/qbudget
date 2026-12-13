@@ -6,7 +6,7 @@
  root.QBudgetAnnotations=api;
 })(typeof globalThis!=='undefined'?globalThis:this,function(root){
  'use strict';
- const version='0.23.2';
+ const version='0.23.3';
  const fields=['transferBacklog','recurrenceBacklog','labelAssociations','bankIdentities','pendingClassifications','version','notes','references','rules','accounts','excludedAccounts','tagCategories','donutCategory','sunburstDepth','hierarchyView','hierarchyDimensions','excludeTransfersFromCharts','tagDefaultsVersion','manualRows','importLog','importReviews','importIgnored'];
  const plain=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
  const bankId=/^[a-f0-9]{64}-\d{4,}$/;
@@ -54,7 +54,7 @@
   imported.pendingClassifications=validateClassifications(o.pendingClassifications??[]);
   for(const k of ['importLog','importReviews','importIgnored']){
    const value=o[k]??model[k]??[];
-   if(!Array.isArray(value)||value.some(v=>k==='importIgnored'?typeof v!=='string':!plain(v)))throw Error('Historique des imports invalide : '+k);
+   if(!Array.isArray(value)||value.some(v=>k==='importIgnored'?typeof v!=='string'&&!(plain(v)&&(v.key===null||typeof v.key==='string')):!plain(v)))throw Error('Historique des imports invalide : '+k);
    imported[k]=JSON.parse(JSON.stringify(value));
   }
   return reconcileClassification(engine.reimportBankRows(tagsApi.normalizePersonalTag(tagsApi.upgradeCategories(imported)),imported.rows,resolve));

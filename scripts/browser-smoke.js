@@ -520,11 +520,18 @@ async function main(){
   check(await evaluate(`const card=document.querySelector('.import-review');return !!card&&card.querySelectorAll('.import-review-side').length===2&&/CB CARREFOUR/.test(card.textContent)&&/CARREFOUR MARKET/.test(card.textContent)&&/Tags : courses/.test(card.textContent)&&card.querySelector('input[type=checkbox]').checked&&[...card.querySelectorAll('button')].map(b=>b.textContent).join('|')==='Garder la gauche|Garder la droite|Garder les deux';`),'doublons à examiner : comparatif gauche / droite, trois choix, report des tags proposé');
   await evaluate(`[...document.querySelector('.import-review').querySelectorAll('button')].find(b=>b.dataset.choice==='right').click();`);
   check(await evaluate(`const kept=model.rows.find(r=>r.desc==='CARREFOUR MARKET');return model.rows.length===3&&!model.rows.some(r=>r.desc==='CB CARREFOUR')&&QBudgetEngine.manualTagsFor(model,kept).join()==='courses'&&!document.querySelector('.import-review')&&/tags reportés/.test($('bankMatchesStatus').textContent);`),'« Garder la droite » retire la gauche et reporte ses tags');
+  check(await evaluate(`const d=$('importIgnoredDetails');d.open=true;const li=d.querySelectorAll('li');return li.length===1&&/CB CARREFOUR/.test(li[0].textContent)&&/Rétablir/.test(li[0].textContent);`),'opérations écartées : listées dans Rapprochements');
+  await evaluate(`$('importIgnoredDetails').querySelector('button[data-restore]').click();`);
+  check(await evaluate(`const r=model.rows.find(r=>r.desc==='CB CARREFOUR');return model.rows.length===4&&!!r&&QBudgetEngine.manualTagsFor(model,r).join()==='courses'&&!(model.importIgnored||[]).length&&/rétablie/.test($('bankMatchesStatus').textContent);`),'« Rétablir » remet l’opération écartée avec ses tags');
   await click('viewImports');
   check(await evaluate(`$('importHistory').open=true;$('importHistory').dispatchEvent(new Event('toggle'));const items=[...document.querySelectorAll('#importHistoryList .import-log-entry')];return $('importHistoryCount').textContent==='3'&&items.length===3&&/test\\.csv : 1 opération\\(s\\) ajoutée\\(s\\), 1 déjà présente/.test(items[0].textContent)&&/Opérations ajoutées/.test(items[0].textContent);`),'historique des imports : une entrée par import, opérations ajoutées consultables');
   await evaluate(`$('importModeReplace').checked=true;`);
   await upload(head+'2026-10-02;Qonto;Pro;Client;500,00;EUR;;',1);
   check(await evaluate(`return model.rows.length===1&&$('importModeAdd').checked&&model.importLog[0].mode==='remplacement';`),'remplacement total : seulement sur choix explicite, puis retour à l’ajout');
+  await evaluate(`model.rows.push({id:'m-smoke',manual:true,bank:'Qonto',date:'2026-10-14',desc:'Cinéma (saisie)',amount:-12,nature:'actual'});model.notes['m-smoke']={tags:['loisirs']};save();render();`);
+  await upload(head+'2026-10-15;Qonto;Pro;CB PATHE;-12,00;EUR;;',2);
+  await click('viewEditor');await click('editorOpenBankMatches');
+  check(await evaluate(`const card=document.querySelector('.import-review');return model.importReviews.length===1&&model.importReviews[0].leftId==='m-smoke'&&!!card&&/saisie manuelle réalisée/.test(card.textContent)&&/Tags : loisirs/.test(card.textContent);`),'saisie manuelle puis ligne bancaire : proposées en doublon');
   assert.deepEqual(errors.filter(e=>e.source?.context===context&&e.type==='javascript'),[]);check(true,'aucune erreur JavaScript applicative');
   console.log(`${checks} contrôles navigateur réussis.`);
  }catch(error){if(logs)console.error(logs);throw error}
