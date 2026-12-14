@@ -1009,3 +1009,7 @@ details.help > p {
 .guessed-rows li span { flex: 1 1 260px; overflow-wrap: anywhere; }
 .guessed-rows li button { padding: 4px 10px; min-height: 0; }
 @media (max-width: 600px) { .guessed-rows li button { flex: 1 1 40%; min-height: 40px; } }
+/* 0.26.0 : Entité de chaque compte */
+.account-entities{display:flex;flex-wrap:wrap;gap:10px 18px;margin:8px 0}
+.account-entity{min-width:180px}
+@media (max-width:640px){.account-entities{flex-direction:column}.account-entity{min-width:0;width:100%}}

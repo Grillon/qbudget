@@ -5,22 +5,49 @@
  root.QBudgetTags=api;
 })(typeof globalThis!=='undefined'?globalThis:this,function(root){
  'use strict';
- const version='0.25.3',defaultsVersion=3;
+ const version='0.26.0',defaultsVersion=4;
  // Dictionnaire d’exploration ; le schéma reste en version 1.
  const defaultData=[
   {name:'Entité',tags:['Micro','SASU','Perso','exploration'],source:'tags'},
-  {name:'Projet',tags:['qbudget','microbudget','levelup'],source:'tags'},
-  {name:'Poste',tags:['alimentation','courses','repas','restaurant','cantine','essence','peage','transport','transports','telecom','streaming','logement','copro','energie','eau','assurance','sante','loisirs','sport','vetements','cadeaux','impots','urssaf','pret','frais_bancaires','IK','noteDeFrais'],source:'tags'},
-  {name:'Contexte',tags:['mission','deplacement','contexte_loisirs','essentiel_quotidien','projets','Pro','quotidien','travail'],source:'tags'},
+  {name:'Projet',tags:['qbudget','microbudget','levelup','mission_ESN','implantation_locale','maintenance_infra'],source:'tags'},
+  {name:'Poste',tags:['alimentation','courses','repas','restaurant','cantine','essence','peage','transport','transports','telecom','streaming','logement','copro','energie','eau','assurance','sante','loisirs','sport','vetements','cadeaux','impots','urssaf','pret','frais_bancaires','facturation','remboursement_achat','CII','IK','noteDeFrais','forfait_repas','CCA_apport','CCA_remboursement'],source:'tags'},
+  {name:'Lieu',tags:['Paris','Lille','Béziers','Montpellier','Lodève'],source:'tags'},
+  {name:'Contexte',tags:['mission','deplacement','quotidien'],source:'tags'},
   {name:'Finalité',tags:['finalite_quotidien','finalite_loisirs','épargne','investissement','activité professionnelle'],source:'tags'},
   {name:'Périodicité',tags:['Récurrent','Ponctuel'],source:'type'},
   {name:'Traitement / État',tags:['remboursement','payéPerso','enCoursDeCreation','transfert_intercomptes'],source:'tags'},
   {name:'Variabilité',tags:['fixe','variable'],source:'tags'}
  ];
- // Remplacement unique des anciennes catégories, sans toucher aux annotations.
- // Les éditions réalisées après cette mise à jour restent ensuite libres.
+ // 0.26.0 (dictionnaire 4) : fusion, jamais remplacement. Les tags de l’utilisateur restent ;
+ // facturation passe dans Poste, Contexte perd ses doublons, Lieu apparaît. Aucune opération n’est modifiée.
+ const contextRemoved=['Pro','travail','projets','contexte_loisirs','essentiel_quotidien'];
+ function mergeVersion4(categories){
+  const fold=value=>String(value).trim().toLocaleLowerCase('fr');
+  const moved=new Set(['facturation']),removed=new Set(contextRemoved.map(fold));
+  let list=categories.map(c=>({...c,tags:c.tags.filter(t=>!moved.has(fold(t)))}));
+  const contexte=list.find(c=>c.name==='Contexte');
+  if(contexte)contexte.tags=contexte.tags.filter(t=>!removed.has(fold(t)));
+  const used=()=>new Set(list.flatMap(c=>c.tags.map(fold)));
+  for(const [index,def] of defaultData.entries()){
+   let target=list.find(c=>c.name===def.name);
+   if(!target){
+    target={name:def.name,tags:[],source:def.source};
+    const previous=defaultData.slice(0,index).reverse().map(d=>list.findIndex(c=>c.name===d.name)).find(i=>i>=0);
+    list.splice(previous===undefined?0:previous+1,0,target);
+   }
+   if(target.source!==def.source)continue;
+   const present=used();
+   for(const tag of def.tags)if(!present.has(fold(tag))){target.tags.push(tag);present.add(fold(tag))}
+  }
+  // Une catégorie restée vide (ex. facturation seule déplacée) est conservée : l’utilisateur décide.
+  return list;
+ }
  function upgradeCategories(model){
-  if(Number(model.tagDefaultsVersion)>=defaultsVersion)return model;
+  const current=Number(model.tagDefaultsVersion);
+  if(current>=defaultsVersion)return model;
+  if(current===3&&Array.isArray(model.tagCategories)){
+   return {...model,tagCategories:mergeVersion4(model.tagCategories),tagDefaultsVersion:defaultsVersion};
+  }
   const categories=defaults(),names=new Set(categories.map(c=>c.name));
   const aliases=new Map([['Nature','Poste'],['Traitement','Traitement / État'],['Périmètre','Entité']]);
   const rename=name=>aliases.get(name)||name;

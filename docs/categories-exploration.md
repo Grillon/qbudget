@@ -1,25 +1,26 @@
 # Catégories d’exploration
 
-Depuis la version 0.20.2, le nouveau dictionnaire remplace les anciennes catégories au chargement du navigateur et à l’import d’anciennes annotations. Aucune fusion avec les anciennes catégories n’est effectuée. **Les annotations et les liens de récurrence sont conservés. Les tags restent inchangés, à l’exception de la fusion explicite personnel → Perso depuis 0.20.4.** Un tag absent du dictionnaire reste libre : il demeure visible et utilisable dans les recherches et filtres.
+Depuis la version 0.26.0 (dictionnaire 4), la mise à jour se fait **par fusion** : les tags ajoutés par l’utilisateur sont conservés (voir [pilotage-sasu.md](pilotage-sasu.md)). Avant, depuis la version 0.20.2, le nouveau dictionnaire remplaçait les anciennes catégories au chargement du navigateur et à l’import d’anciennes annotations. Aucune fusion avec les anciennes catégories n’est effectuée. **Les annotations et les liens de récurrence sont conservés. Les tags restent inchangés, à l’exception de la fusion explicite personnel → Perso depuis 0.20.4.** Un tag absent du dictionnaire reste libre : il demeure visible et utilisable dans les recherches et filtres.
 
 Le [JSON des catégories](../examples/categories-exploration.json) utilise toujours `qbudget-tag-categories`, `schemaVersion: 1`. Il est aussi fourni comme [catalogue par défaut](../examples/categories-par-defaut.json).
 
 | Dimension | Valeurs et rôle |
 |---|---|
 | Entité | Micro, SASU, Perso, exploration. Depuis 0.20.4, personnel est remplacé par Perso dans les annotations et associations existantes, sans doublons. Cette dimension est analytique, indépendante du compte payeur. |
-| Projet | qbudget, microbudget, levelup ; autres projets ajoutables librement. |
-| Poste | Tags de consommation existants, avec cantine, transports, urssaf, pret et frais_bancaires. Les variantes transport/transports sont distinctes, sans conversion des annotations. |
-| Contexte | mission, deplacement, contexte_loisirs, essentiel_quotidien, projets, Pro ; quotidien et travail restent reconnus. |
+| Projet | qbudget, microbudget, levelup, mission_ESN, implantation_locale, maintenance_infra (0.26.0) ; autres projets ajoutables librement. |
+| Poste | Tags de consommation existants, avec cantine, transports, urssaf, pret et frais_bancaires. Les variantes transport/transports sont distinctes, sans conversion des annotations. Depuis 0.26.0 : recettes facturation, remboursement_achat, CII ; échanges IK, noteDeFrais, forfait_repas, CCA_apport, CCA_remboursement. |
+| Lieu | Paris, Lille, Béziers, Montpellier, Lodève (0.26.0). |
+| Contexte | mission, deplacement, quotidien. Depuis 0.26.0, Pro, travail, projets, contexte_loisirs et essentiel_quotidien ne sont plus dans le dictionnaire ; ils restent sur les opérations comme tags libres. |
 | Finalité | finalite_quotidien, finalite_loisirs, épargne, investissement, activité professionnelle. |
 | Périodicité | Récurrent / Ponctuel, via `source: "type"`. La fréquence détaillée issue des règles est différée. |
-| Traitement / État | remboursement, payéPerso, enCoursDeCreation, transfert_intercomptes. |
+| Traitement / État | remboursement, payéPerso, enCoursDeCreation, transfert_intercomptes. `facturation` est passé dans Poste en 0.26.0. |
 | Variabilité | fixe / variable, conservés et disponibles en exploration libre. |
 
 ## Distinguer les usages d’un même mot
 
 Un nom de tag ne peut appartenir qu’à une seule catégorie, sans distinction de casse :
 
-- `loisirs` reste un poste ; `contexte_loisirs` décrit le contexte ; `finalite_loisirs` décrit la finalité.
+- `loisirs` reste un poste ; `finalite_loisirs` décrit la finalité.
 - `quotidien` reste le tag historique de contexte ; `finalite_quotidien` désigne la finalité.
 - `remboursement` reste un marqueur de traitement. Aucun type de flux financier n’en est déduit.
 

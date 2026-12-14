@@ -5,7 +5,7 @@
  root.QBudgetEditor=api;
 })(typeof globalThis!=='undefined'?globalThis:this,function(root){
  'use strict';
- const version='0.25.3';
+ const version='0.26.0';
  const NEW_RULE='__new_rule__';
  const lower=x=>String(x??'').toLocaleLowerCase('fr');
  const commaTags=text=>[...new Map(String(text||'').split(',').map(t=>t.trim()).filter(Boolean).map(t=>[lower(t),t])).values()];
@@ -358,6 +358,18 @@
    host.append(details);
    if(tagFocus){const target=[...details.querySelectorAll('button[data-tag]')].find(b=>b.dataset.tag===tagFocus);tagFocus='';target?.focus({preventScroll:true})}
   }
+  // 0.26.0 : une phrase d’aide par catégorie, différente pour une recette et une dépense (docs/pilotage-sasu.md).
+  const retagHelpTexts={
+   'Entité':['Pour le compte de qui ? Une dépense SASU payée en perso reste SASU, avec payéPerso.','Qui encaisse ? Rempli d’après le compte ; à changer seulement pour une exception.'],
+   'Poste':['Qu’est-ce qui a été acheté ?','De quelle nature : facturation, remboursement d’achat, note de frais, IK, forfait repas, CCA ?'],
+   'Projet':['Quelle activité a causé cette dépense ? Sans tag si aucune.','Quelle activité a produit cette recette ? Sans tag si aucune.'],
+   'Lieu':['Où a eu lieu la dépense ?','Où le travail a-t-il été fait ?'],
+   'Contexte':['Dans quelle situation : mission, déplacement ou quotidien ?','Dans quelle situation ? Facultatif.'],
+   'Finalité':['À quoi sert cette dépense ?','À quoi servira cet argent ? Facultatif.'],
+   'Traitement / État':['Où en est le suivi ? payéPerso = avancé par toi, à te faire rembourser.','Où en est le suivi ?']
+  };
+  function retagHelp(name,income){const texts=retagHelpTexts[name];return texts?texts[income?1:0]:''}
+  function allowedHas(category,tag){return (category.tags||[]).some(t=>lower(t)===lower(tag))}
   function renderRetag(){
    const panel=byId('editorDetail');panel.replaceChildren();
    const session=retagSession,model=getModel(),engine=root.QBudgetEngine;
@@ -436,6 +448,8 @@
    const automatic=engine.automaticTagsFor(model,row);
    for(const [index,category] of (model.tagCategories||[]).entries()){
     const group=elt('fieldset',undefined,'retag-category');group.dataset.category=category.name;group.append(elt('legend',category.name));panel.append(group);
+    const help=retagHelp(category.name,Number(row.amount)>0);
+    if(help){const note=elt('p',help,'mutednote retag-help');note.dataset.help=category.name;group.append(note)}
     const values=engine.tagsByCategory(model,row,category);
     if(category.source==='type'){
      group.append(elt('p',(values.join(', ')||'Non renseignée')+' · périodicité existante (tags ou type), à modifier dans le détail de l’opération.','mutednote'));continue;
@@ -443,6 +457,8 @@
     const allowed=new Set(category.tags.map(lower)),derived=automatic.filter(tag=>allowed.has(lower(tag)));
     if(values.length>1)group.append(elt('p','Tags actuels : '+values.join(', ')+'. Ils sont conservés tant que tu ne choisis pas un remplacement.','mutednote'));
     if(derived.length)group.append(elt('p','Par association : '+derived.join(', ')+'. Pour choisir un autre tag, modifie l’association de libellés.','mutednote'));
+    const byAccount=engine.accountEntityFor(model,row,[...engine.manualTagsFor(model,row),...automatic]);
+    if(byAccount&&allowedHas(category,byAccount))group.append(elt('p','D’après le compte : '+byAccount+'. Choisis un autre tag pour une exception.','mutednote'));
     const current=values.length===1?values[0]:values.length===0?'':null;
     const hint=elt('p',undefined,'mutednote');
     const inputs=new Map();

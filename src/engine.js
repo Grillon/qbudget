@@ -152,7 +152,26 @@ function includedAccountNames(model){const excluded=new Set(model.excludedAccoun
 function excludedAccountNames(model){const excluded=new Set(model.excludedAccounts||[]);return cashAccountNames(model).filter(name=>excluded.has(name))}
 function manualTagsFor(model,row){const note=model.notes?.[row.id]||{};return [...new Set([...(Array.isArray(note.tags)?note.tags:[]),...(typeof note.tag==='string'?note.tag.split(','):[])].map(t=>String(t).trim()).filter(Boolean))]}
 function uniqueTags(values){const seen=new Set();return values.filter(tag=>{const key=fold(tag);if(seen.has(key))return false;seen.add(key);return true})}
-function tagsFor(model,row,context){return uniqueTags([...manualTagsFor(model,row),...automaticTagsFor(model,row,context)])}
+function tagsFor(model,row,context){const base=uniqueTags([...manualTagsFor(model,row),...automaticTagsFor(model,row,context)]);const entity=accountEntityFor(model,row,base);return entity?[...base,entity]:base}
+// 0.26.0 : Entité déduite du compte (model.accountEntities). Tag de repli : jamais appliqué si l'opération
+// porte déjà un tag de la même catégorie, et jamais traité comme une association (le retaggage reste libre).
+function accountEntityFor(model,row,existing){
+ const map=model.accountEntities;
+ if(!map||typeof map!=='object'||!row?.bank||!Object.hasOwn(map,row.bank))return '';
+ const wanted=fold(map[row.bank]||'');if(!wanted)return '';
+ const category=tagCategories(model).find(c=>c.source!=='type'&&(c.tags||[]).some(t=>fold(t)===wanted));
+ if(!category)return '';
+ const allowed=new Set(category.tags.map(fold));
+ if((existing||[]).some(t=>allowed.has(fold(t))))return '';
+ return category.tags.find(t=>fold(t)===wanted);
+}
+function validateAccountEntities(input){
+ if(input===undefined||input===null)return {};
+ if(typeof input!=='object'||Array.isArray(input))throw Error('Entités par compte invalides');
+ const out={};
+ for(const [account,tag] of Object.entries(input)){if(typeof tag!=='string')throw Error('Entité invalide pour le compte '+account);if(tag.trim())out[account]=tag.trim()}
+ return out;
+}
 // Le dictionnaire de tags est une lecture sémantique : il ne modifie jamais les écritures.
 // Une catégorie peut afficher le champ de périodicité déjà existant (source='type').
 const fold = x => String(x||'').trim().toLocaleLowerCase('fr');
@@ -205,7 +224,7 @@ function knownTags(model){
  return [...new Map(values.map(t=>[fold(t),t])).values()].sort((a,b)=>a.localeCompare(b,'fr'));
 }
 function tagCategories(model){return Array.isArray(model.tagCategories)?model.tagCategories:[]}
-function rowTags(model,row,context){return row.forecast?(row.tags||[]):tagsFor(model,row,context)}
+function rowTags(model,row,context){if(!row.forecast)return tagsFor(model,row,context);const base=row.tags||[],entity=accountEntityFor(model,row,base);return entity?[...base,entity]:base}
 function operationType(model,row){return row.forecast?'recurrent':(model.notes?.[row.id]?.type||'')}
 function tagsByCategory(model,row,category,context){
  const raw=rowTags(model,row,context),allowed=new Set((category.tags||[]).map(fold));
@@ -548,5 +567,5 @@ function check(model){const errors=[],warnings=[];
  if(orphanCount)warnings.push(orphanCount+' annotation(s) sans opération chargée : conservées, rattachement possible dans l’éditeur');
  return {ok:errors.length===0,errors,warnings};
 }
-return {version:'0.25.3',averagedRuleAmounts,ruleAmount,validDate,addMonths,createReadContext,currencyDiagnostics,compileSearch,readCsv,mergeAnnotations,reimportBankRows,mergeBankRows,resolveImportReview,restoreIgnored,reassignAnnotation,pendingBankMatches,resolveBankMatch,safeBankMatchChoice,resolveSafeBankMatches,tagCategories,tagsByCategory,organizedTags,expenseBreakdown,expenseCategoryTotals,validateTagCategories,validateLabelAssociations,automaticTagsFor,manualTagsFor,labelAssociationPreview,knownTags,isFloating,accountNames,cashAccountNames,includedAccountNames,excludedAccountNames,tagsFor,rowHasTag,tagMatcher,matchesTagStates,operationMatchesFilter,hasOperationFilter,filteredImpact,pendingOperations,balanceAt,totalBalance,shiftDate,recurrenceEvents,forecast,check,auditOperations,auditCsv,recurrencePreview};
+return {version:'0.26.0',accountEntityFor,validateAccountEntities,averagedRuleAmounts,ruleAmount,validDate,addMonths,createReadContext,currencyDiagnostics,compileSearch,readCsv,mergeAnnotations,reimportBankRows,mergeBankRows,resolveImportReview,restoreIgnored,reassignAnnotation,pendingBankMatches,resolveBankMatch,safeBankMatchChoice,resolveSafeBankMatches,tagCategories,tagsByCategory,organizedTags,expenseBreakdown,expenseCategoryTotals,validateTagCategories,validateLabelAssociations,automaticTagsFor,manualTagsFor,labelAssociationPreview,knownTags,isFloating,accountNames,cashAccountNames,includedAccountNames,excludedAccountNames,tagsFor,rowHasTag,tagMatcher,matchesTagStates,operationMatchesFilter,hasOperationFilter,filteredImpact,pendingOperations,balanceAt,totalBalance,shiftDate,recurrenceEvents,forecast,check,auditOperations,auditCsv,recurrencePreview};
 });

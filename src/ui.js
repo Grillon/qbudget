@@ -1,6 +1,6 @@
 // Interface navigateur, comportement et disposition.
 'use strict';
-const UI_VERSION='0.25.3';
+const UI_VERSION='0.26.0';
 globalThis.QBudgetUI=Object.freeze({version:UI_VERSION});
 const $=id=>document.getElementById(id),KEY='qbudget-mvp-1',LAYOUT_KEY='qbudget-layout-v1';
 $('appVersion').textContent='V'+QBudgetVersion.version;document.title='qbudget V'+QBudgetVersion.version+' — tableau de bord & éditeur';let model={rows:[],notes:{},references:{},rules:{},accounts:[],excludedAccounts:[],labelAssociations:[],tagCategories:QBudgetTags.defaults(),donutCategory:'',sunburstDepth:2,hierarchyView:'sunburst',excludeTransfersFromCharts:true,tagDefaultsVersion:QBudgetTags.defaultsVersion};let selected='';const selectedRowIds=new Set();let displayedEditableIds=[];let tableRowLimit=150;let editorApi=null;let chartSelection=null;let breakdownSnapshot=null;const currencyFormatter=new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}),decimalFormatter=new Intl.NumberFormat('fr-FR');const amount=n=>currencyFormatter.format(n);const numeric=v=>{const x=String(v??'').trim().replace(/\s/g,'').replace(',','.');return x===''?null:Number.isFinite(Number(x))?Number(x):null};const dateStr=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;const asDate=s=>new Date(s+'T12:00:00');const today=dateStr(new Date());$('asof').value=today;
@@ -90,7 +90,7 @@ function migrateLegacyAccountNames(){
    model.references[bank]=model.references[name];delete model.references[name];
   }
   for(const rule of Object.values(model.rules))if(rule.account===name)rule.account=bank;
-  model.accounts=model.accounts.map(a=>a===name?bank:a);model.excludedAccounts=model.excludedAccounts.map(a=>a===name?bank:a);
+  model.accounts=model.accounts.map(a=>a===name?bank:a);model.excludedAccounts=model.excludedAccounts.map(a=>a===name?bank:a);if(model.accountEntities&&Object.hasOwn(model.accountEntities,name)&&!Object.hasOwn(model.accountEntities,bank)){model.accountEntities={...model.accountEntities,[bank]:model.accountEntities[name]};delete model.accountEntities[name]}
  }
 }
 
@@ -100,6 +100,23 @@ function renderAccounts(){const list=accounts();$('account').replaceChildren(new
  const toggles=$('accountToggles');toggles.replaceChildren();const excluded=new Set(model.excludedAccounts);
  for(const name of list){const label=document.createElement('label');label.className='account-toggle'+(excluded.has(name)?' excluded':'');label.title='Activé : inclus dans le cumul global. Désactivé : visible séparément sur le graphique.';
   const input=document.createElement('input');input.type='checkbox';input.checked=!excluded.has(name);input.setAttribute('aria-label','Inclure '+name+' dans le cumul global');input.onchange=()=>{const set=new Set(model.excludedAccounts);if(input.checked)set.delete(name);else set.add(name);model.excludedAccounts=[...set].sort();save();render()};label.append(input,document.createTextNode(name));toggles.append(label)}
+ renderAccountEntities(list);
+}
+// 0.26.0 : Entité déduite du compte, tag de repli (voir docs/pilotage-sasu.md).
+function renderAccountEntities(list){
+ const host=$('accountEntities');host.replaceChildren();
+ const category=(model.tagCategories||[]).find(c=>c.name==='Entité'&&c.source!=='type');
+ if(!category||!category.tags.length){const p=document.createElement('p');p.className='mutednote';p.textContent='Aucune catégorie « Entité » dans le dictionnaire.';host.append(p);return}
+ if(!list.length){const p=document.createElement('p');p.className='mutednote';p.textContent='Aucun compte pour l’instant.';host.append(p);return}
+ const current=model.accountEntities||{};
+ for(const name of list){
+  const label=document.createElement('label');label.className='field account-entity';label.append(document.createTextNode(name));
+  const select=document.createElement('select');select.dataset.account=name;select.setAttribute('aria-label','Entité du compte '+name);
+  select.append(new Option('Aucune (tague à la main)',''),...category.tags.map(tag=>new Option(tag,tag)));
+  const value=current[name]||'';select.value=category.tags.find(tag=>tag.toLocaleLowerCase('fr')===value.toLocaleLowerCase('fr'))||'';
+  select.onchange=()=>{const next={...(model.accountEntities||{})};if(select.value)next[name]=select.value;else delete next[name];model.accountEntities=next;save();render()};
+  label.append(select);host.append(label);
+ }
 }
 function historicBalance(rows,on){return QBudgetEngine.totalBalance(model,on,selected)}
 function shiftDate(iso,frequency,k){return QBudgetEngine.shiftDate(iso,frequency,k)}

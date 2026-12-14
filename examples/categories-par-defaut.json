@@ -17,7 +17,10 @@
       "tags": [
         "qbudget",
         "microbudget",
-        "levelup"
+        "levelup",
+        "mission_ESN",
+        "implantation_locale",
+        "maintenance_infra"
       ],
       "source": "tags"
     },
@@ -49,8 +52,25 @@
         "urssaf",
         "pret",
         "frais_bancaires",
+        "facturation",
+        "remboursement_achat",
+        "CII",
         "IK",
-        "noteDeFrais"
+        "noteDeFrais",
+        "forfait_repas",
+        "CCA_apport",
+        "CCA_remboursement"
+      ],
+      "source": "tags"
+    },
+    {
+      "name": "Lieu",
+      "tags": [
+        "Paris",
+        "Lille",
+        "Béziers",
+        "Montpellier",
+        "Lodève"
       ],
       "source": "tags"
     },
@@ -59,12 +79,7 @@
       "tags": [
         "mission",
         "deplacement",
-        "contexte_loisirs",
-        "essentiel_quotidien",
-        "projets",
-        "Pro",
-        "quotidien",
-        "travail"
+        "quotidien"
       ],
       "source": "tags"
     },

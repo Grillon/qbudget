@@ -1,3 +1,11 @@
+# qbudget V0.26.0 — Vocabulaire perso / SASU
+
+- **Modèle de référence** [docs/pilotage-sasu.md](docs/pilotage-sasu.md) : situation à piloter, sortes de mouvements, catégories, frais, étapes 0.26.0 à 0.26.5.
+- **Dictionnaire 4, par fusion** (le passage 3 → 4 ne remplace plus le dictionnaire) : les tags de l’utilisateur sont conservés ; Poste reçoit facturation, remboursement_achat, CII, CCA_apport, CCA_remboursement, forfait_repas ; `facturation` quitte Traitement / État ; Projet reçoit mission_ESN, implantation_locale, maintenance_infra ; nouvelle catégorie **Lieu** (Paris, Lille, Béziers, Montpellier, Lodève) après Projet ; Contexte ne garde que mission, deplacement, quotidien (Pro, travail, projets, contexte_loisirs, essentiel_quotidien restent sur les opérations comme tags libres). Un tag déjà présent dans une autre catégorie n’est pas ajouté. Aucune opération n’est modifiée.
+- **Entité déduite du compte** (Réglages › Comptes › Entité de chaque compte, `accountEntities`, sauvegardé dans les annotations) : tag de repli appliqué seulement si l’opération n’a aucun tag de la catégorie (manuel ou par association), prévisions comprises. Il n’est pas traité comme une association : le retaggage peut poser une exception, « Sans tag » revient au compte. Vide par défaut.
+- **Retaggage** : une phrase d’aide sous chaque catégorie, différente pour une recette et une dépense ; « D’après le compte : … » quand l’Entité vient du compte.
+- Démo et fixtures au nouveau vocabulaire (Lieu illustré). Chiffres de référence identiques dans 25 situations ; 4 tests unitaires, 5 contrôles navigateur.
+
 # qbudget V0.25.3 — Tags devinés à confirmer
 
 - **Classer › Rapprochements › Tags devinés à confirmer** : les tags posés par une association de libellés et pas encore confirmés sont listés par association (motifs affichés), opération par opération.

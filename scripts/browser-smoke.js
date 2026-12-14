@@ -328,6 +328,7 @@ async function main(){
   const retagBefore=await evaluate(`return JSON.stringify({notes:model.notes,rows:model.rows,rules:model.rules,references:model.references});`);
   await click('editorRetag');
   check(await evaluate(`return $('editorRetagProgress').textContent.includes('sur 205')&&$('editorRetagFreeTags').textContent.includes('tag_libre_retag')&&$('editorDetail').querySelectorAll('fieldset').length===model.tagCategories.length;`),'retagage : tous les résultats au-delà de la pagination, catégories et tags libres visibles');
+  check(await evaluate(`const help=name=>$('editorDetail').querySelector('fieldset[data-category="'+name+'"] .retag-help')?.textContent||'';return help('Poste').startsWith('Qu’est-ce qui a été acheté')&&help('Entité').startsWith('Pour le compte de qui')&&help('Lieu').startsWith('Où a eu lieu la dépense')&&!!$('editorDetail').querySelector('fieldset[data-category="Lieu"]');`),'0.26.0 retagage : phrase d’aide de dépense sous chaque catégorie, catégorie Lieu présente');
   await evaluate(`const group=[...$('editorDetail').querySelectorAll('fieldset')].find(g=>g.dataset.category==='Poste');[...group.querySelectorAll('input')].find(i=>i.value==='restaurant').click();`);
   check(await evaluate(`return JSON.stringify({notes:model.notes,rows:model.rows,rules:model.rules,references:model.references})===${JSON.stringify(retagBefore)};`),'choisir un tag ne modifie rien avant Enregistrer');
   await click('editorClose');
@@ -370,6 +371,17 @@ async function main(){
   check(await evaluate(`return $('editorDetailBackdrop').hidden;`),'Échap ferme le parcours de retagage');
   check(await evaluate(`$('editorRetag').focus();$('editorRetag').click();await new Promise(r=>setTimeout(r,100));$('editorClose').click();const field=$('editorSearch'),before=field.value;field.focus();field.value=before+'x';field.dispatchEvent(new Event('input',{bubbles:true}));const kept=document.activeElement===field;field.value=before;field.dispatchEvent(new Event('input',{bubbles:true}));return kept&&document.activeElement===field;`),'après la fermeture du retagage, la recherche du journal garde le focus à chaque frappe');
   check(await evaluate(`return !!$('detectRecurrences')?.closest('#bankMatchesCard')&&!$('editorOpenRecurrences')&&!$('recurrenceBacklogCard')&&typeof QBudgetRecurrences.scan==='undefined'&&!!$('editorOpenTransfers')&&!!$('rules');`),'récurrences : détection à la demande dans Rapprochements (ancien backlog 0.20.x absent) ; règles manuelles et transferts disponibles');
+  // 0.26.0 : Entité déduite du compte, réglée dans Comptes, tag de repli persistant.
+  const entityRow=await evaluate(`const cat=model.tagCategories.find(c=>c.name==='Entité'),inCat=t=>cat.tags.some(x=>x.toLocaleLowerCase('fr')===t.toLocaleLowerCase('fr'));const row=model.rows.find(r=>!r.forecast&&r.bank&&r.amount>0)||model.rows.find(r=>!r.forecast&&r.bank);const n=model.notes[row.id]||{};model.notes[row.id]={...n,tags:(n.tags||[]).filter(t=>!inCat(t))};save();render();return {id:row.id,bank:row.bank};`);
+  await click('viewSettings');await click('settingsAccounts');
+  check(await evaluate(`const selects=[...$('accountEntities').querySelectorAll('select[data-account]')];return selects.length===QBudgetEngine.accountNames(model).length&&selects.every(s=>s.value==='')&&$('accountEntitiesCard').getBoundingClientRect().height>0;`),'0.26.0 Comptes : un choix d’Entité par compte, vide par défaut');
+  await evaluate(`const s=$('accountEntities').querySelector('select[data-account="'+CSS.escape(${JSON.stringify(entityRow.bank)})+'"]');s.value='SASU';s.dispatchEvent(new Event('change',{bubbles:true}));`);
+  check(await evaluate(`const row=model.rows.find(r=>r.id===${JSON.stringify(entityRow.id)});return model.accountEntities[${JSON.stringify(entityRow.bank)}]==='SASU'&&QBudgetEngine.tagsFor(model,row).includes('SASU')&&!(model.notes[row.id].tags||[]).includes('SASU');`),'0.26.0 Entité d’après le compte : appliquée sans modifier l’opération');
+  await send('browsingContext.reload',{context,wait:'complete'});await protect();
+  await click('viewSettings');await click('settingsAccounts');
+  check(await evaluate(`const s=$('accountEntities').querySelector('select[data-account="'+CSS.escape(${JSON.stringify(entityRow.bank)})+'"]');return s.value==='SASU'&&model.accountEntities[${JSON.stringify(entityRow.bank)}]==='SASU';`),'0.26.0 Entité d’après le compte : réglage conservé après rechargement');
+  await evaluate(`const s=$('accountEntities').querySelector('select[data-account="'+CSS.escape(${JSON.stringify(entityRow.bank)})+'"]');s.value='';s.dispatchEvent(new Event('change',{bubbles:true}));`);
+  check(await evaluate(`return !Object.keys(model.accountEntities||{}).length;`),'0.26.0 Entité d’après le compte : retirée en choisissant Aucune');
   await protect();await click('clearData');
   const retiredFixture=JSON.parse(fs.readFileSync(path.join(root,'tests/fixtures/recurrences_retired.json'),'utf8'));
   await upload(retiredFixture.csv,16);

@@ -15,7 +15,7 @@
       "tags": [
         "Perso",
         "logement",
-        "essentiel_quotidien",
+        "quotidien",
         "finalite_quotidien",
         "fixe"
       ],
@@ -36,7 +36,6 @@
       "tags": [
         "Perso",
         "revenu",
-        "travail",
         "activité professionnelle",
         "fixe"
       ],
@@ -77,7 +76,7 @@
       "tags": [
         "Perso",
         "telecom",
-        "essentiel_quotidien",
+        "quotidien",
         "finalite_quotidien",
         "fixe"
       ],
@@ -98,7 +97,7 @@
       "tags": [
         "Perso",
         "loisirs",
-        "contexte_loisirs",
+        "quotidien",
         "finalite_loisirs",
         "variable"
       ],
@@ -118,7 +117,7 @@
       "tags": [
         "Perso",
         "streaming",
-        "contexte_loisirs",
+        "quotidien",
         "finalite_loisirs",
         "fixe"
       ],
@@ -149,7 +148,7 @@
       "tags": [
         "Perso",
         "energie",
-        "essentiel_quotidien",
+        "quotidien",
         "finalite_quotidien",
         "fixe"
       ],
@@ -170,7 +169,7 @@
       "tags": [
         "Perso",
         "loisirs",
-        "contexte_loisirs",
+        "quotidien",
         "finalite_loisirs",
         "variable"
       ],
@@ -180,7 +179,7 @@
       "tags": [
         "Perso",
         "eau",
-        "essentiel_quotidien",
+        "quotidien",
         "finalite_quotidien",
         "fixe"
       ],
@@ -221,7 +220,7 @@
       "tags": [
         "Perso",
         "copro",
-        "essentiel_quotidien",
+        "quotidien",
         "finalite_quotidien",
         "fixe"
       ],
@@ -242,7 +241,7 @@
       "tags": [
         "Perso",
         "telecom",
-        "essentiel_quotidien",
+        "quotidien",
         "finalite_quotidien",
         "fixe"
       ],
@@ -263,7 +262,7 @@
       "tags": [
         "Perso",
         "assurance",
-        "essentiel_quotidien",
+        "quotidien",
         "finalite_quotidien",
         "fixe"
       ],
@@ -304,7 +303,7 @@
       "tags": [
         "Perso",
         "sport",
-        "contexte_loisirs",
+        "quotidien",
         "finalite_loisirs",
         "fixe"
       ],
@@ -315,7 +314,7 @@
       "tags": [
         "Perso",
         "sante",
-        "essentiel_quotidien",
+        "quotidien",
         "finalite_quotidien",
         "variable"
       ],
@@ -325,7 +324,7 @@
       "tags": [
         "Perso",
         "assurance",
-        "essentiel_quotidien",
+        "quotidien",
         "finalite_quotidien",
         "fixe"
       ],
@@ -426,7 +425,7 @@
       "tags": [
         "Perso",
         "loisirs",
-        "contexte_loisirs",
+        "quotidien",
         "finalite_loisirs",
         "variable"
       ],
@@ -466,7 +465,7 @@
       "tags": [
         "Perso",
         "sante",
-        "essentiel_quotidien",
+        "quotidien",
         "finalite_quotidien",
         "variable"
       ],
@@ -517,6 +516,7 @@
         "Micro",
         "microbudget",
         "transport",
+        "Paris",
         "mission",
         "activité professionnelle",
         "payéPerso",
@@ -528,7 +528,7 @@
       "tags": [
         "Perso",
         "logement",
-        "essentiel_quotidien",
+        "quotidien",
         "finalite_quotidien",
         "fixe"
       ],
@@ -569,7 +569,6 @@
       "tags": [
         "Perso",
         "revenu",
-        "travail",
         "activité professionnelle",
         "fixe"
       ],
@@ -600,7 +599,7 @@
       "tags": [
         "Perso",
         "telecom",
-        "essentiel_quotidien",
+        "quotidien",
         "finalite_quotidien",
         "fixe"
       ],
@@ -611,7 +610,7 @@
       "tags": [
         "Perso",
         "sante",
-        "essentiel_quotidien",
+        "quotidien",
         "finalite_quotidien",
         "variable"
       ],
@@ -641,7 +640,7 @@
       "tags": [
         "Perso",
         "loisirs",
-        "contexte_loisirs",
+        "quotidien",
         "finalite_loisirs",
         "variable"
       ],
@@ -661,7 +660,7 @@
       "tags": [
         "Perso",
         "streaming",
-        "contexte_loisirs",
+        "quotidien",
         "finalite_loisirs",
         "fixe"
       ],
@@ -682,7 +681,7 @@
       "tags": [
         "Perso",
         "energie",
-        "essentiel_quotidien",
+        "quotidien",
         "finalite_quotidien",
         "fixe"
       ],
@@ -693,7 +692,7 @@
       "tags": [
         "Perso",
         "sante",
-        "essentiel_quotidien",
+        "quotidien",
         "finalite_quotidien",
         "variable"
       ],
@@ -723,7 +722,7 @@
       "tags": [
         "Perso",
         "eau",
-        "essentiel_quotidien",
+        "quotidien",
         "finalite_quotidien",
         "fixe"
       ],
@@ -734,7 +733,7 @@
       "tags": [
         "Perso",
         "impots",
-        "essentiel_quotidien",
+        "quotidien",
         "finalite_quotidien",
         "fixe"
       ],
@@ -755,7 +754,7 @@
       "tags": [
         "Perso",
         "telecom",
-        "essentiel_quotidien",
+        "quotidien",
         "finalite_quotidien",
         "fixe"
       ],
@@ -766,7 +765,7 @@
       "tags": [
         "Perso",
         "assurance",
-        "essentiel_quotidien",
+        "quotidien",
         "finalite_quotidien",
         "fixe"
       ],
@@ -817,7 +816,7 @@
       "tags": [
         "Perso",
         "sport",
-        "contexte_loisirs",
+        "quotidien",
         "finalite_loisirs",
         "fixe"
       ],
@@ -839,6 +838,7 @@
         "SASU",
         "levelup",
         "transport",
+        "Lille",
         "mission",
         "activité professionnelle",
         "payéPerso",
@@ -850,7 +850,7 @@
       "tags": [
         "Perso",
         "sante",
-        "essentiel_quotidien",
+        "quotidien",
         "finalite_quotidien",
         "variable",
         "remboursement"
@@ -901,7 +901,7 @@
       "tags": [
         "Perso",
         "cadeaux",
-        "contexte_loisirs",
+        "quotidien",
         "finalite_loisirs",
         "variable"
       ],
@@ -931,7 +931,7 @@
       "tags": [
         "Perso",
         "loisirs",
-        "contexte_loisirs",
+        "quotidien",
         "finalite_loisirs",
         "variable"
       ],
@@ -952,6 +952,7 @@
         "Perso",
         "essence",
         "qbudget",
+        "Montpellier",
         "mission",
         "activité professionnelle",
         "variable",
@@ -964,6 +965,7 @@
         "Perso",
         "peage",
         "qbudget",
+        "Montpellier",
         "mission",
         "activité professionnelle",
         "variable",
@@ -976,6 +978,7 @@
         "Perso",
         "restaurant",
         "qbudget",
+        "Lodève",
         "mission",
         "activité professionnelle",
         "variable",

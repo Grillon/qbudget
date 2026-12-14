@@ -6,8 +6,8 @@
  root.QBudgetAnnotations=api;
 })(typeof globalThis!=='undefined'?globalThis:this,function(root){
  'use strict';
- const version='0.25.3';
- const fields=['transferBacklog','recurrenceBacklog','recurrenceIgnored','labelAssociations','bankIdentities','pendingClassifications','version','notes','references','rules','accounts','excludedAccounts','tagCategories','donutCategory','sunburstDepth','hierarchyView','hierarchyDimensions','excludeTransfersFromCharts','tagDefaultsVersion','manualRows','importLog','importReviews','importIgnored'];
+ const version='0.26.0';
+ const fields=['transferBacklog','recurrenceBacklog','recurrenceIgnored','accountEntities','labelAssociations','bankIdentities','pendingClassifications','version','notes','references','rules','accounts','excludedAccounts','tagCategories','donutCategory','sunburstDepth','hierarchyView','hierarchyDimensions','excludeTransfersFromCharts','tagDefaultsVersion','manualRows','importLog','importReviews','importIgnored'];
  const plain=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
  const bankId=/^[a-f0-9]{64}-\d{4,}$/;
  const classificationKey=entry=>JSON.stringify([entry.kind,entry.id,entry.reference||'']);
@@ -18,6 +18,8 @@
   if(model.pendingClassifications?.length)obj.pendingClassifications=model.pendingClassifications;
   // 0.23.1 : historique des imports, doublons à examiner et opérations écartées voyagent avec le budget.
   for(const k of ['importLog','importReviews','importIgnored','recurrenceIgnored'])if(model[k]?.length)obj[k]=model[k];
+  // 0.26.0 : Entité déduite du compte.
+  if(model.accountEntities&&Object.keys(model.accountEntities).length)obj.accountEntities=model.accountEntities;
   return JSON.parse(JSON.stringify(obj));
  }
  function validateInput(input){
@@ -58,6 +60,7 @@
    imported[k]=JSON.parse(JSON.stringify(value));
   }
   imported.recurrenceIgnored=recurrences.validateIgnored(o.recurrenceIgnored??model.recurrenceIgnored??[]);
+  imported.accountEntities=engine.validateAccountEntities(o.accountEntities??model.accountEntities??{});
   return reconcileClassification(engine.reimportBankRows(tagsApi.normalizePersonalTag(tagsApi.upgradeCategories(imported)),imported.rows,resolve));
  }
  function exportJson(model){return JSON.stringify(exportObject(model),null,2)}
@@ -98,7 +101,7 @@
    records.set(classificationKey(entry),entry);
   }
   for(const entry of model.pendingClassifications||[])records.set(classificationKey(entry),entry);
-  return JSON.stringify({format:'qbudget-classification',schemaVersion:1,tagCategories:model.tagCategories||[],labelAssociations:model.labelAssociations||[],entries:[...records.values()]},null,2);
+  return JSON.stringify({format:'qbudget-classification',schemaVersion:1,tagDefaultsVersion:Number(model.tagDefaultsVersion)||3,tagCategories:model.tagCategories||[],labelAssociations:model.labelAssociations||[],entries:[...records.values()]},null,2);
  }
  function classificationTargets(model){
   const rows=new Map((model.rows||[]).filter(row=>!row.forecast).map(row=>[row.id,row])),groups=new Map();
@@ -147,7 +150,10 @@
   if(input?.format!=='qbudget-classification'||input.schemaVersion!==1)throw Error('Fichier de classement qbudget incompatible. Utilise un fichier créé avec « Exporter le classement ».');
   const categories=tagsApi.validate(input.tagCategories);
   const associations=getEngine().validateLabelAssociations(input.labelAssociations);
-  const {tagCategories,labelAssociations}=tagsApi.normalizePersonalTag({tagCategories:categories,labelAssociations:associations});
+  // 0.26.0 : un fichier sans version du dictionnaire date d’avant la 0.26.0 (dictionnaire 3) et passe par la fusion.
+  const fileVersion=Number.isInteger(input.tagDefaultsVersion)?input.tagDefaultsVersion:3;
+  const upgraded=tagsApi.upgradeCategories({tagCategories:categories,tagDefaultsVersion:fileVersion}).tagCategories;
+  const {tagCategories,labelAssociations}=tagsApi.normalizePersonalTag({tagCategories:upgraded,labelAssociations:associations});
   const pendingClassifications=validateClassifications(input.entries);
   const updated=reconcileClassification({...model,tagCategories,labelAssociations,pendingClassifications,tagDefaultsVersion:tagsApi.defaultsVersion});
   return {model:updated,matched:pendingClassifications.length-updated.pendingClassifications.length};
