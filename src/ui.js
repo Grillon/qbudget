@@ -1,6 +1,6 @@
 // Interface navigateur, comportement et disposition.
 'use strict';
-const UI_VERSION='0.26.1';
+const UI_VERSION='0.26.2';
 globalThis.QBudgetUI=Object.freeze({version:UI_VERSION});
 const $=id=>document.getElementById(id),KEY='qbudget-mvp-1',LAYOUT_KEY='qbudget-layout-v1';
 $('appVersion').textContent='V'+QBudgetVersion.version;document.title='qbudget V'+QBudgetVersion.version+' — tableau de bord & éditeur';let model={rows:[],notes:{},references:{},rules:{},accounts:[],excludedAccounts:[],labelAssociations:[],tagCategories:QBudgetTags.defaults(),donutCategory:'',sunburstDepth:2,hierarchyView:'sunburst',excludeTransfersFromCharts:true,tagDefaultsVersion:QBudgetTags.defaultsVersion};let selected='';const selectedRowIds=new Set();let displayedEditableIds=[];let tableRowLimit=150;let editorApi=null;let chartSelection=null;let breakdownSnapshot=null;const currencyFormatter=new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}),decimalFormatter=new Intl.NumberFormat('fr-FR');const amount=n=>currencyFormatter.format(n);const numeric=v=>{const x=String(v??'').trim().replace(/\s/g,'').replace(',','.');return x===''?null:Number.isFinite(Number(x))?Number(x):null};const dateStr=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;const asDate=s=>new Date(s+'T12:00:00');const today=dateStr(new Date());$('asof').value=today;
@@ -174,6 +174,52 @@ function addRuleFromForm(){
  for(const field of ['newRuleDesc','newRuleAmount','newRuleAnchor','newRuleEnd'])$(field).value='';
  save();render();return true;
 }
+// 0.26.2 : mission au TJM, factures et TVA prévues (calcul dans le moteur).
+const monthNames=new Intl.DateTimeFormat('fr-FR',{month:'long',year:'numeric'});
+const monthLabel=key=>monthNames.format(new Date(key+'-15T12:00:00'));
+const toMonthKey=text=>{const m=String(text||'').trim().match(/^(\d{1,2})\s*\/\s*(\d{4})$/);if(!m)return '';const mo=Number(m[1]);return mo>=1&&mo<=12?`${m[2]}-${String(mo).padStart(2,'0')}`:null};
+const fromMonthKey=key=>key?key.slice(5)+'/'+key.slice(0,4):'';
+function renderMission(){
+ const m=model.mission,accounts=QBudgetEngine.accountNames(model),sel=$('missionAccount'),prev=sel.value;
+ sel.replaceChildren(...accounts.map(a=>new Option(a,a)));
+ if(m){
+  $('missionLabel').value=m.label;sel.value=m.account;$('missionTjm').value=m.tjm;$('missionVatRate').value=m.vatRate;$('missionInvoiceDay').value=m.invoiceDay;
+  $('missionPaymentDays').value=m.paymentDays;$('missionCovers').value=m.covers;$('missionStart').value=fromMonthKey(m.start);$('missionEnd').value=fromMonthKey(m.end);
+  $('missionDefaultDays').value=m.defaultDays==='ouvres'?'':m.defaultDays;$('missionVatFrequency').value=m.vatFrequency;$('missionVatDay').value=m.vatDay;
+ }else{
+  const entity=model.accountEntities||{},sasu=accounts.find(a=>String(entity[a]||'').toLocaleLowerCase('fr')==='sasu');
+  sel.value=accounts.includes(prev)?prev:(sasu||accounts.find(a=>/qonto/i.test(a))||accounts[0]||'');
+ }
+ $('deleteMission').hidden=!m;
+ const body=$('missionSchedule');body.replaceChildren();
+ if(!m){$('missionStatus').textContent=$('missionStatus').dataset.keep?$('missionStatus').textContent:'Aucune mission : renseigne le TJM et le premier mois travaillé.';delete $('missionStatus').dataset.keep;return}
+ const at=$('asof').value||today,first=QBudgetEngine.addMonths(at,-3).slice(0,7);
+ const schedule=QBudgetEngine.missionSchedule(model,QBudgetEngine.addMonths(at,12).slice(0,7)).filter(i=>i.month>=first);
+ for(const inv of schedule.slice(0,18)){
+  const tr=document.createElement('tr');tr.dataset.month=inv.month;
+  const cell=(text,cls)=>{const td=document.createElement('td');td.textContent=text;if(cls)td.className=cls;tr.append(td);return td};
+  cell(monthLabel(inv.month));
+  const daysCell=cell(''),input=document.createElement('input');input.type='number';input.min='0';input.max='31';input.step='0.5';input.value=inv.days;
+  input.setAttribute('aria-label','Jours facturés en '+monthLabel(inv.month));
+  if(Object.hasOwn(m.days,inv.month))input.classList.add('is-custom');
+  input.onchange=()=>{const days={...m.days},raw=input.value.trim();if(raw==='')delete days[inv.month];else days[inv.month]=Number(raw);try{model.mission=QBudgetEngine.validateMission({...m,days});save();render()}catch(error){$('missionStatus').textContent=error.message}};
+  daysCell.append(input);
+  cell(tableDate(inv.invoiceDate));cell(tableDate(inv.paymentDate));cell(amount(inv.ht),'right');cell(amount(inv.vat),'right');cell(amount(inv.ttc),'right');
+  body.append(tr);
+ }
+ $('missionStatus').textContent=`${m.label} · ${amount(m.tjm)} HT par jour · ${m.defaultDays==='ouvres'?'jours ouvrés, fériés retirés':m.defaultDays+' j par mois'} · ${m.end?'jusqu’à '+monthLabel(m.end):'sans fin'}. Un nombre de jours modifié (congés) est mis en évidence ; vide = valeur par défaut.`;
+}
+$('saveMission').onclick=()=>{
+ const start=toMonthKey($('missionStart').value),end=toMonthKey($('missionEnd').value);
+ if(!start){$('missionStatus').textContent='Premier mois travaillé attendu au format MM/AAAA.';return}
+ if(end===null){$('missionStatus').textContent='Dernier mois travaillé attendu au format MM/AAAA, ou vide.';return}
+ const raw=$('missionDefaultDays').value.trim();
+ try{
+  model.mission=QBudgetEngine.validateMission({label:$('missionLabel').value,account:$('missionAccount').value,tjm:$('missionTjm').value,vatRate:$('missionVatRate').value,invoiceDay:$('missionInvoiceDay').value,paymentDays:$('missionPaymentDays').value,covers:$('missionCovers').value,start,end,defaultDays:raw===''?'ouvres':raw,vatFrequency:$('missionVatFrequency').value,vatDay:$('missionVatDay').value,days:model.mission?.days||{}});
+  save();render();
+ }catch(error){$('missionStatus').textContent='Mission non enregistrée : '+error.message}
+};
+$('deleteMission').onclick=()=>{if(!confirm('Supprimer la mission ? Ses factures et sa TVA prévues disparaissent des prévisions ; aucune opération n’est modifiée.'))return;delete model.mission;$('missionStatus').textContent='Mission supprimée.';$('missionStatus').dataset.keep='1';save();render()};
 function renderRules(){renderRuleForm();const tbody=$('rules');tbody.replaceChildren();for(const r of Object.values(model.rules).filter(r=>!selected||r.account===selected)){const tr=document.createElement('tr');const cell=t=>{const td=document.createElement('td');td.textContent=t;tr.append(td);return td};cell(r.account);cell(r.desc);cell(r.amountMode==='moyenne3'?amount(QBudgetEngine.ruleAmount(model,r.id,$('asof').value))+' · moyenne des 3 dernières':amount(r.amount));const f=document.createElement('select');for(const name of ['quotidien','hebdomadaire','mensuel','trimestriel','semestriel','annuel'])f.add(new Option(name,name));f.value=r.frequency;f.onchange=()=>{r.frequency=f.value;save()};let td=cell('');td.append(f);const anchor=document.createElement('input');anchor.type='date';anchor.value=r.anchor;anchor.onchange=()=>{if(anchor.value){r.anchor=anchor.value;save()}};td=cell('');td.append(anchor);const fin=document.createElement('input');fin.type='date';fin.value=r.end||'';fin.onchange=()=>{r.end=fin.value;save()};td=cell('');td.append(fin);const del=document.createElement('button');del.className='warn';del.textContent='Supprimer';del.onclick=()=>{if(!confirm('Supprimer cette récurrence (les opérations restent conservées) ?'))return;delete model.rules[r.id];for(const n of Object.values(model.notes))if(n.ruleId===r.id){delete n.ruleId;n.type='ponctuel'}save();render()};td=cell('');td.append(del);tbody.append(tr)}}
 // L’horizon du tableau de bord finit toujours à la fin du mois cible.
 function addMonths(iso,n){const target=new Date(QBudgetEngine.addMonths(iso,n)+'T12:00:00Z');target.setUTCMonth(target.getUTCMonth()+1,0);return target.toISOString().slice(0,10)}
@@ -540,12 +586,13 @@ function renderHierarchyControls(){
  }
 }
 function renderCategoryTabs(categories){
- const host=$('tagCategoryOrder');host.replaceChildren();
+ // Un rendu différé (recherche, redimensionnement) ne doit pas faire perdre le focus clavier à l'onglet actif.
+ const host=$('tagCategoryOrder'),focusedName=host.contains(document.activeElement)?document.activeElement.dataset.category:null;host.replaceChildren();
  let draggedIndex=null;
  const clearIndicators=()=>{for(const node of host.querySelectorAll('.category-tab'))node.classList.remove('dragging','drop-before','drop-after')};
  for(let i=0;i<categories.length;i++){
   const tab=document.createElement('button');tab.type='button';tab.className='category-tab';tab.draggable=true;
-  tab.textContent='⠿ '+categories[i].name;
+  tab.textContent='⠿ '+categories[i].name;tab.dataset.category=categories[i].name;
   tab.title='Glisser pour déplacer cette catégorie ; Alt + flèche gauche/droite au clavier';
   tab.setAttribute('aria-label',categories[i].name+' : réorganiser (glisser ou Alt + flèches)');
   tab.addEventListener('dragstart',event=>{
@@ -577,6 +624,7 @@ function renderCategoryTabs(categories){
    host.children[destination]?.focus();
   });
   host.append(tab);
+  if(focusedName!==null&&categories[i].name===focusedName)tab.focus({preventScroll:true});
  }
 }
 // Le vocabulaire est configurable sans transformer les tags enregistrés.
@@ -959,7 +1007,7 @@ function render(){
   else if(activeView==='analysis'){
    renderAnalysisTagFilter();
    renderVisuals();renderRows();
-  }else if(activeView==='settings'&&settingsPage==='rules')renderRules();
+  }else if(activeView==='settings'&&settingsPage==='rules'){renderMission();renderRules()}
  }
  renderImportHistory();
  $('importStatus').textContent=`${model.rows.length} opérations chargées · ${accounts().length} compte(s) · ${$('storageWarning').hidden?'stockage local au navigateur':'modifications en mémoire'}`;

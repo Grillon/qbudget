@@ -246,6 +246,7 @@ async function main(){
   check(await evaluate(`return $('search').value==='restaurant'&&model.hierarchyDimensions.join('|')==='Entité|Poste'&&$('sunburstDepth').value==='2'&&$('perspective-activities').getAttribute('aria-pressed')==='true';`),'perspective : ordre et profondeur appliqués, filtre préservé');
   await input('search','');
   await evaluate(`const tabs=$('tagCategoryOrder');tabs.firstElementChild.focus();tabs.firstElementChild.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',altKey:true,bubbles:true}));`);
+  await new Promise(resolve=>setTimeout(resolve,250)); // 0.26.2 : le rendu différé de la recherche (220 ms) garde le focus
   check(await evaluate(`return model.hierarchyDimensions.join('|')==='Poste|Entité'&&document.activeElement===$('tagCategoryOrder').children[1]&&$('perspective-activities').getAttribute('aria-pressed')==='false';`),'Alt + flèche réordonne après une perspective et conserve le focus');
   await input('sunburstDepth','1');
   check(await evaluate(`return chartSnapshots.get('sunburstChart').dimensions.join('|')==='Poste';`),'profondeur libre après une perspective, y compris un seul niveau');
@@ -385,6 +386,20 @@ async function main(){
   check(await evaluate(`const s=$('accountEntities').querySelector('select[data-account="'+CSS.escape(${JSON.stringify(entityRow.bank)})+'"]');return s.value==='SASU'&&model.accountEntities[${JSON.stringify(entityRow.bank)}]==='SASU';`),'0.26.0 Entité d’après le compte : réglage conservé après rechargement');
   await evaluate(`const s=$('accountEntities').querySelector('select[data-account="'+CSS.escape(${JSON.stringify(entityRow.bank)})+'"]');s.value='';s.dispatchEvent(new Event('change',{bubbles:true}));`);
   check(await evaluate(`return !Object.keys(model.accountEntities||{}).length;`),'0.26.0 Entité d’après le compte : retirée en choisissant Aucune');
+  // 0.26.2 : mission au TJM (Réglages › Récurrences), factures et TVA dans les prévisions.
+  await click('viewSettings');await click('settingsRules');
+  check(await evaluate(`return $('missionCard').getBoundingClientRect().height>0&&!$('missionSchedule').children.length&&$('deleteMission').hidden;`),'0.26.2 mission : carte visible, aucune mission par défaut');
+  await evaluate(`$('missionAccount').value=$('missionAccount').options[0].value;$('missionTjm').value='500';$('missionStart').value='09/2026';$('missionEnd').value='03/2027';$('missionDefaultDays').value='';`);
+  await click('saveMission');
+  check(await evaluate(`const m=model.mission,rows=[...$('missionSchedule').querySelectorAll('tr')],first=rows.find(r=>r.dataset.month==='2026-09');return m&&m.start==='2026-09'&&m.end==='2027-03'&&m.defaultDays==='ouvres'&&first&&first.children[2].textContent==='20/10/2026'&&first.children[3].textContent==='31/12/2026'&&first.children[1].querySelector('input').value==='22'&&/jours ouvrés/.test($('missionStatus').textContent);`),'0.26.2 mission : calendrier 20 du mois suivant, 45 jours fin de mois, jours ouvrés');
+  await evaluate(`const input=$('missionSchedule').querySelector('tr[data-month="2026-12"] input');input.value='10';input.dispatchEvent(new Event('change',{bubbles:true}));`);
+  check(await evaluate(`const tr=$('missionSchedule').querySelector('tr[data-month="2026-12"]');return model.mission.days['2026-12']===10&&tr.querySelector('input').classList.contains('is-custom')&&tr.children[6].textContent===amount(6000);`),'0.26.2 mission : jours corrigés (congés) mis en évidence, montant recalculé');
+  check(await evaluate(`const f=QBudgetEngine.forecast(model,$('asof').value,'2027-03-31',model.mission.account);return f.events.some(e=>e.mission==='facture'&&e.amount===13200)&&f.events.some(e=>e.mission==='tva'&&e.amount<0);`),'0.26.2 mission : factures TTC et TVA dans la prévision du compte');
+  await send('browsingContext.reload',{context,wait:'complete'});await protect();
+  await click('viewSettings');await click('settingsRules');
+  check(await evaluate(`return model.mission?.days?.['2026-12']===10&&$('missionStart').value==='09/2026'&&$('missionSchedule').children.length>0;`),'0.26.2 mission : conservée après rechargement');
+  await evaluate(`window.confirm=()=>true;`);await click('deleteMission');
+  check(await evaluate(`return !model.mission&&!$('missionSchedule').children.length&&/supprimée/.test($('missionStatus').textContent);`),'0.26.2 mission : suppression sans toucher aux opérations');
   await protect();await click('clearData');
   const retiredFixture=JSON.parse(fs.readFileSync(path.join(root,'tests/fixtures/recurrences_retired.json'),'utf8'));
   await upload(retiredFixture.csv,16);

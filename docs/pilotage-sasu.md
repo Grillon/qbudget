@@ -9,7 +9,7 @@ Modèle de référence validé en décembre 2026, avant la série 0.26. Chaque �
 - Le dirigeant n'est pas rémunéré. Jusqu'à la fin de l'exercice (décembre 2027), son côté perso vit du remboursement du CCA, des notes de frais et des IK.
 - **Le risque à surveiller** : que la SASU ait de la trésorerie et lui non, ce qui l'obligerait à se verser un salaire non prévu.
 - **Les recettes externes** :
-  - des factures au TJM, via une ESN, pour un client final à Paris et à Lille. Facture émise à la mi-mois, payée à 45 jours fin de mois, soit fin M+2. Sûr jusqu'en mars 2027, probable jusqu'en septembre ;
+  - des factures au TJM, via une ESN, pour un client final à Paris et à Lille. Facture émise le 20 de chaque mois, payée à 45 jours fin de mois : date + 45 jours, puis fin du mois atteint (20 décembre → 3 février → payée le 28 février). Sûr jusqu'en mars 2027, probable jusqu'en septembre ;
   - des remboursements ponctuels (train, matériel) ;
   - plus tard, le CII.
 - **Trois activités**, qui donnent les trois Projets :
@@ -65,9 +65,9 @@ Les règles fiscales (grand déplacement, forfaits, plafonds) sont à valider av
 |---|---|
 | 0.26.0 (livrée) | Vocabulaire : Entité d'après le compte, Postes, Projets, Lieu, Contexte nettoyé, phrases d'aide au retaggage |
 | 0.26.1 (livrée) | Trésoreries Perso / SASU séparées **par compte** (Entité de chaque compte), avec le point bas de chacune. Un groupe par compte et non par tag : la trésorerie suit l’argent réel. |
-| 0.26.2 | Mission : TJM, jours par mois, congés, paiement fin M+2, TVA mise de côté |
+| 0.26.2 (livrée) | Mission au TJM (Réglages › Récurrences) : facture le 20, 45 jours fin de mois, jours ouvrés moins les fériés français par défaut (corrigeables par mois pour les congés), TVA 20 % collectée à l'encaissement et reversée chaque mois ou trimestre. Mois couvert par la facture réglable (précédent par défaut). |
 | 0.26.3 | CCA : chiffre de départ (macro CCA du comptable), petites dépenses à retrouver, remboursements prévus en une saisie, alerte « CCA épuisé » |
 | 0.26.4 | Trajets et IK, notes de frais dues, forfait repas contre repas payés |
 | 0.26.5 | Trois scénarios : sûr (mars), probable (septembre, 2 à 3 semaines de congés), optimiste (décembre, 2 mois de congés) ; le loyer de Paris suit la mission |
 
-Questions encore ouvertes : le moyen de paiement du train, le traitement des repas, le préavis du bail de Paris, le régime de TVA 2027, et la date et le contenu du macro CCA.
+Questions encore ouvertes : le moyen de paiement du train, le traitement des repas, le préavis du bail de Paris, le rythme de versement de la TVA en 2027 (mensuel par défaut), le mois couvert par la facture (précédent par défaut), et la date et le contenu du macro CCA.

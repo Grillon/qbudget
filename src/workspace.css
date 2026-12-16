@@ -1024,3 +1024,8 @@ details.help > p {
 .treasury dd{margin:0;text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
 .treasury dd small{display:block;font-weight:400;color:var(--workspace-muted,#627083);font-size:11px}
 .treasury dd.is-negative{color:#a2253b}
+/* 0.26.2 : mission au TJM */
+.mission-form .field{flex:1 1 150px}
+.mission-schedule{max-height:420px;margin-top:10px}
+.mission-schedule input{width:72px}
+.mission-schedule input.is-custom{border-color:#d69b42;background:#fff6e8}

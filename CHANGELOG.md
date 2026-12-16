@@ -1,3 +1,10 @@
+# qbudget V0.26.2 — Mission au TJM et TVA
+
+- **Réglages › Récurrences › Mission au TJM** : libellé, compte encaissé, TJM HT, TVA (20 %), jour d’émission (20), délai « N jours fin de mois » (45 : date + 45 jours, puis fin du mois atteint), mois couvert (précédent par défaut, ou en cours), premier et dernier mois travaillés (MM/AAAA, dernier vide = sans fin), jours par mois (vide = **jours ouvrés moins les 11 fériés français**, Pâques calculée), versement de la TVA chaque mois ou trimestre et son jour. Calendrier des factures (mois, jours, émise, payée, HT, TVA, TTC) avec jours corrigeables mois par mois (congés), mis en évidence.
+- Les factures TTC et la TVA à reverser entrent dans les prévisions : trésoreries, point bas, échéances, courbe, journal (prévisions taguées facturation / mission_ESN ou impots) et audit (`origine: mission`). La TVA est collectée à l’encaissement. Une facture déjà encaissée (opération réelle du compte, même montant à 1 € près, chaque virement ne soldant qu’une facture) n’est plus prévue ; sa TVA reste due. Mission sauvegardée dans les annotations (`mission`) et validée à l’import.
+- Correctif : un rendu différé (recherche) ne fait plus perdre le focus clavier à l’onglet de dimension en cours de réordonnancement.
+- Moteur 0.26.2 (`validateMission`, `missionSchedule`, `missionEvents`, `workingDays`). Chiffres de référence identiques dans 25 situations ; 9 tests unitaires, 6 contrôles navigateur.
+
 # qbudget V0.26.1 — Trésoreries Perso / SASU
 
 - **Pilotage › Trésoreries par Entité** : une trésorerie par Entité de compte (Réglages › Comptes) — solde à la date bancaire, fin de période, **point bas** et sa date, sur la période du Pilotage. Les comptes sans Entité forment « Sans entité ». Sans réglage, la carte invite à associer une Entité aux comptes.
