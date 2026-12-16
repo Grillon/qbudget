@@ -493,6 +493,24 @@ function forecast(model,at,until,account='',overrides={}){
  let running=balance;const timeline=events.map(e=>({...e,balance:running===null?null:(running=Math.round((running+e.amount)*100)/100)}));
  return {account:account||'all',at,until,opening:balance,closing:running,minimum:running===null?null:timeline.reduce((lowest,event)=>Math.min(lowest,event.balance),balance),events:timeline,...(diagnostics.length?{diagnostics}:{})};
 }
+// 0.26.1 : une trésorerie par Entité de compte (model.accountEntities). Elle suit l'argent réel :
+// chaque compte appartient à un seul groupe, quel que soit le tag Entité de ses opérations.
+// Les comptes sans Entité forment le groupe '' (affiché « Sans entité ») dès qu'un compte en a une.
+function treasuries(model,at,until){
+ const map=model.accountEntities;
+ if(!map||typeof map!=='object'||!Object.keys(map).length)return [];
+ const categories=tagCategories(model).filter(c=>c.source!=='type'),cash=cashAccountNames(model),groups=new Map();
+ const canonical=tag=>{const wanted=fold(tag||'');if(!wanted)return '';for(const c of categories){const found=(c.tags||[]).find(t=>fold(t)===wanted);if(found)return found}return ''};
+ for(const bank of cash){const key=Object.hasOwn(map,bank)?canonical(map[bank]):'';if(!groups.has(key))groups.set(key,[]);groups.get(key).push(bank)}
+ if(!groups.size||(groups.size===1&&groups.has('')))return [];
+ const order=categories.flatMap(c=>c.tags||[]).map(fold),rank=key=>key===''?Infinity:order.indexOf(fold(key));
+ return [...groups.entries()].sort((a,b)=>rank(a[0])-rank(b[0])).map(([entity,accounts])=>{
+  const scoped={...model,excludedAccounts:cash.filter(bank=>!accounts.includes(bank))};
+  const f=forecast(scoped,at,until,'');
+  const minimumDate=f.minimum===null?null:f.minimum===f.opening?at:f.events.find(e=>e.balance===f.minimum)?.date||at;
+  return {entity,accounts:[...accounts],opening:f.opening,closing:f.closing,minimum:f.minimum,minimumDate,events:f.events,...(f.diagnostics?{diagnostics:f.diagnostics}:{})};
+ });
+}
 // CSV d'audit deterministe : les ecritures bancaires sont conservees, jamais dedupliquees.
 const AUDIT_HEADERS=['date','compte','libelle','montant','devise','origine','identifiant','recurrence_id'];
 function auditOperations(model,{scope='all',at,until,account='',overrides={}}={}){
@@ -567,5 +585,5 @@ function check(model){const errors=[],warnings=[];
  if(orphanCount)warnings.push(orphanCount+' annotation(s) sans opération chargée : conservées, rattachement possible dans l’éditeur');
  return {ok:errors.length===0,errors,warnings};
 }
-return {version:'0.26.0',accountEntityFor,validateAccountEntities,averagedRuleAmounts,ruleAmount,validDate,addMonths,createReadContext,currencyDiagnostics,compileSearch,readCsv,mergeAnnotations,reimportBankRows,mergeBankRows,resolveImportReview,restoreIgnored,reassignAnnotation,pendingBankMatches,resolveBankMatch,safeBankMatchChoice,resolveSafeBankMatches,tagCategories,tagsByCategory,organizedTags,expenseBreakdown,expenseCategoryTotals,validateTagCategories,validateLabelAssociations,automaticTagsFor,manualTagsFor,labelAssociationPreview,knownTags,isFloating,accountNames,cashAccountNames,includedAccountNames,excludedAccountNames,tagsFor,rowHasTag,tagMatcher,matchesTagStates,operationMatchesFilter,hasOperationFilter,filteredImpact,pendingOperations,balanceAt,totalBalance,shiftDate,recurrenceEvents,forecast,check,auditOperations,auditCsv,recurrencePreview};
+return {version:'0.26.1',treasuries,accountEntityFor,validateAccountEntities,averagedRuleAmounts,ruleAmount,validDate,addMonths,createReadContext,currencyDiagnostics,compileSearch,readCsv,mergeAnnotations,reimportBankRows,mergeBankRows,resolveImportReview,restoreIgnored,reassignAnnotation,pendingBankMatches,resolveBankMatch,safeBankMatchChoice,resolveSafeBankMatches,tagCategories,tagsByCategory,organizedTags,expenseBreakdown,expenseCategoryTotals,validateTagCategories,validateLabelAssociations,automaticTagsFor,manualTagsFor,labelAssociationPreview,knownTags,isFloating,accountNames,cashAccountNames,includedAccountNames,excludedAccountNames,tagsFor,rowHasTag,tagMatcher,matchesTagStates,operationMatchesFilter,hasOperationFilter,filteredImpact,pendingOperations,balanceAt,totalBalance,shiftDate,recurrenceEvents,forecast,check,auditOperations,auditCsv,recurrencePreview};
 });

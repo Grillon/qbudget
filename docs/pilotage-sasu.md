@@ -63,8 +63,8 @@ Les règles fiscales (grand déplacement, forfaits, plafonds) sont à valider av
 
 | Version | Contenu |
 |---|---|
-| 0.26.0 | Vocabulaire : Entité d'après le compte, Postes, Projets, Lieu, Contexte nettoyé, phrases d'aide au retaggage |
-| 0.26.1 | Projection Perso / SASU séparée, avec le point bas de chacune |
+| 0.26.0 (livrée) | Vocabulaire : Entité d'après le compte, Postes, Projets, Lieu, Contexte nettoyé, phrases d'aide au retaggage |
+| 0.26.1 (livrée) | Trésoreries Perso / SASU séparées **par compte** (Entité de chaque compte), avec le point bas de chacune. Un groupe par compte et non par tag : la trésorerie suit l’argent réel. |
 | 0.26.2 | Mission : TJM, jours par mois, congés, paiement fin M+2, TVA mise de côté |
 | 0.26.3 | CCA : chiffre de départ (macro CCA du comptable), petites dépenses à retrouver, remboursements prévus en une saisie, alerte « CCA épuisé » |
 | 0.26.4 | Trajets et IK, notes de frais dues, forfait repas contre repas payés |

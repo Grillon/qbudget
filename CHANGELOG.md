@@ -1,3 +1,9 @@
+# qbudget V0.26.1 — Trésoreries Perso / SASU
+
+- **Pilotage › Trésoreries par Entité** : une trésorerie par Entité de compte (Réglages › Comptes) — solde à la date bancaire, fin de période, **point bas** et sa date, sur la période du Pilotage. Les comptes sans Entité forment « Sans entité ». Sans réglage, la carte invite à associer une Entité aux comptes.
+- Une trésorerie suit l’argent de ses comptes, pas le tag Entité des opérations : une dépense SASU payée avec une carte perso pèse sur Perso jusqu’à son remboursement. La somme des trésoreries égale le total quand tous les comptes sont inclus ; l’exclusion du cumul ne retire pas un compte de son groupe.
+- Moteur 0.26.1 : `treasuries(model, at, until)`, calculé avec la prévision existante, sans mutation. Chiffres de référence identiques dans 25 situations ; 3 tests unitaires, 2 contrôles navigateur.
+
 # qbudget V0.26.0 — Vocabulaire perso / SASU
 
 - **Modèle de référence** [docs/pilotage-sasu.md](docs/pilotage-sasu.md) : situation à piloter, sortes de mouvements, catégories, frais, étapes 0.26.0 à 0.26.5.

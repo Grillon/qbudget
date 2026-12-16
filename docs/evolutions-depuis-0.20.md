@@ -1,6 +1,6 @@
 # Évolutions de qbudget depuis la 0.20.0
 
-Ce document résume ce qui a changé entre la **0.20.0** et la **0.26.0**, regroupé par usage. Le détail technique de chaque version se trouve dans le [CHANGELOG](../CHANGELOG.md).
+Ce document résume ce qui a changé entre la **0.20.0** et la **0.26.1**, regroupé par usage. Le détail technique de chaque version se trouve dans le [CHANGELOG](../CHANGELOG.md).
 
 ## En bref
 
@@ -46,6 +46,7 @@ Ce document résume ce qui a changé entre la **0.20.0** et la **0.26.0**, regro
 | 0.25.0 | **Détection des récurrences relancée, à la demande** : Classer › Rapprochements › *Lancer la détection*. Même compte, même libellé (sans dates ni références), à 3 jours près, au moins 3 fois, mensuel ou trimestriel, série toujours en cours. Montant variable : prévision en moyenne des 3 dernières. Nouvelles occurrences proposées au rattachement. *Créer / Ignorer / Rétablir*. 0.25.2 : **une seule fois par mois, trimestre ou an**, sinon ce n’est pas récurrent (jumeaux exceptés) ; **annuel** dès 2 occurrences ; nouvelles occurrences proposées au rattachement **après chaque import**. |
 | 0.25.3 | **Tags devinés à confirmer** (Classer › Rapprochements) : les tags posés par une association de libellés sont listés par association. *Confirmer* en fait un tag manuel, *Refuser* le retire de cette opération seulement (l’association reste), *Tout confirmer* d’un coup, *Rétablir* un refus. Le détail d’une opération indique ses tags devinés. |
 | 0.26.0 | **Vocabulaire perso / SASU** ([modèle](pilotage-sasu.md)) : Entité déduite du compte (Réglages › Comptes, un tag manuel l’emporte), Postes de recette et d’échange, Projets, catégorie **Lieu**, Contexte simplifié, phrases d’aide au retaggage. Le dictionnaire se met à jour par fusion, sans perdre vos tags. |
+| 0.26.1 | **Trésoreries par Entité** dans le Pilotage : Perso et SASU séparées par compte, chacune avec son solde, sa fin de période et son point bas. |
 | 0.22.4 | **Deux paiements identiques le même jour** (par exemple deux virements) donnent deux récurrences, donc deux prévisions par mois. Un choix explicite remplace la question « OK / Annuler ». |
 | 0.22.5 | **Prochaines échéances** : toutes les échéances s’affichent dans une liste qui défile. |
 | 0.23.0 | La courbe du Pilotage va de **Du à Au**, avec un trait **« Date bancaire »**. « Solde en fin de période » remplace la projection. |
@@ -83,7 +84,7 @@ Ce document résume ce qui a changé entre la **0.20.0** et la **0.26.0**, regro
 
 ## Prochaines pistes
 
-Étapes engagées : 0.26.1 à 0.26.5 (projection Perso / SASU, mission et TVA, CCA, trajets et IK, scénarios), voir [pilotage-sasu.md](pilotage-sasu.md). Points connus, non planifiés :
+Étapes engagées : 0.26.2 à 0.26.5 (mission et TVA, CCA, trajets et IK, scénarios), voir [pilotage-sasu.md](pilotage-sasu.md). Points connus, non planifiés :
 - appariement manuel des virements jumeaux dans la détection des transferts ;
 - prévisualisation des périodes antérieures au premier import ;
 - import en ajout pour le CLI et le REPL (ils remplacent encore).

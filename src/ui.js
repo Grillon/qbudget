@@ -1,6 +1,6 @@
 // Interface navigateur, comportement et disposition.
 'use strict';
-const UI_VERSION='0.26.0';
+const UI_VERSION='0.26.1';
 globalThis.QBudgetUI=Object.freeze({version:UI_VERSION});
 const $=id=>document.getElementById(id),KEY='qbudget-mvp-1',LAYOUT_KEY='qbudget-layout-v1';
 $('appVersion').textContent='V'+QBudgetVersion.version;document.title='qbudget V'+QBudgetVersion.version+' — tableau de bord & éditeur';let model={rows:[],notes:{},references:{},rules:{},accounts:[],excludedAccounts:[],labelAssociations:[],tagCategories:QBudgetTags.defaults(),donutCategory:'',sunburstDepth:2,hierarchyView:'sunburst',excludeTransfersFromCharts:true,tagDefaultsVersion:QBudgetTags.defaultsVersion};let selected='';const selectedRowIds=new Set();let displayedEditableIds=[];let tableRowLimit=150;let editorApi=null;let chartSelection=null;let breakdownSnapshot=null;const currencyFormatter=new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}),decimalFormatter=new Intl.NumberFormat('fr-FR');const amount=n=>currencyFormatter.format(n);const numeric=v=>{const x=String(v??'').trim().replace(/\s/g,'').replace(',','.');return x===''?null:Number.isFinite(Number(x))?Number(x):null};const dateStr=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;const asDate=s=>new Date(s+'T12:00:00');const today=dateStr(new Date());$('asof').value=today;
@@ -714,6 +714,26 @@ function renderSummary(){
  drawChart(points,projected,end);
  return forecast;
 }
+// 0.26.1 : trésoreries séparées par Entité de compte (Réglages › Comptes). Même période que le Pilotage.
+function renderTreasuries(){
+ const at=$('asof').value||today,until=$('horizon').value||addMonths(at,1),host=$('treasuryList');host.replaceChildren();
+ const list=until>=at?QBudgetEngine.treasuries(model,at,until):[];
+ $('pilotOpenEntities').hidden=list.length>0;
+ if(!list.length){$('treasuryStatus').textContent=until<at?'Fin de période antérieure à la date bancaire.':'Associe une Entité à chaque compte (Qonto → SASU, comptes perso → Perso) pour suivre chaque trésorerie et son point bas.';return}
+ $('treasuryStatus').textContent='Chaque trésorerie suit l’argent de ses comptes : une dépense SASU payée avec une carte perso pèse sur Perso jusqu’à son remboursement.';
+ const value=v=>v===null||v===undefined?'Indisponible':amount(v);
+ for(const t of list){
+  const block=document.createElement('section');block.className='treasury';block.dataset.entity=t.entity;
+  const title=document.createElement('h3');title.textContent=t.entity||'Sans entité';
+  const accounts=document.createElement('small');accounts.textContent=t.accounts.join(' · ');
+  const figures=document.createElement('dl');
+  const add=(label,text,cls,note)=>{const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=label;dd.textContent=text;if(cls)dd.className=cls;if(note){const s=document.createElement('small');s.textContent=note;dd.append(s)}figures.append(dt,dd)};
+  add('Date bancaire',value(t.opening),t.opening<0?'is-negative':'');
+  add('Fin de période',value(t.closing),t.closing<0?'is-negative':'');
+  add('Point bas',value(t.minimum),t.minimum!==null&&t.minimum<0?'is-negative':'',t.minimum===null?'':t.minimumDate===at?'À la date bancaire':'Le '+displayDate(t.minimumDate));
+  block.append(title,accounts,figures);host.append(block);
+ }
+}
 function renderPilotDetails(forecast){
  const {at,until,opening,minimum,events,diagnostics=[]}=forecast;
  const minimumDate=minimum===opening?at:events.find(event=>event.balance===minimum)?.date;
@@ -935,7 +955,7 @@ function render(){
   else if(editorPage==='journal')editorApi?.render();
  }else{
   renderAccounts();
-  if(activeView==='pilotage')renderPilotDetails(renderSummary());
+  if(activeView==='pilotage'){renderPilotDetails(renderSummary());renderTreasuries()}
   else if(activeView==='analysis'){
    renderAnalysisTagFilter();
    renderVisuals();renderRows();
@@ -1656,7 +1676,7 @@ $('editorCategoriesTab').onclick=()=>showView('editor','categories');
 $('todoMatches').onclick=openBankMatches;
 $('todoTransfers').onclick=()=>showView('editor','transfers');
 $('pilotOpenImports').onclick=()=>showView('imports');
-$('pilotOpenAccounts').onclick=()=>showView('settings','accounts');
+$('pilotOpenAccounts').onclick=()=>showView('settings','accounts');$('pilotOpenEntities').onclick=()=>showView('settings','accounts');
 $('pilotOpenRules').onclick=()=>showView('settings','rules');
 $('pilotOpenAnalysisFilters').onclick=()=>showView('analysis');
 $('openManual').onclick=$('editorOpenManual').onclick=()=>{

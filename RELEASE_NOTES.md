@@ -2,6 +2,10 @@
 
 Le [README](README.md) décrit l’utilisation actuelle. Le [CHANGELOG](CHANGELOG.md) conserve le détail historique.
 
+## 0.26.1 — Trésoreries Perso / SASU
+
+Le Pilotage montre maintenant chaque trésorerie séparément (par exemple SASU = Qonto, Perso = vos comptes perso), avec son solde, sa fin de période et son point bas. Il suffit d’associer une Entité à chaque compte dans Réglages › Comptes.
+
 ## 0.26.0 — Vocabulaire perso / SASU
 
 Première étape du pilotage perso / SASU ([modèle](docs/pilotage-sasu.md)). Dans Réglages › Comptes, chaque compte peut recevoir une Entité (Qonto → SASU, comptes perso → Perso) ; un tag posé à la main l’emporte toujours. Le dictionnaire gagne les Postes de recette et d’échange, trois Projets, la catégorie Lieu, et un Contexte simplifié, sans perdre vos propres tags. Au retaggage, chaque catégorie explique quoi choisir, pour une recette comme pour une dépense.
