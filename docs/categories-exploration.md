@@ -7,9 +7,9 @@ Le [JSON des catégories](../examples/categories-exploration.json) utilise toujo
 | Dimension | Valeurs et rôle |
 |---|---|
 | Entité | Micro, SASU, Perso, exploration. Depuis 0.20.4, personnel est remplacé par Perso dans les annotations et associations existantes, sans doublons. Cette dimension est analytique, indépendante du compte payeur. |
-| Projet | qbudget, microbudget, levelup, mission_ESN, implantation_locale, maintenance_infra (0.26.0) ; autres projets ajoutables librement. |
+| Projet | qbudget, microbudget, levelup ; autres projets ajoutables librement. |
 | Poste | Tags de consommation existants, avec cantine, transports, urssaf, pret et frais_bancaires. Les variantes transport/transports sont distinctes, sans conversion des annotations. Depuis 0.26.0 : recettes facturation, remboursement_achat, CII ; échanges IK, noteDeFrais, forfait_repas, CCA_apport, CCA_remboursement. |
-| Lieu | Paris, Lille, Béziers, Montpellier, Lodève (0.26.0). |
+| Lieu | Livrée vide depuis 0.26.3 : chacun y ajoute ses lieux. |
 | Contexte | mission, deplacement, quotidien. Depuis 0.26.0, Pro, travail, projets, contexte_loisirs et essentiel_quotidien ne sont plus dans le dictionnaire ; ils restent sur les opérations comme tags libres. |
 | Finalité | finalite_quotidien, finalite_loisirs, épargne, investissement, activité professionnelle. |
 | Périodicité | Récurrent / Ponctuel, via `source: "type"`. La fréquence détaillée issue des règles est différée. |

@@ -472,21 +472,38 @@ function ruleAmount(model,id,at){const rule=model.rules?.[id];if(!rule)return nu
 // (date + N jours, puis dernier jour du mois atteint). La TVA collectée à l'encaissement est reversée
 // le mois suivant (mensuel) ou après le trimestre (trimestriel). Calcul à la volée, jamais écrit dans les opérations.
 const monthKey=/^\d{4}-(0[1-9]|1[0-2])$/;
+const paymentModes=['net','fin_de_mois','fin_de_mois_puis'];
 function validateMission(input){
  if(input===undefined||input===null)return null;
  if(typeof input!=='object'||Array.isArray(input))throw Error('Mission invalide');
- const n=(v,min,max,name)=>{const x=Number(v);if(!Number.isFinite(x)||x<min||x>max)throw Error('Mission : '+name+' invalide');return x};
+ const n=(v,min,max,name)=>{if(v===undefined||v===null||v==='')throw Error('Mission : '+name+' à renseigner');const x=Number(v);if(!Number.isFinite(x)||x<min||x>max)throw Error('Mission : '+name+' invalide');return x};
+ // Aucun réglage personnel par défaut : jour d'émission, délai, mois couvert et jour de versement de la TVA sont saisis.
+ // Seules exceptions : TVA au taux normal (20 %), versement mensuel, jours ouvrés. Une mission 0.26.2 sans mode de délai
+ // garde la règle de l'époque (N jours fin de mois).
+ if(!['previous','current'].includes(input.covers))throw Error('Mission : mois couvert par la facture à choisir');
+ const mode=input.paymentMode===undefined?'fin_de_mois':input.paymentMode;
+ if(!paymentModes.includes(mode))throw Error('Mission : règle de paiement à choisir');
+ const tags=input.tags===undefined?[]:input.tags;
+ if(!Array.isArray(tags)||tags.some(t=>typeof t!=='string'))throw Error('Mission : tags invalides');
  const m={label:String(input.label||'Mission').trim()||'Mission',account:String(input.account||'').trim(),
-  tjm:n(input.tjm??0,0,100000,'TJM'),vatRate:n(input.vatRate??20,0,100,'taux de TVA'),invoiceDay:Math.round(n(input.invoiceDay??20,1,31,'jour de facture')),
-  paymentDays:Math.round(n(input.paymentDays??45,0,365,'délai de paiement')),covers:input.covers==='current'?'current':'previous',
+  tjm:n(input.tjm,0,100000,'TJM'),vatRate:n(input.vatRate??20,0,100,'taux de TVA'),invoiceDay:Math.round(n(input.invoiceDay,1,31,'jour d’émission de la facture')),
+  paymentDays:Math.round(n(input.paymentDays,0,365,'délai de paiement')),paymentMode:mode,covers:input.covers,
   start:String(input.start||''),end:String(input.end||''),defaultDays:input.defaultDays===undefined||input.defaultDays==='ouvres'?'ouvres':n(input.defaultDays,0,31,'jours par défaut'),
-  vatFrequency:input.vatFrequency==='trimestriel'?'trimestriel':'mensuel',vatDay:Math.round(n(input.vatDay??20,1,31,'jour de versement de la TVA')),days:{}};
+  vatFrequency:input.vatFrequency==='trimestriel'?'trimestriel':'mensuel',vatDay:Math.round(n(input.vatDay,1,31,'jour de versement de la TVA')),
+  tags:[...new Set(tags.map(t=>t.trim()).filter(Boolean))],days:{}};
  if(!m.account)throw Error('Mission : compte manquant');
  if(!monthKey.test(m.start))throw Error('Mission : premier mois invalide');
  if(m.end&&(!monthKey.test(m.end)||m.end<m.start))throw Error('Mission : dernier mois invalide');
  if(input.days!==undefined&&(typeof input.days!=='object'||Array.isArray(input.days)))throw Error('Mission : jours invalides');
  for(const [k,v] of Object.entries(input.days||{})){if(!monthKey.test(k))throw Error('Mission : mois invalide '+k);m.days[k]=n(v,0,31,'jours de '+k)}
  return m;
+}
+// Date de paiement : « N jours » (net), « N jours fin de mois » (date + N, puis fin du mois atteint)
+// ou « fin de mois + N jours » (fin du mois d'émission, puis + N jours).
+function paymentDate(m,invoiceDate){
+ if(m.paymentMode==='net')return addDays(invoiceDate,m.paymentDays);
+ if(m.paymentMode==='fin_de_mois_puis')return addDays(endOfMonth(invoiceDate),m.paymentDays);
+ return endOfMonth(addDays(invoiceDate,m.paymentDays));
 }
 // Jours ouvrés du mois : lundi à vendredi, moins les 11 jours fériés français
 // (dont lundi de Pâques, Ascension et lundi de Pentecôte, calculés depuis Pâques).
@@ -510,9 +527,9 @@ function missionSchedule(model,limitMonth){
  for(let w=m.start,i=0;w<=last&&i<600;w=shiftMonth(w,1),i++){
   const days=Object.hasOwn(m.days,w)?m.days[w]:m.defaultDays==='ouvres'?workingDays(w):m.defaultDays;
   const invoiceDate=dayOf(m.covers==='previous'?shiftMonth(w,1):w,m.invoiceDay);
-  const paymentDate=endOfMonth(addDays(invoiceDate,m.paymentDays));
+  const paid=paymentDate(m,invoiceDate);
   const ht=cents(m.tjm*days),vat=cents(ht*m.vatRate/100);
-  out.push({month:w,days,invoiceDate,paymentDate,ht,vat,ttc:cents(ht+vat)});
+  out.push({month:w,days,invoiceDate,paymentDate:paid,ht,vat,ttc:cents(ht+vat)});
  }
  return out;
 }
@@ -535,7 +552,7 @@ function missionEvents(model,start,end,scope){
   const match=actual.filter(r=>!used.has(r.id)&&Math.abs(Number(r.amount)-inv.ttc)<=1&&r.date>=inv.invoiceDate&&r.date<=addDays(inv.paymentDate,31)).sort((a,b)=>a.date.localeCompare(b.date))[0];
   if(match)used.add(match.id);
   const received=!!match;
-  if(!received&&inv.paymentDate>start&&inv.paymentDate<=end)events.push({date:inv.paymentDate,amount:inv.ttc,desc:`${m.label} · facture ${inv.month} (${inv.days} j)`,account:m.account,mission:'facture',month:inv.month});
+  if(!received&&inv.paymentDate>start&&inv.paymentDate<=end)events.push({date:inv.paymentDate,amount:inv.ttc,desc:`${m.label} · facture ${inv.month} (${inv.days} j)`,account:m.account,mission:'facture',month:inv.month,tags:['facturation',...m.tags]});
   if(inv.vat){const due=vatDueDate(m,inv.paymentDate);vat.set(due,cents((vat.get(due)||0)+inv.vat))}
  }
  for(const [date,amount] of vat)if(date>start&&date<=end)events.push({date,amount:-amount,desc:`${m.label} · TVA collectée`,account:m.account,mission:'tva'});
@@ -635,7 +652,7 @@ function recurrencePreview(model,at,until,account='',context=createReadContext(m
   .filter(row=>row.origine==='recurrence'||row.origine==='mission')
   .map(row=>({id:row.identifiant,bank:row.compte,account:row.compte,
    date:row.date,amount:row.montant,desc:row.libelle,ruleId:row.recurrence_id,...(row.devise!=='EUR'?{currency:row.devise}:{}),
-   tags:row.origine==='mission'?(row.identifiant.startsWith('mission:tva')?['impots']:['facturation','mission_ESN']):tagsByRule.get(row.recurrence_id)?.tags||[],forecast:true}))
+   tags:row.origine==='mission'?(row.identifiant.startsWith('mission:tva')?['impots']:uniqueTags(['facturation',...(model.mission?.tags||[])])):tagsByRule.get(row.recurrence_id)?.tags||[],forecast:true}))
   .map(row=>({...row,tags:uniqueTags([...row.tags,...automaticTagsFor(model,row,context)])}));
 }
 function auditCsv(records){
@@ -662,5 +679,5 @@ function check(model){const errors=[],warnings=[];
  if(orphanCount)warnings.push(orphanCount+' annotation(s) sans opération chargée : conservées, rattachement possible dans l’éditeur');
  return {ok:errors.length===0,errors,warnings};
 }
-return {version:'0.26.2',workingDays,validateMission,missionSchedule,missionEvents,treasuries,accountEntityFor,validateAccountEntities,averagedRuleAmounts,ruleAmount,validDate,addMonths,createReadContext,currencyDiagnostics,compileSearch,readCsv,mergeAnnotations,reimportBankRows,mergeBankRows,resolveImportReview,restoreIgnored,reassignAnnotation,pendingBankMatches,resolveBankMatch,safeBankMatchChoice,resolveSafeBankMatches,tagCategories,tagsByCategory,organizedTags,expenseBreakdown,expenseCategoryTotals,validateTagCategories,validateLabelAssociations,automaticTagsFor,manualTagsFor,labelAssociationPreview,knownTags,isFloating,accountNames,cashAccountNames,includedAccountNames,excludedAccountNames,tagsFor,rowHasTag,tagMatcher,matchesTagStates,operationMatchesFilter,hasOperationFilter,filteredImpact,pendingOperations,balanceAt,totalBalance,shiftDate,recurrenceEvents,forecast,check,auditOperations,auditCsv,recurrencePreview};
+return {version:'0.26.3',workingDays,validateMission,missionSchedule,missionEvents,treasuries,accountEntityFor,validateAccountEntities,averagedRuleAmounts,ruleAmount,validDate,addMonths,createReadContext,currencyDiagnostics,compileSearch,readCsv,mergeAnnotations,reimportBankRows,mergeBankRows,resolveImportReview,restoreIgnored,reassignAnnotation,pendingBankMatches,resolveBankMatch,safeBankMatchChoice,resolveSafeBankMatches,tagCategories,tagsByCategory,organizedTags,expenseBreakdown,expenseCategoryTotals,validateTagCategories,validateLabelAssociations,automaticTagsFor,manualTagsFor,labelAssociationPreview,knownTags,isFloating,accountNames,cashAccountNames,includedAccountNames,excludedAccountNames,tagsFor,rowHasTag,tagMatcher,matchesTagStates,operationMatchesFilter,hasOperationFilter,filteredImpact,pendingOperations,balanceAt,totalBalance,shiftDate,recurrenceEvents,forecast,check,auditOperations,auditCsv,recurrencePreview};
 });

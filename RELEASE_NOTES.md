@@ -2,17 +2,21 @@
 
 Le [README](README.md) décrit l’utilisation actuelle. Le [CHANGELOG](CHANGELOG.md) conserve le détail historique.
 
+## 0.26.3 — Aucune donnée personnelle par défaut
+
+qbudget n’impose plus aucune valeur personnelle : la catégorie Lieu est vide, la mission demande votre jour de facturation, votre délai et votre règle de paiement (N jours, N jours fin de mois ou fin de mois + N jours). Vos réglages et vos tags déjà saisis sont conservés.
+
 ## 0.26.2 — Mission au TJM et TVA
 
-Dans Réglages › Récurrences, décrivez votre mission : TJM, facture le 20, payée à 45 jours fin de mois. qbudget prévoit chaque encaissement à la bonne date, compte les jours ouvrés hors fériés (corrigeables pour les congés) et met la TVA de côté pour la reverser. Votre trésorerie SASU et son point bas en tiennent compte.
+Dans Réglages › Récurrences, décrivez votre mission : TJM, jour de facturation, délai de paiement. qbudget prévoit chaque encaissement à la bonne date, compte les jours ouvrés hors fériés (corrigeables pour les congés) et met la TVA de côté pour la reverser. Votre trésorerie SASU et son point bas en tiennent compte.
 
 ## 0.26.1 — Trésoreries Perso / SASU
 
-Le Pilotage montre maintenant chaque trésorerie séparément (par exemple SASU = Qonto, Perso = vos comptes perso), avec son solde, sa fin de période et son point bas. Il suffit d’associer une Entité à chaque compte dans Réglages › Comptes.
+Le Pilotage montre maintenant chaque trésorerie séparément (par exemple la société d’un côté, vos comptes perso de l’autre), avec son solde, sa fin de période et son point bas. Il suffit d’associer une Entité à chaque compte dans Réglages › Comptes.
 
 ## 0.26.0 — Vocabulaire perso / SASU
 
-Première étape du pilotage perso / SASU ([modèle](docs/pilotage-sasu.md)). Dans Réglages › Comptes, chaque compte peut recevoir une Entité (Qonto → SASU, comptes perso → Perso) ; un tag posé à la main l’emporte toujours. Le dictionnaire gagne les Postes de recette et d’échange, trois Projets, la catégorie Lieu, et un Contexte simplifié, sans perdre vos propres tags. Au retaggage, chaque catégorie explique quoi choisir, pour une recette comme pour une dépense.
+Première étape du pilotage perso / société ([modèle](docs/pilotage-sasu.md)). Dans Réglages › Comptes, chaque compte peut recevoir une Entité ; un tag posé à la main l’emporte toujours. Le dictionnaire gagne les Postes de recette et d’échange, la catégorie Lieu, et un Contexte simplifié, sans perdre vos propres tags. Au retaggage, chaque catégorie explique quoi choisir, pour une recette comme pour une dépense.
 
 ## 0.25.3 — Tags devinés à confirmer
 

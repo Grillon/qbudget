@@ -17,10 +17,7 @@
       "tags": [
         "qbudget",
         "microbudget",
-        "levelup",
-        "mission_ESN",
-        "implantation_locale",
-        "maintenance_infra"
+        "levelup"
       ],
       "source": "tags"
     },
@@ -65,13 +62,7 @@
     },
     {
       "name": "Lieu",
-      "tags": [
-        "Paris",
-        "Lille",
-        "Béziers",
-        "Montpellier",
-        "Lodève"
-      ],
+      "tags": [],
       "source": "tags"
     },
     {

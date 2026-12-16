@@ -5,13 +5,13 @@
  root.QBudgetTags=api;
 })(typeof globalThis!=='undefined'?globalThis:this,function(root){
  'use strict';
- const version='0.26.0',defaultsVersion=4;
+ const version='0.26.3',defaultsVersion=4;
  // Dictionnaire d’exploration ; le schéma reste en version 1.
  const defaultData=[
   {name:'Entité',tags:['Micro','SASU','Perso','exploration'],source:'tags'},
-  {name:'Projet',tags:['qbudget','microbudget','levelup','mission_ESN','implantation_locale','maintenance_infra'],source:'tags'},
+  {name:'Projet',tags:['qbudget','microbudget','levelup'],source:'tags'},
   {name:'Poste',tags:['alimentation','courses','repas','restaurant','cantine','essence','peage','transport','transports','telecom','streaming','logement','copro','energie','eau','assurance','sante','loisirs','sport','vetements','cadeaux','impots','urssaf','pret','frais_bancaires','facturation','remboursement_achat','CII','IK','noteDeFrais','forfait_repas','CCA_apport','CCA_remboursement'],source:'tags'},
-  {name:'Lieu',tags:['Paris','Lille','Béziers','Montpellier','Lodève'],source:'tags'},
+  {name:'Lieu',tags:[],source:'tags'}, // à remplir par l’utilisateur : aucun lieu par défaut
   {name:'Contexte',tags:['mission','deplacement','quotidien'],source:'tags'},
   {name:'Finalité',tags:['finalite_quotidien','finalite_loisirs','épargne','investissement','activité professionnelle'],source:'tags'},
   {name:'Périodicité',tags:['Récurrent','Ponctuel'],source:'type'},

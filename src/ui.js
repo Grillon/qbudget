@@ -1,6 +1,6 @@
 // Interface navigateur, comportement et disposition.
 'use strict';
-const UI_VERSION='0.26.2';
+const UI_VERSION='0.26.3';
 globalThis.QBudgetUI=Object.freeze({version:UI_VERSION});
 const $=id=>document.getElementById(id),KEY='qbudget-mvp-1',LAYOUT_KEY='qbudget-layout-v1';
 $('appVersion').textContent='V'+QBudgetVersion.version;document.title='qbudget V'+QBudgetVersion.version+' — tableau de bord & éditeur';let model={rows:[],notes:{},references:{},rules:{},accounts:[],excludedAccounts:[],labelAssociations:[],tagCategories:QBudgetTags.defaults(),donutCategory:'',sunburstDepth:2,hierarchyView:'sunburst',excludeTransfersFromCharts:true,tagDefaultsVersion:QBudgetTags.defaultsVersion};let selected='';const selectedRowIds=new Set();let displayedEditableIds=[];let tableRowLimit=150;let editorApi=null;let chartSelection=null;let breakdownSnapshot=null;const currencyFormatter=new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}),decimalFormatter=new Intl.NumberFormat('fr-FR');const amount=n=>currencyFormatter.format(n);const numeric=v=>{const x=String(v??'').trim().replace(/\s/g,'').replace(',','.');return x===''?null:Number.isFinite(Number(x))?Number(x):null};const dateStr=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;const asDate=s=>new Date(s+'T12:00:00');const today=dateStr(new Date());$('asof').value=today;
@@ -177,6 +177,7 @@ function addRuleFromForm(){
 // 0.26.2 : mission au TJM, factures et TVA prévues (calcul dans le moteur).
 const monthNames=new Intl.DateTimeFormat('fr-FR',{month:'long',year:'numeric'});
 const monthLabel=key=>monthNames.format(new Date(key+'-15T12:00:00'));
+const paymentModeLabels={net:'jours après la facture',fin_de_mois:'jours fin de mois',fin_de_mois_puis:'fin de mois +'};
 const toMonthKey=text=>{const m=String(text||'').trim().match(/^(\d{1,2})\s*\/\s*(\d{4})$/);if(!m)return '';const mo=Number(m[1]);return mo>=1&&mo<=12?`${m[2]}-${String(mo).padStart(2,'0')}`:null};
 const fromMonthKey=key=>key?key.slice(5)+'/'+key.slice(0,4):'';
 function renderMission(){
@@ -184,15 +185,14 @@ function renderMission(){
  sel.replaceChildren(...accounts.map(a=>new Option(a,a)));
  if(m){
   $('missionLabel').value=m.label;sel.value=m.account;$('missionTjm').value=m.tjm;$('missionVatRate').value=m.vatRate;$('missionInvoiceDay').value=m.invoiceDay;
-  $('missionPaymentDays').value=m.paymentDays;$('missionCovers').value=m.covers;$('missionStart').value=fromMonthKey(m.start);$('missionEnd').value=fromMonthKey(m.end);
+  $('missionPaymentDays').value=m.paymentDays;$('missionPaymentMode').value=m.paymentMode;$('missionCovers').value=m.covers;$('missionTags').value=(m.tags||[]).join(', ');$('missionStart').value=fromMonthKey(m.start);$('missionEnd').value=fromMonthKey(m.end);
   $('missionDefaultDays').value=m.defaultDays==='ouvres'?'':m.defaultDays;$('missionVatFrequency').value=m.vatFrequency;$('missionVatDay').value=m.vatDay;
  }else{
-  const entity=model.accountEntities||{},sasu=accounts.find(a=>String(entity[a]||'').toLocaleLowerCase('fr')==='sasu');
-  sel.value=accounts.includes(prev)?prev:(sasu||accounts.find(a=>/qonto/i.test(a))||accounts[0]||'');
+  sel.value=accounts.includes(prev)?prev:(accounts[0]||'');
  }
  $('deleteMission').hidden=!m;
  const body=$('missionSchedule');body.replaceChildren();
- if(!m){$('missionStatus').textContent=$('missionStatus').dataset.keep?$('missionStatus').textContent:'Aucune mission : renseigne le TJM et le premier mois travaillé.';delete $('missionStatus').dataset.keep;return}
+ if(!m){$('missionStatus').textContent=$('missionStatus').dataset.keep?$('missionStatus').textContent:'Aucune mission : renseigne le TJM, le premier mois travaillé, le jour d’émission, la règle de paiement et le jour de versement de la TVA.';delete $('missionStatus').dataset.keep;return}
  const at=$('asof').value||today,first=QBudgetEngine.addMonths(at,-3).slice(0,7);
  const schedule=QBudgetEngine.missionSchedule(model,QBudgetEngine.addMonths(at,12).slice(0,7)).filter(i=>i.month>=first);
  for(const inv of schedule.slice(0,18)){
@@ -207,7 +207,7 @@ function renderMission(){
   cell(tableDate(inv.invoiceDate));cell(tableDate(inv.paymentDate));cell(amount(inv.ht),'right');cell(amount(inv.vat),'right');cell(amount(inv.ttc),'right');
   body.append(tr);
  }
- $('missionStatus').textContent=`${m.label} · ${amount(m.tjm)} HT par jour · ${m.defaultDays==='ouvres'?'jours ouvrés, fériés retirés':m.defaultDays+' j par mois'} · ${m.end?'jusqu’à '+monthLabel(m.end):'sans fin'}. Un nombre de jours modifié (congés) est mis en évidence ; vide = valeur par défaut.`;
+ $('missionStatus').textContent=`${m.label} · ${amount(m.tjm)} HT par jour · paiement ${m.paymentMode==='fin_de_mois_puis'?'fin de mois + '+m.paymentDays+' j':m.paymentDays+' '+paymentModeLabels[m.paymentMode]} · ${m.defaultDays==='ouvres'?'jours ouvrés, fériés retirés':m.defaultDays+' j par mois'} · ${m.end?'jusqu’à '+monthLabel(m.end):'sans fin'}. Un nombre de jours modifié (congés) est mis en évidence ; vide = valeur par défaut.`;
 }
 $('saveMission').onclick=()=>{
  const start=toMonthKey($('missionStart').value),end=toMonthKey($('missionEnd').value);
@@ -215,7 +215,7 @@ $('saveMission').onclick=()=>{
  if(end===null){$('missionStatus').textContent='Dernier mois travaillé attendu au format MM/AAAA, ou vide.';return}
  const raw=$('missionDefaultDays').value.trim();
  try{
-  model.mission=QBudgetEngine.validateMission({label:$('missionLabel').value,account:$('missionAccount').value,tjm:$('missionTjm').value,vatRate:$('missionVatRate').value,invoiceDay:$('missionInvoiceDay').value,paymentDays:$('missionPaymentDays').value,covers:$('missionCovers').value,start,end,defaultDays:raw===''?'ouvres':raw,vatFrequency:$('missionVatFrequency').value,vatDay:$('missionVatDay').value,days:model.mission?.days||{}});
+  model.mission=QBudgetEngine.validateMission({label:$('missionLabel').value,account:$('missionAccount').value,tjm:$('missionTjm').value,vatRate:$('missionVatRate').value,invoiceDay:$('missionInvoiceDay').value,paymentDays:$('missionPaymentDays').value,covers:$('missionCovers').value,start,end,defaultDays:raw===''?'ouvres':raw,vatFrequency:$('missionVatFrequency').value,vatDay:$('missionVatDay').value,paymentMode:$('missionPaymentMode').value,tags:$('missionTags').value.split(',').map(t=>t.trim()).filter(Boolean),days:model.mission?.days||{}});
   save();render();
  }catch(error){$('missionStatus').textContent='Mission non enregistrée : '+error.message}
 };
@@ -767,8 +767,8 @@ function renderTreasuries(){
  const at=$('asof').value||today,until=$('horizon').value||addMonths(at,1),host=$('treasuryList');host.replaceChildren();
  const list=until>=at?QBudgetEngine.treasuries(model,at,until):[];
  $('pilotOpenEntities').hidden=list.length>0;
- if(!list.length){$('treasuryStatus').textContent=until<at?'Fin de période antérieure à la date bancaire.':'Associe une Entité à chaque compte (Qonto → SASU, comptes perso → Perso) pour suivre chaque trésorerie et son point bas.';return}
- $('treasuryStatus').textContent='Chaque trésorerie suit l’argent de ses comptes : une dépense SASU payée avec une carte perso pèse sur Perso jusqu’à son remboursement.';
+ if(!list.length){$('treasuryStatus').textContent=until<at?'Fin de période antérieure à la date bancaire.':'Associe une Entité à chaque compte (Réglages › Comptes) pour suivre chaque trésorerie et son point bas.';return}
+ $('treasuryStatus').textContent='Chaque trésorerie suit l’argent de ses comptes : une dépense de la société payée avec une carte perso pèse sur la trésorerie perso jusqu’à son remboursement.';
  const value=v=>v===null||v===undefined?'Indisponible':amount(v);
  for(const t of list){
   const block=document.createElement('section');block.className='treasury';block.dataset.entity=t.entity;

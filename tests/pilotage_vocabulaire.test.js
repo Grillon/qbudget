@@ -39,9 +39,10 @@ test('dictionnaire 3 → 4 : fusion qui garde les tags de l’utilisateur, sans 
  for(const t of ['facturation','remboursement_achat','CII','CCA_apport','CCA_remboursement','forfait_repas'])assert.ok(cat('Poste').tags.includes(t),t);
  assert.ok(!cat('Traitement / État').tags.includes('facturation'));
  assert.deepEqual(cat('Contexte').tags,['mission','deplacement','quotidien']);
- for(const t of ['mission_ESN','implantation_locale','maintenance_infra'])assert.ok(cat('Projet').tags.includes(t));
+ assert.deepEqual(cat('Projet').tags,['qbudget','microbudget','levelup'],'aucun projet personnel ajouté');
  assert.deepEqual(next.tagCategories.map(c=>c.name).slice(0,4),['Entité','Projet','Poste','Lieu']);
- assert.deepEqual(cat('Lieu').tags,['Lille','Béziers','Montpellier','Lodève'],'Paris reste dans la catégorie de l’utilisateur');
+ assert.deepEqual(cat('Lieu').tags,[],'Lieu livré vide : aucune donnée personnelle par défaut');
+ assert.deepEqual(cat('Mes villes').tags,['Paris'],'catégorie de l’utilisateur intacte');
  assert.equal(next.tagCategories.at(-1).name,'Mes villes');
  assert.deepEqual(tags.validate(next.tagCategories),next.tagCategories);
  assert.strictEqual(tags.upgradeCategories(next),next);

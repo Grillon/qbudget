@@ -27,6 +27,8 @@ test('démo : les huit catégories sont illustrées et chaque dépense a un clas
  const expenses=m.rows.filter(r=>r.amount<0&&!e.isFloating(r));
  const values=(row,name)=>e.tagsByCategory(m,row,categories.find(c=>c.name===name));
  for(const category of categories){
+  // Lieu est livré vide (0.26.3) : aucune donnée personnelle par défaut.
+  if(!category.tags.length){assert.equal(category.name,'Lieu');continue}
   assert.ok(expenses.some(row=>e.tagsByCategory(m,row,category).length),category.name);
   assert.ok(m.rows.every(row=>e.tagsByCategory(m,row,category).length<=1),category.name);
  }
