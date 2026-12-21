@@ -2,6 +2,10 @@
 
 Le [README](README.md) décrit l’utilisation actuelle. Le [CHANGELOG](CHANGELOG.md) conserve le détail historique.
 
+## 0.26.4 — Compte courant d’associé
+
+Le Pilotage suit ce que votre société vous doit : vos apports (à partir du solde établi par votre comptable, si vous le saisissez) et vos notes de frais. Chaque remboursement reçu est rapproché des frais les plus anciens : vous voyez ce qui reste à rembourser, et un remboursement en double est signalé. Choisissez l’Entité de votre société dans la carte pour commencer.
+
 ## 0.26.3 — Aucune donnée personnelle par défaut
 
 qbudget n’impose plus aucune valeur personnelle : la catégorie Lieu est vide, la mission demande votre jour de facturation, votre délai et votre règle de paiement (N jours, N jours fin de mois ou fin de mois + N jours). Vos réglages et vos tags déjà saisis sont conservés.

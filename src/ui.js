@@ -1,6 +1,6 @@
 // Interface navigateur, comportement et disposition.
 'use strict';
-const UI_VERSION='0.26.3';
+const UI_VERSION='0.26.4';
 globalThis.QBudgetUI=Object.freeze({version:UI_VERSION});
 const $=id=>document.getElementById(id),KEY='qbudget-mvp-1',LAYOUT_KEY='qbudget-layout-v1';
 $('appVersion').textContent='V'+QBudgetVersion.version;document.title='qbudget V'+QBudgetVersion.version+' — tableau de bord & éditeur';let model={rows:[],notes:{},references:{},rules:{},accounts:[],excludedAccounts:[],labelAssociations:[],tagCategories:QBudgetTags.defaults(),donutCategory:'',sunburstDepth:2,hierarchyView:'sunburst',excludeTransfersFromCharts:true,tagDefaultsVersion:QBudgetTags.defaultsVersion};let selected='';const selectedRowIds=new Set();let displayedEditableIds=[];let tableRowLimit=150;let editorApi=null;let chartSelection=null;let breakdownSnapshot=null;const currencyFormatter=new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}),decimalFormatter=new Intl.NumberFormat('fr-FR');const amount=n=>currencyFormatter.format(n);const numeric=v=>{const x=String(v??'').trim().replace(/\s/g,'').replace(',','.');return x===''?null:Number.isFinite(Number(x))?Number(x):null};const dateStr=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;const asDate=s=>new Date(s+'T12:00:00');const today=dateStr(new Date());$('asof').value=today;
@@ -782,6 +782,44 @@ function renderTreasuries(){
   block.append(title,accounts,figures);host.append(block);
  }
 }
+// 0.26.4 : compte courant d'associé (calcul dans le moteur). Aucun réglage par défaut.
+const ccaStates={remboursee:'Remboursée',partielle:'Partiellement remboursée',a_rembourser:'À rembourser'};
+function renderCca(){
+ const category=(model.tagCategories||[]).find(c=>c.name==='Entité'&&c.source!=='type'),entities=category?.tags||[];
+ const sel=$('ccaCompany'),c=model.cca,prev=sel.value;
+ sel.replaceChildren(new Option('Choisir…',''),...entities.map(t=>new Option(t,t)));
+ if(c){sel.value=entities.find(t=>t.toLocaleLowerCase('fr')===c.company.toLocaleLowerCase('fr'))||'';$('ccaStartAmount').value=c.startAmount===null?'':decimalFormatter.format(c.startAmount);$('ccaStartDate').value=c.startDate||''}
+ else if(entities.includes(prev))sel.value=prev;
+ $('deleteCca').hidden=!c;
+ const host=$('ccaSummary'),body=$('ccaFrais');host.replaceChildren();body.replaceChildren();$('ccaFraisWrap').hidden=true;
+ const status=$('ccaStatus');
+ if(!c){status.textContent=status.dataset.keep?status.textContent:'Choisis l’Entité de la société pour suivre le CCA. Le solde de départ (celui de ton comptable) est facultatif.';delete status.dataset.keep;return}
+ const at=$('asof').value||today,until=$('horizon').value||at,s=QBudgetEngine.ccaStatement(model,at,until);
+ if(!s){status.textContent='Date bancaire invalide.';return}
+ status.textContent=(s.companyAccounts.length?'Comptes de la société : '+s.companyAccounts.join(' · ')+'.':'Aucun compte n’a l’Entité « '+s.company+' » (Réglages › Comptes) : tous les comptes sont lus comme perso.')+(s.startDate?' Opérations comptées après le '+displayDate(s.startDate)+'.':'');
+ const block=(entity,title,rows)=>{const section=document.createElement('section');section.className='treasury';section.dataset.cca=entity;const h=document.createElement('h3');h.textContent=title;const dl=document.createElement('dl');
+  for(const [label,value,cls,note] of rows){const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=label;dd.textContent=value;if(cls)dd.className=cls;if(note){const small=document.createElement('small');small.textContent=note;dd.append(small)}dl.append(dt,dd)}
+  section.append(h,dl);host.append(section)};
+ const due=s.frais.items.filter(i=>i.state!=='remboursee');
+ block('apports','Apports',[['Solde de départ',amount(s.apports.start),'',s.startDate?'Au '+displayDate(s.startDate):''],['Apports ajoutés',amount(s.apports.added)],['Remboursés',amount(s.apports.repaid)],['Reste dû',amount(s.apports.balance)]]);
+ block('frais','Notes de frais',[['Dépensé',amount(s.frais.spent)],['Remboursé',amount(s.frais.repaid)],
+  s.frais.overpaid>0?['Trop remboursé',amount(s.frais.overpaid),'is-warning','Remboursement en double ou frais non tagués']:['Reste dû',amount(Math.max(0,s.frais.balance)),'',due.length?due.length+' note'+(due.length>1?'s':'')+' à rembourser':'Tout est remboursé']]);
+ const rows=[['À la date bancaire',amount(s.total),s.total<0?'is-negative':'']];
+ if(s.until>s.at)rows.push(['Fin de période',amount(s.projected),s.projected<0?'is-negative':'',s.projected!==s.total?'Avec les opérations prévues':'Aucune opération prévue']);
+ block('total','CCA total',rows);
+ const items=[...s.frais.items].reverse().slice(0,60);
+ for(const item of items){const tr=document.createElement('tr');tr.dataset.id=item.id;tr.dataset.state=item.state;
+  const cell=(text,cls)=>{const td=document.createElement('td');td.textContent=text;if(cls)td.className=cls;tr.append(td)};
+  cell(tableDate(item.date));cell(item.desc);cell(item.bank);cell(amount(item.amount),'right');
+  cell(item.state==='remboursee'?ccaStates.remboursee+' le '+tableDate(item.paidDate):item.state==='partielle'?ccaStates.partielle+' · reste '+amount(item.remaining):ccaStates.a_rembourser,item.state==='remboursee'?'':'is-due');
+  body.append(tr)}
+ $('ccaFraisWrap').hidden=!items.length;
+}
+$('saveCca').onclick=()=>{
+ try{model.cca=QBudgetEngine.validateCca({company:$('ccaCompany').value,startAmount:$('ccaStartAmount').value,startDate:$('ccaStartDate').value});save();render()}
+ catch(error){$('ccaStatus').textContent='CCA non enregistré : '+error.message}
+};
+$('deleteCca').onclick=()=>{if(!confirm('Supprimer le réglage du CCA ? Aucune opération n’est modifiée.'))return;delete model.cca;$('ccaStartAmount').value='';$('ccaStartDate').value='';$('ccaStatus').textContent='Réglage du CCA supprimé.';$('ccaStatus').dataset.keep='1';save();render()};
 function renderPilotDetails(forecast){
  const {at,until,opening,minimum,events,diagnostics=[]}=forecast;
  const minimumDate=minimum===opening?at:events.find(event=>event.balance===minimum)?.date;
@@ -1003,7 +1041,7 @@ function render(){
   else if(editorPage==='journal')editorApi?.render();
  }else{
   renderAccounts();
-  if(activeView==='pilotage'){renderPilotDetails(renderSummary());renderTreasuries()}
+  if(activeView==='pilotage'){renderPilotDetails(renderSummary());renderTreasuries();renderCca()}
   else if(activeView==='analysis'){
    renderAnalysisTagFilter();
    renderVisuals();renderRows();

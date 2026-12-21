@@ -5,7 +5,7 @@
  root.QBudgetTags=api;
 })(typeof globalThis!=='undefined'?globalThis:this,function(root){
  'use strict';
- const version='0.26.3',defaultsVersion=4;
+ const version='0.26.4',defaultsVersion=4;
  // Dictionnaire d’exploration ; le schéma reste en version 1.
  const defaultData=[
   {name:'Entité',tags:['Micro','SASU','Perso','exploration'],source:'tags'},

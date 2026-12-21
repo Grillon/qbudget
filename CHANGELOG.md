@@ -1,3 +1,10 @@
+# qbudget V0.26.4 — Compte courant d’associé
+
+- **Pilotage › Compte courant d’associé (CCA)** : ce que la société doit à l’associé, notes de frais comprises. Réglage sans valeur par défaut : Entité société (obligatoire), solde de départ facultatif et sa date d’arrêté (exigée avec un solde). Seuls les comptes hors Entité société comptent, pour ne pas compter deux fois un virement ; seules les opérations postérieures à la date d’arrêté s’ajoutent.
+- Deux sous-totaux : **Apports** (solde de départ + dépenses `CCA_apport` − virements reçus `CCA_remboursement`) et **Notes de frais** (dépenses `noteDeFrais` ou `payéPerso` − virements reçus `noteDeFrais`), plus le **CCA total** à la date bancaire et en fin de période (opérations prévues comprises).
+- **Rapprochement** : chaque remboursement solde les notes les plus anciennes d’abord (virement groupé possible) ; liste des notes avec « Remboursée le … », « Partiellement remboursée · reste … » ou « À rembourser » ; un excédent s’affiche **Trop remboursé**. Aucun remboursement prévu automatiquement.
+- Réglage sauvegardé dans les annotations (`cca`) et validé à l’import. Moteur 0.26.4 (`validateCca`, `ccaStatement`). Chiffres de référence identiques dans 25 situations ; 7 tests unitaires, 7 contrôles navigateur.
+
 # qbudget V0.26.3 — Aucune donnée personnelle par défaut
 
 - **Valeurs par défaut génériques** : Lieu est livré vide ; les projets et lieux ajoutés au dictionnaire en 0.26.0 sont retirés des valeurs par défaut (un budget qui les a déjà les garde, ce sont ses tags) ; la démo n’en porte plus ; le nom de compte n’est plus pré-rempli.

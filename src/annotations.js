@@ -6,8 +6,8 @@
  root.QBudgetAnnotations=api;
 })(typeof globalThis!=='undefined'?globalThis:this,function(root){
  'use strict';
- const version='0.26.3';
- const fields=['transferBacklog','recurrenceBacklog','recurrenceIgnored','accountEntities','mission','labelAssociations','bankIdentities','pendingClassifications','version','notes','references','rules','accounts','excludedAccounts','tagCategories','donutCategory','sunburstDepth','hierarchyView','hierarchyDimensions','excludeTransfersFromCharts','tagDefaultsVersion','manualRows','importLog','importReviews','importIgnored'];
+ const version='0.26.4';
+ const fields=['transferBacklog','recurrenceBacklog','recurrenceIgnored','accountEntities','mission','cca','labelAssociations','bankIdentities','pendingClassifications','version','notes','references','rules','accounts','excludedAccounts','tagCategories','donutCategory','sunburstDepth','hierarchyView','hierarchyDimensions','excludeTransfersFromCharts','tagDefaultsVersion','manualRows','importLog','importReviews','importIgnored'];
  const plain=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
  const bankId=/^[a-f0-9]{64}-\d{4,}$/;
  const classificationKey=entry=>JSON.stringify([entry.kind,entry.id,entry.reference||'']);
@@ -22,6 +22,8 @@
   if(model.accountEntities&&Object.keys(model.accountEntities).length)obj.accountEntities=model.accountEntities;
   // 0.26.2 : mission au TJM (factures et TVA prévues).
   if(model.mission)obj.mission=model.mission;
+  // 0.26.4 : CCA (Entité société, solde de départ facultatif).
+  if(model.cca)obj.cca=model.cca;
   return JSON.parse(JSON.stringify(obj));
  }
  function validateInput(input){
@@ -64,6 +66,7 @@
   imported.recurrenceIgnored=recurrences.validateIgnored(o.recurrenceIgnored??model.recurrenceIgnored??[]);
   imported.accountEntities=engine.validateAccountEntities(o.accountEntities??model.accountEntities??{});
   imported.mission=engine.validateMission(o.mission??model.mission??null);
+  imported.cca=engine.validateCca(o.cca??model.cca??null);
   return reconcileClassification(engine.reimportBankRows(tagsApi.normalizePersonalTag(tagsApi.upgradeCategories(imported)),imported.rows,resolve));
  }
  function exportJson(model){return JSON.stringify(exportObject(model),null,2)}

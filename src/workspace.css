@@ -1024,6 +1024,12 @@ details.help > p {
 .treasury dd{margin:0;text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
 .treasury dd small{display:block;font-weight:400;color:var(--workspace-muted,#627083);font-size:11px}
 .treasury dd.is-negative{color:#a2253b}
+/* 0.26.4 : compte courant d'associé */
+#dashboard > .pilot-cca{grid-column:span 12}
+.cca-form .field{flex:1 1 160px}
+.cca-frais{max-height:360px;margin-top:10px}
+.cca-frais td.is-due{color:#a2253b;font-weight:700}
+.treasury dd.is-warning{color:#a2253b}
 /* 0.26.2 : mission au TJM */
 .mission-form .field{flex:1 1 150px}
 .mission-schedule{max-height:420px;margin-top:10px}

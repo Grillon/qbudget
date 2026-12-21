@@ -54,6 +54,19 @@ Par défaut :
 
 Une facture déjà encaissée n'est plus prévue.
 
+## Compte courant d'associé (0.26.4)
+
+Le CCA est ce que la société doit à l'associé. Une note de frais non remboursée en fait partie : qbudget les suit ensemble, en deux sous-totaux. Carte **Pilotage › Compte courant d'associé**, sans aucune valeur par défaut :
+- **Entité société** (obligatoire) : ses comptes sont ignorés, seuls les comptes perso comptent, pour ne pas compter deux fois un même virement ;
+- **solde de départ** (facultatif, celui du comptable) et sa **date d'arrêté** : seules les opérations postérieures s'y ajoutent.
+
+| Sous-total | Augmente avec | Diminue avec |
+|---|---|---|
+| Apports | solde de départ, dépenses taguées `CCA_apport` | virements reçus tagués `CCA_remboursement` |
+| Notes de frais | dépenses taguées `noteDeFrais` ou `payéPerso` | virements reçus tagués `noteDeFrais` |
+
+Chaque remboursement solde les notes de frais les plus anciennes d'abord ; un virement groupé peut en solder plusieurs. Chaque note affiche « Remboursée le … », « Partiellement remboursée » ou « À rembourser ». Un excédent est signalé « Trop remboursé » (remboursement en double ou frais non tagués). Aucun remboursement n'est prévu automatiquement : une opération prévue taguée `CCA_remboursement` apparaît dans le solde de fin de période et dans les deux trésoreries.
+
 ## Étapes
 
 | Version | Contenu |
@@ -62,8 +75,8 @@ Une facture déjà encaissée n'est plus prévue.
 | 0.26.1 | Trésoreries par Entité de compte, avec point bas |
 | 0.26.2 | Mission au TJM et TVA mise de côté |
 | 0.26.3 | Aucune donnée personnelle par défaut ; règle de paiement modifiable |
-| à venir | CCA (montant de départ facultatif, aucun par défaut ; remboursements prévus ; alerte « CCA épuisé ») |
-| à venir | Trajets et IK (taux saisi par l'utilisateur), notes de frais dues, forfait repas comparé aux repas payés |
+| 0.26.4 | CCA : apports et notes de frais, rapprochement des remboursements |
+| à venir | Trajets et IK (taux saisi par l'utilisateur), forfait repas comparé aux repas payés |
 | à venir | Scénarios (fin de mission, congés) |
 
 Les règles fiscales (frais, forfaits, plafonds, TVA) sont à valider avec un comptable. qbudget enregistre ce qui a été payé, ce qui est dû et ce qui a été remboursé ; il ne tranche pas le droit fiscal.

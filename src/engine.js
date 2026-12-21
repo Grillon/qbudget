@@ -602,6 +602,58 @@ function treasuries(model,at,until){
   return {entity,accounts:[...accounts],opening:f.opening,closing:f.closing,minimum:f.minimum,minimumDate,events:f.events,...(f.diagnostics?{diagnostics:f.diagnostics}:{})};
  });
 }
+// 0.26.4 : compte courant d'associé (CCA) — ce que la société doit à l'associé. Calculé depuis les comptes
+// qui n'appartiennent pas à l'Entité société (model.cca.company), pour ne pas compter deux fois un virement.
+// Deux sous-totaux : Apports (solde de départ + CCA_apport − CCA_remboursement) et Notes de frais
+// (dépenses noteDeFrais/payéPerso − virements reçus noteDeFrais). Chaque remboursement solde les frais les plus
+// anciens d'abord ; un excédent signale un remboursement en trop. Aucune valeur par défaut.
+function validateCca(input){
+ if(input===undefined||input===null)return null;
+ if(typeof input!=='object'||Array.isArray(input))throw Error('Réglage du CCA invalide');
+ const company=typeof input.company==='string'?input.company.trim():'';
+ if(!company)throw Error('Entité société attendue');
+ const raw=input.startAmount,hasAmount=raw!==undefined&&raw!==null&&String(raw).trim()!=='';
+ const startAmount=hasAmount?Number(String(raw).replace(/\s/g,'').replace(',','.')):null;
+ if(hasAmount&&(!Number.isFinite(startAmount)||startAmount<0||startAmount>100000000))throw Error('Solde de départ du CCA invalide');
+ const startDate=typeof input.startDate==='string'?input.startDate.trim():'';
+ if(startDate&&!validDate(startDate))throw Error('Date du solde de départ invalide');
+ if(hasAmount&&!startDate)throw Error('Date du solde de départ attendue');
+ return {company,startAmount:hasAmount?Math.round(startAmount*100)/100:null,startDate};
+}
+const ccaKind=(has,value)=>value<0&&has('CCA_apport')?'apport':value>0&&has('CCA_remboursement')?'apportRepaid':value<0&&(has('noteDeFrais')||has('payéPerso'))?'frais':value>0&&has('noteDeFrais')?'fraisRepaid':'';
+function ccaStatement(model,at,until){
+ const settings=model.cca;if(!settings||!validDate(at))return null;
+ const map=model.accountEntities||{},company=fold(settings.company);
+ const companyAccounts=accountNames(model).filter(bank=>fold(map[bank]||'')===company);
+ const context=createReadContext(model),from=settings.startDate||'';
+ const end=validDate(until)&&until>at?until:at;
+ const round=v=>Math.round(v*100)/100;
+ const rows=(model.rows||[]).filter(r=>!isFloating(r)&&validDate(r.date)&&r.date>from&&r.date<=end&&!companyAccounts.includes(r.bank)&&Number(r.amount))
+  .sort((a,b)=>a.date.localeCompare(b.date)||String(a.id).localeCompare(String(b.id)));
+ const apports={start:settings.startAmount||0,added:0,repaid:0},items=[],refunds=[],planned={apports:0,frais:0};
+ for(const row of rows){
+  const value=Number(row.amount),kind=ccaKind(tagMatcher(model,row,context),value);
+  if(!kind)continue;
+  // Prévu (saisie prévue ou date après la date bancaire) : compte seulement dans le solde de fin de période.
+  if(row.nature==='planned'||row.date>at){planned[kind.startsWith('apport')?'apports':'frais']-=value;continue}
+  if(kind==='apport')apports.added-=value;
+  else if(kind==='apportRepaid')apports.repaid+=value;
+  else (kind==='frais'?items:refunds).push({id:row.id,date:row.date,desc:row.desc||'',bank:row.bank,amount:round(Math.abs(value)),...(kind==='frais'?{paid:0,paidDate:''}:{})});
+ }
+ let overpaid=0;
+ for(const refund of refunds){
+  let left=refund.amount;
+  for(const item of items){if(left<0.005)break;const due=round(item.amount-item.paid);if(due<0.005)continue;const part=Math.min(due,left);item.paid=round(item.paid+part);item.paidDate=refund.date;left=round(left-part)}
+  overpaid=round(overpaid+Math.max(0,left));
+ }
+ for(const item of items){item.remaining=round(item.amount-item.paid);item.state=item.remaining<0.005?'remboursee':item.paid>0?'partielle':'a_rembourser'}
+ const spent=round(items.reduce((s,i)=>s+i.amount,0)),repaid=round(refunds.reduce((s,r)=>s+r.amount,0));
+ const apportBalance=round(apports.start+apports.added-apports.repaid),fraisBalance=round(spent-repaid),total=round(apportBalance+fraisBalance);
+ return {company:settings.company,companyAccounts,startDate:from,at,until:end,
+  apports:{start:round(apports.start),added:round(apports.added),repaid:round(apports.repaid),balance:apportBalance},
+  frais:{items,refunds,spent,repaid,balance:fraisBalance,overpaid},
+  total,planned:{apports:round(planned.apports),frais:round(planned.frais)},projected:round(total+planned.apports+planned.frais)};
+}
 // CSV d'audit deterministe : les ecritures bancaires sont conservees, jamais dedupliquees.
 const AUDIT_HEADERS=['date','compte','libelle','montant','devise','origine','identifiant','recurrence_id'];
 function auditOperations(model,{scope='all',at,until,account='',overrides={}}={}){
@@ -679,5 +731,5 @@ function check(model){const errors=[],warnings=[];
  if(orphanCount)warnings.push(orphanCount+' annotation(s) sans opération chargée : conservées, rattachement possible dans l’éditeur');
  return {ok:errors.length===0,errors,warnings};
 }
-return {version:'0.26.3',workingDays,validateMission,missionSchedule,missionEvents,treasuries,accountEntityFor,validateAccountEntities,averagedRuleAmounts,ruleAmount,validDate,addMonths,createReadContext,currencyDiagnostics,compileSearch,readCsv,mergeAnnotations,reimportBankRows,mergeBankRows,resolveImportReview,restoreIgnored,reassignAnnotation,pendingBankMatches,resolveBankMatch,safeBankMatchChoice,resolveSafeBankMatches,tagCategories,tagsByCategory,organizedTags,expenseBreakdown,expenseCategoryTotals,validateTagCategories,validateLabelAssociations,automaticTagsFor,manualTagsFor,labelAssociationPreview,knownTags,isFloating,accountNames,cashAccountNames,includedAccountNames,excludedAccountNames,tagsFor,rowHasTag,tagMatcher,matchesTagStates,operationMatchesFilter,hasOperationFilter,filteredImpact,pendingOperations,balanceAt,totalBalance,shiftDate,recurrenceEvents,forecast,check,auditOperations,auditCsv,recurrencePreview};
+return {version:'0.26.4',validateCca,ccaStatement,workingDays,validateMission,missionSchedule,missionEvents,treasuries,accountEntityFor,validateAccountEntities,averagedRuleAmounts,ruleAmount,validDate,addMonths,createReadContext,currencyDiagnostics,compileSearch,readCsv,mergeAnnotations,reimportBankRows,mergeBankRows,resolveImportReview,restoreIgnored,reassignAnnotation,pendingBankMatches,resolveBankMatch,safeBankMatchChoice,resolveSafeBankMatches,tagCategories,tagsByCategory,organizedTags,expenseBreakdown,expenseCategoryTotals,validateTagCategories,validateLabelAssociations,automaticTagsFor,manualTagsFor,labelAssociationPreview,knownTags,isFloating,accountNames,cashAccountNames,includedAccountNames,excludedAccountNames,tagsFor,rowHasTag,tagMatcher,matchesTagStates,operationMatchesFilter,hasOperationFilter,filteredImpact,pendingOperations,balanceAt,totalBalance,shiftDate,recurrenceEvents,forecast,check,auditOperations,auditCsv,recurrencePreview};
 });

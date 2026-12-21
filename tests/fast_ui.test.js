@@ -39,7 +39,7 @@ test('vues séparées : aucun rendu de Plotly depuis l’éditeur et aucune reco
  const editorBranch=render.slice(render.indexOf("if(activeView==='editor')"),render.indexOf('renderAccounts()'));
  assert.match(editorBranch,/editorApi\?\.render\(\)/);
  assert.doesNotMatch(editorBranch,/renderSummary|renderVisuals/);
- assert.match(render,/if\(activeView==='pilotage'\)\{renderPilotDetails\(renderSummary\(\)\);renderTreasuries\(\)\}/);
+ assert.match(render,/if\(activeView==='pilotage'\)\{renderPilotDetails\(renderSummary\(\)\);renderTreasuries\(\);renderCca\(\)\}/);
  assert.match(render,/renderVisuals\(\);renderRows\(\)/);
  const save=ui.slice(ui.indexOf('function save()'),ui.indexOf('function load()'));
  assert.doesNotMatch(save,/editorApi\?\.render/);
