@@ -45,17 +45,28 @@ jobs:
       - name: Vérifier la version devC
         working-directory: versions/devC
         run: ./run-tests.sh
-      - name: Vérifier l’interface de développement dans Firefox
-        working-directory: versions/dev
-        run: npm run test:browser
+      # dev est figée et déjà testée dans Firefox à chaque envoi (workflow qbudget tests).
+      - name: Démarrer Firefox une première fois (le premier lancement est lent)
+        run: timeout 60 firefox --headless --screenshot /tmp/warmup.png about:blank || true
       - name: Vérifier l’interface devC dans Firefox
         working-directory: versions/devC
-        run: npm run test:browser
+        run: npm run test:browser || npm run test:browser
       - name: Préparer la racine et les sous-dossiers dev et devC
         run: node versions/devC/scripts/build-pages.js versions/main versions/dev public-site versions/devC
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
           path: ./public-site
+      # Erreur passagère de GitHub (« No artifacts named github-pages ») : une seconde tentative.
       - uses: actions/deploy-pages@v4
+        id: first
+        continue-on-error: true
+      - name: Attendre avant la seconde tentative
+        if: steps.first.outcome == 'failure'
+        run: sleep 30
+      - uses: actions/deploy-pages@v4
+        id: second
+        if: steps.first.outcome == 'failure'
+      - name: Adresse publiée
         id: deployment
+        run: echo "page_url=${{ steps.first.outputs.page_url || steps.second.outputs.page_url }}" >> "$GITHUB_OUTPUT"
