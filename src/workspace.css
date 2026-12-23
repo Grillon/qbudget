@@ -707,7 +707,7 @@
 
   .workspace-nav .main-tabs {
     display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(6, minmax(0, 1fr));
     gap: 2px;
     position: static;
   }
@@ -1030,6 +1030,16 @@ details.help > p {
 .cca-frais{max-height:360px;margin-top:10px}
 .cca-frais td.is-due{color:#a2253b;font-weight:700}
 .treasury dd.is-warning{color:#a2253b}
+/* 0.27.0 : Outils › IK */
+#dashboard > .tool-ik{grid-column:span 12}
+.ik-form .field,.ik-journey-form .field,.ik-trip-form .field{flex:1 1 150px}
+.ik-check{flex-direction:row;align-items:center;gap:6px}
+.ik-scale{display:flex;flex-wrap:wrap;gap:10px 16px;border:1px solid var(--workspace-line,#dce3ed);border-radius:8px;margin:10px 0}
+.ik-scale .field{flex:1 1 160px}
+.ik-trips{list-style:none;padding:0;display:flex;flex-wrap:wrap;gap:8px}
+.ik-trips li{display:flex;gap:8px;align-items:center;border:1px solid var(--workspace-line,#dce3ed);border-radius:8px;padding:4px 8px}
+.ik-trips li button{padding:2px 8px;min-height:0}
+.ik-table{max-height:360px;margin-top:6px}
 /* 0.26.2 : mission au TJM */
 .mission-form .field{flex:1 1 150px}
 .mission-schedule{max-height:420px;margin-top:10px}

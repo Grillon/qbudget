@@ -6,8 +6,8 @@
  root.QBudgetAnnotations=api;
 })(typeof globalThis!=='undefined'?globalThis:this,function(root){
  'use strict';
- const version='0.26.4';
- const fields=['transferBacklog','recurrenceBacklog','recurrenceIgnored','accountEntities','mission','cca','labelAssociations','bankIdentities','pendingClassifications','version','notes','references','rules','accounts','excludedAccounts','tagCategories','donutCategory','sunburstDepth','hierarchyView','hierarchyDimensions','excludeTransfersFromCharts','tagDefaultsVersion','manualRows','importLog','importReviews','importIgnored'];
+ const version='0.27.0';
+ const fields=['transferBacklog','recurrenceBacklog','recurrenceIgnored','accountEntities','mission','cca','ik','labelAssociations','bankIdentities','pendingClassifications','version','notes','references','rules','accounts','excludedAccounts','tagCategories','donutCategory','sunburstDepth','hierarchyView','hierarchyDimensions','excludeTransfersFromCharts','tagDefaultsVersion','manualRows','importLog','importReviews','importIgnored'];
  const plain=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
  const bankId=/^[a-f0-9]{64}-\d{4,}$/;
  const classificationKey=entry=>JSON.stringify([entry.kind,entry.id,entry.reference||'']);
@@ -24,6 +24,8 @@
   if(model.mission)obj.mission=model.mission;
   // 0.26.4 : CCA (Entité société, solde de départ facultatif).
   if(model.cca)obj.cca=model.cca;
+  // 0.27.0 : IK (Outils).
+  if(model.ik)obj.ik=model.ik;
   return JSON.parse(JSON.stringify(obj));
  }
  function validateInput(input){
@@ -67,6 +69,7 @@
   imported.accountEntities=engine.validateAccountEntities(o.accountEntities??model.accountEntities??{});
   imported.mission=engine.validateMission(o.mission??model.mission??null);
   imported.cca=engine.validateCca(o.cca??model.cca??null);
+  imported.ik=engine.validateIk(o.ik??model.ik??null);
   return reconcileClassification(engine.reimportBankRows(tagsApi.normalizePersonalTag(tagsApi.upgradeCategories(imported)),imported.rows,resolve));
  }
  function exportJson(model){return JSON.stringify(exportObject(model),null,2)}

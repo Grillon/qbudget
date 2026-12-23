@@ -568,6 +568,7 @@ function recurrenceEvents(model,start,end,account=''){
   for(const d of ruleDates(rule,start,end))events.push({date:d,amount:value,desc:rule.desc,ruleId:rule.id,account:rule.account,...(currency(rule)!=='EUR'?{currency:currency(rule)}:{})});
  }
  events.push(...missionEvents(model,start,end,scope));
+ events.push(...ikEvents(model,start,end,scope));
  for(const row of rows.filter(r=>!isFloating(r)&&r.date>start&&r.date<=end)){
   // Une opération datée et l’échéance calculée restent visibles toutes les deux.
   // Aucun rapprochement automatique : l’utilisateur décide.
@@ -602,6 +603,74 @@ function treasuries(model,at,until){
   return {entity,accounts:[...accounts],opening:f.opening,closing:f.closing,minimum:f.minimum,minimumDate,events:f.events,...(f.diagnostics?{diagnostics:f.diagnostics}:{})};
  });
 }
+// 0.27.0 : indemnités kilométriques (Outils). Barème fiscal des voitures pré-rempli, modifiable :
+// jusqu'à 5 000 km : d × a1 ; de 5 001 à 20 000 km : d × a2 + b2 ; au-delà : d × a3 (d = km de l'année).
+// Valeurs du dernier barème connu (inchangé depuis 2023), à vérifier chaque année. Véhicule électrique : + 20 %.
+// Aucun trajet, compte ni rythme par défaut. Chaque période vaut f(km cumulés en fin de période) − f(km cumulés avant),
+// dans l'année civile : la somme des périodes égale l'IK annuelle.
+const ikScales=Object.freeze({'3':{a1:0.529,a2:0.316,b2:1065,a3:0.37},'4':{a1:0.606,a2:0.34,b2:1330,a3:0.407},'5':{a1:0.636,a2:0.357,b2:1395,a3:0.427},'6':{a1:0.665,a2:0.374,b2:1457,a3:0.447},'7':{a1:0.697,a2:0.394,b2:1515,a3:0.47}});
+const ikFrequencies=['mensuel','trimestriel','annuel'];
+function validateIk(input){
+ if(input===undefined||input===null)return null;
+ if(typeof input!=='object'||Array.isArray(input))throw Error('Réglage des IK invalide');
+ const num=(v,min,max,label)=>{const x=Number(String(v??'').replace(',','.'));if(String(v??'').trim()===''||!Number.isFinite(x)||x<min||x>max)throw Error(label+' invalide');return x};
+ const cv=String(input.cv||'');if(!Object.hasOwn(ikScales,cv))throw Error('Puissance fiscale à choisir');
+ if(!ikFrequencies.includes(input.frequency))throw Error('Rythme de remboursement à choisir');
+ const personalAccount=typeof input.personalAccount==='string'?input.personalAccount.trim():'';
+ if(!personalAccount)throw Error('Compte perso qui reçoit le remboursement attendu');
+ const companyAccount=typeof input.companyAccount==='string'?input.companyAccount.trim():'';
+ if(companyAccount&&companyAccount===personalAccount)throw Error('Le compte de la société doit différer du compte perso');
+ const s=input.scale||ikScales[cv];
+ const scale={a1:num(s.a1,0,10,'Coefficient jusqu’à 5 000 km'),a2:num(s.a2,0,10,'Coefficient de 5 001 à 20 000 km'),b2:num(s.b2,0,100000,'Montant fixe de 5 001 à 20 000 km'),a3:num(s.a3,0,10,'Coefficient au-delà de 20 000 km')};
+ const ids=new Set(),id=(v,prefix,i)=>{const x=typeof v==='string'&&v.trim()?v.trim():prefix+i;if(ids.has(x))throw Error('Identifiant en double : '+x);ids.add(x);return x};
+ const trips=(input.trips||[]).map((t,i)=>{const label=String(t?.label||'').trim();if(!label)throw Error('Trajet sans libellé');return {id:id(t.id,'t',i),label,km:Math.round(num(t.km,0.1,5000,'Distance du trajet « '+label+' »')*10)/10}});
+ const journeys=(input.journeys||[]).map((j,i)=>{
+  if(!validDate(j?.date))throw Error('Date de déplacement invalide');
+  const label=String(j.label||'').trim()||'Déplacement';
+  return {id:id(j.id,'j',i),date:j.date,label,km:Math.round(num(j.km,0.1,5000,'Distance du déplacement du '+j.date)*10)/10,roundTrip:j.roundTrip!==false,count:Math.round(num(j.count??1,1,100,'Nombre de fois'))};
+ }).sort((a,b)=>a.date.localeCompare(b.date)||a.id.localeCompare(b.id));
+ return {cv,electric:input.electric===true,scale,frequency:input.frequency,delay:Math.round(num(input.delay??0,0,365,'Délai de remboursement')),personalAccount,companyAccount,trips,journeys};
+}
+function ikAmount(scale,km){return cents(km<=5000?km*scale.a1:km<=20000?km*scale.a2+scale.b2:km*scale.a3)}
+const journeyKm=j=>Math.round(j.km*(j.roundTrip?2:1)*j.count*10)/10;
+function ikPeriod(date,frequency){
+ const y=date.slice(0,4),m=Number(date.slice(5,7));
+ if(frequency==='annuel')return {key:y,start:y+'-01-01',end:y+'-12-31'};
+ const first=frequency==='trimestriel'?Math.floor((m-1)/3)*3+1:m,last=frequency==='trimestriel'?first+2:m,mm=n=>String(n).padStart(2,'0');
+ const endDay=new Date(Date.UTC(Number(y),last,0)).getUTCDate();
+ return {key:frequency==='trimestriel'?`${y}-T${(first+2)/3}`:`${y}-${mm(m)}`,start:`${y}-${mm(first)}-01`,end:`${y}-${mm(last)}-${mm(endDay)}`};
+}
+function ikSchedule(model){
+ const ik=model.ik;if(!ik)return [];
+ const periods=new Map();
+ for(const j of ik.journeys){const p=ikPeriod(j.date,ik.frequency);if(!periods.has(p.key))periods.set(p.key,{...p,km:0,journeys:0});const item=periods.get(p.key);item.km=Math.round((item.km+journeyKm(j))*10)/10;item.journeys++}
+ const out=[],cumul=new Map(),factor=ik.electric?1.2:1;
+ for(const p of [...periods.values()].sort((a,b)=>a.start.localeCompare(b.start))){
+  const year=p.start.slice(0,4),before=cumul.get(year)||0,after=Math.round((before+p.km)*10)/10;cumul.set(year,after);
+  out.push({period:p.key,start:p.start,end:p.end,km:p.km,journeys:p.journeys,yearKm:after,amount:cents((ikAmount(ik.scale,after)-ikAmount(ik.scale,before))*factor),paymentDate:addDays(p.end,ik.delay)});
+ }
+ return out;
+}
+// Un virement reçu sur le compte perso (même montant à 1 € près, entre la fin de période et 60 jours après la date prévue)
+// solde une période : elle n'est plus prévue. Chaque virement ne solde qu'une période.
+function ikReceived(model,schedule){
+ const ik=model.ik,used=new Set(),paid=new Map();
+ const actual=(model.rows||[]).filter(r=>r.bank===ik.personalAccount&&!r.forecast&&r.nature!=='planned'&&!isFloating(r)&&Number(r.amount)>0);
+ for(const p of schedule){if(!p.amount)continue;const match=actual.filter(r=>!used.has(r.id)&&Math.abs(Number(r.amount)-p.amount)<=1&&r.date>=p.end&&r.date<=addDays(p.paymentDate,60)).sort((a,b)=>a.date.localeCompare(b.date))[0];if(match){used.add(match.id);paid.set(p.period,match)}}
+ return paid;
+}
+function ikEvents(model,start,end,scope){
+ const ik=model.ik;if(!ik||!validDate(start)||!validDate(end))return [];
+ const schedule=ikSchedule(model),paid=ikReceived(model,schedule),events=[];
+ for(const p of schedule){
+  if(!p.amount||paid.has(p.period)||p.paymentDate<=start||p.paymentDate>end)continue;
+  const desc=`IK ${p.period} (${decimal(p.km)} km)`;
+  if(scope.has(ik.personalAccount))events.push({date:p.paymentDate,amount:p.amount,desc,account:ik.personalAccount,ik:p.period,tags:['IK']});
+  if(ik.companyAccount&&scope.has(ik.companyAccount))events.push({date:p.paymentDate,amount:-p.amount,desc,account:ik.companyAccount,ik:p.period,tags:['IK']});
+ }
+ return events;
+}
+const decimal=v=>String(v).replace('.',',');
 // 0.26.4 : compte courant d'associé (CCA) — ce que la société doit à l'associé. Calculé depuis les comptes
 // qui n'appartiennent pas à l'Entité société (model.cca.company), pour ne pas compter deux fois un virement.
 // Deux sous-totaux : Apports (solde de départ + CCA_apport − CCA_remboursement) et Notes de frais
@@ -620,7 +689,7 @@ function validateCca(input){
  if(hasAmount&&!startDate)throw Error('Date du solde de départ attendue');
  return {company,startAmount:hasAmount?Math.round(startAmount*100)/100:null,startDate};
 }
-const ccaKind=(has,value)=>value<0&&has('CCA_apport')?'apport':value>0&&has('CCA_remboursement')?'apportRepaid':value<0&&(has('noteDeFrais')||has('payéPerso'))?'frais':value>0&&has('noteDeFrais')?'fraisRepaid':'';
+const ccaKind=(has,value)=>value<0&&has('CCA_apport')?'apport':value>0&&has('CCA_remboursement')?'apportRepaid':value<0&&(has('noteDeFrais')||has('payéPerso'))?'frais':value>0&&(has('noteDeFrais')||has('IK'))?'fraisRepaid':'';
 function ccaStatement(model,at,until){
  const settings=model.cca;if(!settings||!validDate(at))return null;
  const map=model.accountEntities||{},company=fold(settings.company);
@@ -639,6 +708,19 @@ function ccaStatement(model,at,until){
   if(kind==='apport')apports.added-=value;
   else if(kind==='apportRepaid')apports.repaid+=value;
   else (kind==='frais'?items:refunds).push({id:row.id,date:row.date,desc:row.desc||'',bank:row.bank,amount:round(Math.abs(value)),...(kind==='frais'?{paid:0,paidDate:''}:{})});
+ }
+ // 0.27.0 : les IK dues (Outils) comptent comme des notes de frais, à la fin de chaque période ; les virements
+ // reçus tagués IK les soldent. Une IK future compte dans le solde de fin de période, son remboursement prévu aussi.
+ if(model.ik){
+  const schedule=ikSchedule(model),paid=ikReceived(model,schedule);
+  for(const p of schedule){
+   if(!p.amount||p.end<=from||p.end>end)continue;
+   const desc=`IK ${p.period} (${decimal(p.km)} km)`;
+   if(p.end<=at)items.push({id:'ik:'+p.period,date:p.end,desc,bank:model.ik.personalAccount,amount:p.amount,paid:0,paidDate:'',ik:true});
+   else planned.frais+=p.amount;
+   if(!paid.has(p.period)&&p.paymentDate>at&&p.paymentDate<=end)planned.frais-=p.amount;
+  }
+  items.sort((x,y)=>x.date.localeCompare(y.date)||String(x.id).localeCompare(String(y.id)));
  }
  let overpaid=0;
  for(const refund of refunds){
@@ -685,6 +767,9 @@ function auditOperations(model,{scope='all',at,until,account='',overrides={}}={}
   for(const event of missionEvents(model,at,until,new Set(account?[account]:cashAccountNames(model)))){
    records.push({date:event.date,compte:event.account,libelle:event.desc,montant:event.amount,devise:'EUR',origine:'mission',identifiant:`mission:${event.mission}:${event.month||event.date}`,recurrence_id:''});
   }
+  for(const event of ikEvents(model,at,until,new Set(account?[account]:cashAccountNames(model)))){
+   records.push({date:event.date,compte:event.account,libelle:event.desc,montant:event.amount,devise:'EUR',origine:'ik',identifiant:`ik:${event.ik}:${event.amount>0?'perso':'societe'}`,recurrence_id:''});
+  }
  }
  records.sort((a,b)=>a.date.localeCompare(b.date)||a.compte.localeCompare(b.compte)||a.identifiant.localeCompare(b.identifiant)||a.origine.localeCompare(b.origine));
  return records;
@@ -701,10 +786,10 @@ function recurrencePreview(model,at,until,account='',context=createReadContext(m
   if(!tagsByRule.has(id)||row.date>(tagsByRule.get(id).date||''))tagsByRule.set(id,{date:row.date,tags});
  }
  return auditOperations(model,{scope:'all',at,until,account})
-  .filter(row=>row.origine==='recurrence'||row.origine==='mission')
+  .filter(row=>row.origine==='recurrence'||row.origine==='mission'||row.origine==='ik')
   .map(row=>({id:row.identifiant,bank:row.compte,account:row.compte,
    date:row.date,amount:row.montant,desc:row.libelle,ruleId:row.recurrence_id,...(row.devise!=='EUR'?{currency:row.devise}:{}),
-   tags:row.origine==='mission'?(row.identifiant.startsWith('mission:tva')?['impots']:uniqueTags(['facturation',...(model.mission?.tags||[])])):tagsByRule.get(row.recurrence_id)?.tags||[],forecast:true}))
+   tags:row.origine==='ik'?['IK']:row.origine==='mission'?(row.identifiant.startsWith('mission:tva')?['impots']:uniqueTags(['facturation',...(model.mission?.tags||[])])):tagsByRule.get(row.recurrence_id)?.tags||[],forecast:true}))
   .map(row=>({...row,tags:uniqueTags([...row.tags,...automaticTagsFor(model,row,context)])}));
 }
 function auditCsv(records){
@@ -731,5 +816,5 @@ function check(model){const errors=[],warnings=[];
  if(orphanCount)warnings.push(orphanCount+' annotation(s) sans opération chargée : conservées, rattachement possible dans l’éditeur');
  return {ok:errors.length===0,errors,warnings};
 }
-return {version:'0.26.4',validateCca,ccaStatement,workingDays,validateMission,missionSchedule,missionEvents,treasuries,accountEntityFor,validateAccountEntities,averagedRuleAmounts,ruleAmount,validDate,addMonths,createReadContext,currencyDiagnostics,compileSearch,readCsv,mergeAnnotations,reimportBankRows,mergeBankRows,resolveImportReview,restoreIgnored,reassignAnnotation,pendingBankMatches,resolveBankMatch,safeBankMatchChoice,resolveSafeBankMatches,tagCategories,tagsByCategory,organizedTags,expenseBreakdown,expenseCategoryTotals,validateTagCategories,validateLabelAssociations,automaticTagsFor,manualTagsFor,labelAssociationPreview,knownTags,isFloating,accountNames,cashAccountNames,includedAccountNames,excludedAccountNames,tagsFor,rowHasTag,tagMatcher,matchesTagStates,operationMatchesFilter,hasOperationFilter,filteredImpact,pendingOperations,balanceAt,totalBalance,shiftDate,recurrenceEvents,forecast,check,auditOperations,auditCsv,recurrencePreview};
+return {version:'0.27.0',ikScales,validateIk,ikAmount,ikSchedule,ikEvents,validateCca,ccaStatement,workingDays,validateMission,missionSchedule,missionEvents,treasuries,accountEntityFor,validateAccountEntities,averagedRuleAmounts,ruleAmount,validDate,addMonths,createReadContext,currencyDiagnostics,compileSearch,readCsv,mergeAnnotations,reimportBankRows,mergeBankRows,resolveImportReview,restoreIgnored,reassignAnnotation,pendingBankMatches,resolveBankMatch,safeBankMatchChoice,resolveSafeBankMatches,tagCategories,tagsByCategory,organizedTags,expenseBreakdown,expenseCategoryTotals,validateTagCategories,validateLabelAssociations,automaticTagsFor,manualTagsFor,labelAssociationPreview,knownTags,isFloating,accountNames,cashAccountNames,includedAccountNames,excludedAccountNames,tagsFor,rowHasTag,tagMatcher,matchesTagStates,operationMatchesFilter,hasOperationFilter,filteredImpact,pendingOperations,balanceAt,totalBalance,shiftDate,recurrenceEvents,forecast,check,auditOperations,auditCsv,recurrencePreview};
 });

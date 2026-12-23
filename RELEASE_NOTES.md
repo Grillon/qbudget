@@ -2,6 +2,10 @@
 
 Le [README](README.md) décrit l’utilisation actuelle. Le [CHANGELOG](CHANGELOG.md) conserve le détail historique.
 
+## 0.27.0 — Espace Outils et indemnités kilométriques
+
+Un nouvel espace **Outils** accueille le générateur d’IK : choisissez la puissance de votre voiture (le barème est pré-rempli, à vérifier), enregistrez vos trajets habituels, puis ajoutez vos déplacements. qbudget calcule l’IK de chaque mois, trimestre ou année, prévoit le remboursement entre la société et vous, l’ajoute à votre compte courant d’associé et prépare un export CSV pour le comptable.
+
 ## 0.26.4 — Compte courant d’associé
 
 Le Pilotage suit ce que votre société vous doit : vos apports (à partir du solde établi par votre comptable, si vous le saisissez) et vos notes de frais. Chaque remboursement reçu est rapproché des frais les plus anciens : vous voyez ce qui reste à rembourser, et un remboursement en double est signalé. Choisissez l’Entité de votre société dans la carte pour commencer.

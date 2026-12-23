@@ -1,6 +1,6 @@
 # Évolutions de qbudget depuis la 0.20.0
 
-Ce document résume ce qui a changé entre la **0.20.0** et la **0.26.4**, regroupé par usage. Le détail technique de chaque version se trouve dans le [CHANGELOG](../CHANGELOG.md).
+Ce document résume ce qui a changé entre la **0.20.0** et la **0.27.0**, regroupé par usage. Le détail technique de chaque version se trouve dans le [CHANGELOG](../CHANGELOG.md).
 
 ## En bref
 
@@ -48,6 +48,7 @@ Ce document résume ce qui a changé entre la **0.20.0** et la **0.26.4**, regro
 | 0.26.0 | **Vocabulaire perso / société** ([modèle](pilotage-sasu.md)) : Entité déduite du compte (Réglages › Comptes, un tag manuel l’emporte), Postes de recette et d’échange, catégorie **Lieu**, Contexte simplifié, phrases d’aide au retaggage. Le dictionnaire se met à jour par fusion, sans perdre vos tags. |
 | 0.26.1 | **Trésoreries par Entité** dans le Pilotage : Perso et SASU séparées par compte, chacune avec son solde, sa fin de période et son point bas. |
 | 0.26.2 | **Mission au TJM** : factures prévues selon le jour et le délai saisis, jours ouvrés hors fériés, congés par mois, **TVA mise de côté** et reversée. |
+| 0.27.0 | Espace **Outils** et **générateur d’IK** : barème pré-rempli modifiable, trajets, déplacements, remboursement prévu, IK dues dans le CCA, export CSV. |
 | 0.26.4 | **Compte courant d’associé** dans le Pilotage : apports et notes de frais, chaque remboursement rapproché des frais les plus anciens, remboursement en trop signalé ; aucun solde par défaut. |
 | 0.26.3 | **Aucune donnée personnelle par défaut** (Lieu vide, mission sans valeur imposée) ; règle de paiement au choix (N jours, N jours fin de mois, fin de mois + N jours). |
 | 0.22.4 | **Deux paiements identiques le même jour** (par exemple deux virements) donnent deux récurrences, donc deux prévisions par mois. Un choix explicite remplace la question « OK / Annuler ». |
@@ -87,7 +88,7 @@ Ce document résume ce qui a changé entre la **0.20.0** et la **0.26.4**, regro
 
 ## Prochaines pistes
 
-Étapes engagées : trajets et IK, scénarios, voir [pilotage-sasu.md](pilotage-sasu.md). Points connus, non planifiés :
+Étapes engagées : forfait repas, scénarios, voir [pilotage-sasu.md](pilotage-sasu.md). Points connus, non planifiés :
 - appariement manuel des virements jumeaux dans la détection des transferts ;
 - prévisualisation des périodes antérieures au premier import ;
 - import en ajout pour le CLI et le REPL (ils remplacent encore).

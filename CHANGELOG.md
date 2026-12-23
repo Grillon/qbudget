@@ -1,3 +1,13 @@
+# qbudget V0.27.0 — Espace Outils et indemnités kilométriques
+
+- **Nouvel espace Outils**, entre Analyser et Réglages (six onglets, navigation mobile comprise).
+- **Générateur d’IK** : puissance fiscale (3 à 7 CV), véhicule électrique (+ 20 %), barème des voitures **pré-rempli** (dernier barème connu, inchangé depuis 2023 : d × a jusqu’à 5 000 km, d × a + b jusqu’à 20 000 km, d × a au-delà) et **modifiable** ; rythme de remboursement (mois, trimestre, an), délai après la fin de période, compte perso qui reçoit, compte de la société qui paie (facultatif). Aucun trajet, compte ni rythme par défaut.
+- **Trajets enregistrés** (libellé, distance aller) et **déplacements** (date, aller-retour, nombre de fois). Chaque période vaut le barème du cumul annuel en fin de période moins celui d’avant : la somme des périodes égale l’IK de l’année, le cumul repart au 1er janvier.
+- **Prévisions** : chaque période devient un remboursement prévu (entrée perso, sortie société), dans les trésoreries, la courbe, le journal (tag `IK`) et l’audit (`origine: ik`). Un virement reçu du même montant (à 1 € près) solde la période.
+- **CCA** : les IK dues s’ajoutent aux notes de frais ; un virement reçu tagué `IK` les solde.
+- **Export CSV** pour le comptable : déplacements, périodes, barème. Réglage sauvegardé dans les annotations (`ik`). Moteur 0.27.0 (`validateIk`, `ikSchedule`, `ikEvents`, `ikAmount`, `ikScales`). Chiffres de référence identiques dans 25 situations ; 7 tests unitaires, 8 contrôles navigateur.
+- Déploiement : un envoi sur devC publie directement ; le test Firefox de dev est retiré du déploiement, Firefox est démarré à vide avant le test, la publication est retentée une fois.
+
 # qbudget V0.26.4 — Compte courant d’associé
 
 - **Pilotage › Compte courant d’associé (CCA)** : ce que la société doit à l’associé, notes de frais comprises. Réglage sans valeur par défaut : Entité société (obligatoire), solde de départ facultatif et sa date d’arrêté (exigée avec un solde). Seuls les comptes hors Entité société comptent, pour ne pas compter deux fois un virement ; seules les opérations postérieures à la date d’arrêté s’ajoutent.

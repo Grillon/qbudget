@@ -1,10 +1,10 @@
 // Interface navigateur, comportement et disposition.
 'use strict';
-const UI_VERSION='0.26.4';
+const UI_VERSION='0.27.0';
 globalThis.QBudgetUI=Object.freeze({version:UI_VERSION});
 const $=id=>document.getElementById(id),KEY='qbudget-mvp-1',LAYOUT_KEY='qbudget-layout-v1';
 $('appVersion').textContent='V'+QBudgetVersion.version;document.title='qbudget V'+QBudgetVersion.version+' — tableau de bord & éditeur';let model={rows:[],notes:{},references:{},rules:{},accounts:[],excludedAccounts:[],labelAssociations:[],tagCategories:QBudgetTags.defaults(),donutCategory:'',sunburstDepth:2,hierarchyView:'sunburst',excludeTransfersFromCharts:true,tagDefaultsVersion:QBudgetTags.defaultsVersion};let selected='';const selectedRowIds=new Set();let displayedEditableIds=[];let tableRowLimit=150;let editorApi=null;let chartSelection=null;let breakdownSnapshot=null;const currencyFormatter=new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}),decimalFormatter=new Intl.NumberFormat('fr-FR');const amount=n=>currencyFormatter.format(n);const numeric=v=>{const x=String(v??'').trim().replace(/\s/g,'').replace(',','.');return x===''?null:Number.isFinite(Number(x))?Number(x):null};const dateStr=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;const asDate=s=>new Date(s+'T12:00:00');const today=dateStr(new Date());$('asof').value=today;
-const views={pilotage:'viewDashboard',imports:'viewImports',editor:'viewEditor',analysis:'viewAnalysis',settings:'viewSettings'};
+const views={pilotage:'viewDashboard',imports:'viewImports',editor:'viewEditor',analysis:'viewAnalysis',tools:'viewTools',settings:'viewSettings'};
 const analysisTabs={expenses:'analysisExpenses',income:'analysisIncome',both:'analysisBoth'};
 // Les vues Recettes réutilisent les cartes Dépenses / Répartition : même moteur, appliqué aux montants positifs.
 // 0.24.0 : Analyser sur un seul écran. analysisPage = côté affiché : expenses, income ou both.
@@ -782,6 +782,56 @@ function renderTreasuries(){
   block.append(title,accounts,figures);host.append(block);
  }
 }
+// 0.27.0 : Outils › indemnités kilométriques (calcul dans le moteur). Aucun trajet, compte ni rythme par défaut.
+const ikFrequencyLabels={mensuel:'chaque mois',trimestriel:'chaque trimestre',annuel:'chaque année'};
+const ikScaleFields={a1:'ikA1',a2:'ikA2',b2:'ikB2',a3:'ikA3'};
+const ikNumber=v=>decimalFormatter.format(v);
+function fillIkScale(scale){for(const [k,id] of Object.entries(ikScaleFields))$(id).value=scale?ikNumber(scale[k]):''}
+$('ikCv').onchange=()=>fillIkScale(QBudgetEngine.ikScales[$('ikCv').value]);
+function ikSettingsFromForm(){
+ return {cv:$('ikCv').value,electric:$('ikElectric').checked,frequency:$('ikFrequency').value,delay:$('ikDelay').value.trim()||0,personalAccount:$('ikPersonalAccount').value,companyAccount:$('ikCompanyAccount').value,
+  scale:Object.fromEntries(Object.entries(ikScaleFields).map(([k,id])=>[k,$(id).value.replace(/\s/g,'')])),trips:model.ik?.trips||[],journeys:model.ik?.journeys||[]};
+}
+function saveIk(next,status){try{model.ik=QBudgetEngine.validateIk(next);save();render();if(status)$('ikStatus').textContent=status;return true}catch(error){$('ikStatus').textContent='Non enregistré : '+error.message;return false}}
+function renderIk(){
+ const ik=model.ik,accounts=QBudgetEngine.accountNames(model);
+ const fill=(sel,first)=>{const prev=sel.value;sel.replaceChildren(new Option(first,''),...accounts.map(a=>new Option(a,a)));sel.value=accounts.includes(prev)?prev:''};
+ fill($('ikPersonalAccount'),'Choisir…');fill($('ikCompanyAccount'),'Aucun');
+ if(ik){$('ikCv').value=ik.cv;$('ikElectric').checked=ik.electric;$('ikFrequency').value=ik.frequency;$('ikDelay').value=ik.delay||'';$('ikPersonalAccount').value=ik.personalAccount;$('ikCompanyAccount').value=ik.companyAccount;fillIkScale(ik.scale)}
+ $('deleteIk').hidden=!ik;$('ikWork').hidden=!ik;
+ const status=$('ikStatus');
+ if(!ik){if(!status.dataset.keep)status.textContent='Choisis la puissance fiscale, le rythme de remboursement et le compte perso, puis enregistre pour saisir tes trajets.';delete status.dataset.keep;return}
+ const trips=$('ikTrips');trips.replaceChildren();
+ for(const t of ik.trips){const li=document.createElement('li');li.dataset.trip=t.id;li.append(document.createTextNode(t.label+' · '+ikNumber(t.km)+' km'));const del=document.createElement('button');del.type='button';del.className='secondary';del.textContent='Retirer';del.setAttribute('aria-label','Retirer le trajet '+t.label);del.onclick=()=>saveIk({...model.ik,trips:model.ik.trips.filter(x=>x.id!==t.id)});li.append(del);trips.append(li)}
+ if(!ik.trips.length){const li=document.createElement('li');li.className='mutednote';li.textContent='Aucun trajet enregistré : ils évitent de ressaisir les distances.';trips.append(li)}
+ const tripSel=$('ikJourneyTrip'),prevTrip=tripSel.value;tripSel.replaceChildren(new Option('Saisie libre',''),...ik.trips.map(t=>new Option(t.label+' ('+ikNumber(t.km)+' km)',t.id)));tripSel.value=ik.trips.some(t=>t.id===prevTrip)?prevTrip:'';
+ const schedule=QBudgetEngine.ikSchedule(model),body=$('ikSchedule');body.replaceChildren();
+ const events=new Set(QBudgetEngine.ikEvents(model,'1900-01-01','2999-12-31',new Set([ik.personalAccount])).map(e=>e.ik));
+ for(const p of [...schedule].reverse()){const tr=document.createElement('tr');tr.dataset.period=p.period;const cell=(t,c)=>{const td=document.createElement('td');td.textContent=t;if(c)td.className=c;tr.append(td)};
+  cell(p.period);cell(ikNumber(p.km),'right');cell(ikNumber(p.yearKm),'right');cell(amount(p.amount),'right');cell(events.has(p.period)?'Prévu le '+tableDate(p.paymentDate):'Reçu (virement du même montant)');body.append(tr)}
+ const years=new Map();for(const p of schedule){const y=p.start.slice(0,4),v=years.get(y)||{km:0,amount:0};v.km=p.yearKm;v.amount=Math.round((v.amount+p.amount)*100)/100;years.set(y,v)}
+ $('ikTotal').textContent=[...years].map(([y,v])=>`${y} : ${ikNumber(v.km)} km, ${amount(v.amount)}`).join(' · ')||'Aucun déplacement pour l’instant.';
+ $('exportIk').disabled=!ik.journeys.length;
+ const jb=$('ikJourneys');jb.replaceChildren();
+ for(const j of [...ik.journeys].reverse().slice(0,200)){const tr=document.createElement('tr');tr.dataset.journey=j.id;const cell=(t,c)=>{const td=document.createElement('td');td.textContent=t;if(c)td.className=c;tr.append(td);return td};
+  cell(tableDate(j.date));cell(j.label);cell(ikNumber(j.km),'right');cell(j.roundTrip?'oui':'non');cell(String(j.count),'right');cell(ikNumber(Math.round(j.km*(j.roundTrip?2:1)*j.count*10)/10),'right');
+  const del=document.createElement('button');del.type='button';del.className='warn';del.textContent='Supprimer';del.onclick=()=>saveIk({...model.ik,journeys:model.ik.journeys.filter(x=>x.id!==j.id)});cell('').append(del);jb.append(tr)}
+ status.textContent=`${ik.cv==='3'?'3 CV et moins':ik.cv==='7'?'7 CV et plus':ik.cv+' CV'}${ik.electric?' électrique':''} · remboursement ${ikFrequencyLabels[ik.frequency]}${ik.delay?', '+ik.delay+' j après la fin de période':''} sur ${ik.personalAccount}${ik.companyAccount?', payé par '+ik.companyAccount:''}.`;
+}
+$('saveIk').onclick=()=>saveIk(ikSettingsFromForm(),'Réglages des IK enregistrés.');
+$('deleteIk').onclick=()=>{if(!confirm('Supprimer les réglages, trajets et déplacements des IK ? Aucune opération n’est modifiée.'))return;delete model.ik;$('ikStatus').textContent='IK supprimées.';$('ikStatus').dataset.keep='1';save();render()};
+$('ikJourneyTrip').onchange=()=>{const t=model.ik?.trips.find(x=>x.id===$('ikJourneyTrip').value);if(t){$('ikJourneyLabel').value=t.label;$('ikJourneyKm').value=ikNumber(t.km)}};
+$('addIkTrip').onclick=()=>{if(saveIk({...model.ik,trips:[...model.ik.trips,{id:uid(),label:$('ikTripLabel').value,km:$('ikTripKm').value.replace(/\s/g,'')}]},'Trajet enregistré.')){$('ikTripLabel').value='';$('ikTripKm').value=''}};
+$('addIkJourney').onclick=()=>{if(saveIk({...model.ik,journeys:[...model.ik.journeys,{id:uid(),date:$('ikJourneyDate').value,label:$('ikJourneyLabel').value,km:$('ikJourneyKm').value.replace(/\s/g,''),roundTrip:$('ikJourneyRoundTrip').checked,count:$('ikJourneyCount').value}]},'Déplacement ajouté.'))$('ikJourneyCount').value='1'};
+$('exportIk').onclick=()=>{
+ const ik=model.ik,num=v=>String(v).replace('.',','),q=v=>/[;"\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;
+ const lines=['date;libellé;km aller;aller-retour;fois;km'];
+ for(const j of ik.journeys)lines.push([j.date.split('-').reverse().join('/'),q(j.label),num(j.km),j.roundTrip?'oui':'non',j.count,num(Math.round(j.km*(j.roundTrip?2:1)*j.count*10)/10)].join(';'));
+ lines.push('','période;km;cumul de l’année;IK (€)');
+ for(const p of QBudgetEngine.ikSchedule(model))lines.push([p.period,num(p.km),num(p.yearKm),num(p.amount.toFixed(2))].join(';'));
+ lines.push('',`barème;${ik.cv} CV${ik.electric?' électrique':''};${num(ik.scale.a1)};${num(ik.scale.a2)};${num(ik.scale.b2)};${num(ik.scale.a3)}`);
+ download('\ufeff'+lines.join('\r\n'),'qbudget-ik.csv','text/csv;charset=utf-8');
+};
 // 0.26.4 : compte courant d'associé (calcul dans le moteur). Aucun réglage par défaut.
 const ccaStates={remboursee:'Remboursée',partielle:'Partiellement remboursée',a_rembourser:'À rembourser'};
 function renderCca(){
@@ -1046,6 +1096,7 @@ function render(){
    renderAnalysisTagFilter();
    renderVisuals();renderRows();
   }else if(activeView==='settings'&&settingsPage==='rules'){renderMission();renderRules()}
+  else if(activeView==='tools')renderIk();
  }
  renderImportHistory();
  $('importStatus').textContent=`${model.rows.length} opérations chargées · ${accounts().length} compte(s) · ${$('storageWarning').hidden?'stockage local au navigateur':'modifications en mémoire'}`;

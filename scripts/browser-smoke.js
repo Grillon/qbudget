@@ -62,6 +62,24 @@ async function main(){
   check(await evaluate(`const st=QBudgetEngine.ccaStatement(model,$('asof').value),first=st.frais.items[0],r={id:'cca-double',bank:'BPS',date:first.date,desc:'Remboursement en double',amount:Math.round((st.frais.balance+50)*100)/100,currency:'EUR',manual:true,nature:'manual'};model.rows.push(r);model.notes[r.id]={tags:['noteDeFrais']};save();render();return /Trop remboursé/.test($('ccaSummary').textContent)&&!!$('ccaSummary').querySelector('dd.is-warning');`),'0.26.4 CCA : un remboursement en trop est signalé');
   await evaluate(`window.confirm=()=>true;`);await click('deleteCca');
   check(await evaluate(`const ok=!model.cca&&!$('ccaSummary').children.length&&/supprimé/.test($('ccaStatus').textContent);model.rows=model.rows.filter(r=>!r.id.startsWith('cca-'));model.notes=JSON.parse(window._ccaNotes);delete model.accountEntities;save();render();return ok;`),'0.26.4 CCA : réglage supprimé sans toucher aux opérations');
+  // 0.27.0 : espace Outils, générateur d'IK sans valeur par défaut.
+  await click('viewTools');
+  check(await evaluate(`return $('viewTools').getAttribute('aria-selected')==='true'&&$('ikCard').getBoundingClientRect().height>0&&!$('cashChartCard').getClientRects().length&&$('ikCv').value===''&&$('ikFrequency').value===''&&$('ikPersonalAccount').value===''&&$('ikA1').value===''&&$('ikWork').hidden&&!model.ik;`),'0.27.0 Outils : carte IK seule, aucun réglage par défaut');
+  check(await evaluate(`$('ikCv').value='5';$('ikCv').dispatchEvent(new Event('change'));return $('ikA1').value==='0,636'&&$('ikB2').value===decimalFormatter.format(1395);`),'0.27.0 IK : barème pré-rempli selon la puissance');
+  await click('saveIk');
+  check(await evaluate(`return !model.ik&&/Rythme/.test($('ikStatus').textContent);`),'0.27.0 IK : rythme et compte exigés');
+  await evaluate(`$('ikFrequency').value='mensuel';$('ikPersonalAccount').value='BoursoBank';$('ikCompanyAccount').value='Qonto';`);await click('saveIk');
+  check(await evaluate(`return model.ik&&model.ik.cv==='5'&&!$('ikWork').hidden&&model.ik.scale.b2===1395;`),'0.27.0 IK : réglages enregistrés');
+  await evaluate(`$('ikTripLabel').value='Trajet test';$('ikTripKm').value='100';`);await click('addIkTrip');
+  await evaluate(`const sel=$('ikJourneyTrip');sel.value=model.ik.trips[0].id;sel.dispatchEvent(new Event('change'));$('ikJourneyDate').value=QBudgetEngine.addMonths($('asof').value,1);$('ikJourneyCount').value='2';`);await click('addIkJourney');
+  check(await evaluate(`const tr=$('ikSchedule').querySelector('tr');return model.ik.journeys.length===1&&model.ik.journeys[0].label==='Trajet test'&&tr&&tr.children[1].textContent==='400'&&tr.children[3].textContent===amount(254.4)&&/Prévu le/.test(tr.children[4].textContent);`),'0.27.0 IK : trajet enregistré, déplacement aller-retour × 2, montant au barème');
+  check(await evaluate(`const at=$('asof').value,until=QBudgetEngine.addMonths(at,3),f=QBudgetEngine.forecast(model,at,until);return f.events.some(e=>e.ik&&e.account==='BoursoBank'&&e.amount===254.4)&&f.events.some(e=>e.ik&&e.account==='Qonto'&&e.amount===-254.4);`),'0.27.0 IK : remboursement prévu côté perso et côté société');
+  await send('browsingContext.reload',{context,wait:'complete'});await protect();
+  await click('viewTools');
+  check(await evaluate(`return model.ik?.journeys?.length===1&&$('ikCv').value==='5'&&$('ikJourneys').children.length===1;`),'0.27.0 IK : conservées après rechargement');
+  await click('deleteIk');
+  check(await evaluate(`return !model.ik&&$('ikWork').hidden&&/supprimées/.test($('ikStatus').textContent);`),'0.27.0 IK : suppression sans toucher aux opérations');
+  await click('viewDashboard');
   // 0.22.5 : toutes les échéances jusqu'à la fin de prévision, dans une liste qui défile.
   check(await evaluate(`const list=$('agendaList');const items=list.children.length;return items>5&&list.scrollHeight>list.clientHeight&&getComputedStyle(list).overflowY==='auto'&&list.clientHeight<=330&&new RegExp('^'+items+' échéance').test($('agendaStatus').textContent);`),'pilotage : toutes les échéances, liste à hauteur fixe avec défilement');
     check(await evaluate(`return $('todoUntagged').hidden&&$('pilotPendingCount').textContent==='4'&&$('navTodoCount').textContent==='4';`),'pilotage : « À faire » signale les 4 opérations à dater de la démo, entièrement taguée');

@@ -76,7 +76,8 @@ Chaque remboursement solde les notes de frais les plus anciennes d'abord ; un vi
 | 0.26.2 | Mission au TJM et TVA mise de côté |
 | 0.26.3 | Aucune donnée personnelle par défaut ; règle de paiement modifiable |
 | 0.26.4 | CCA : apports et notes de frais, rapprochement des remboursements |
-| à venir | Trajets et IK (taux saisi par l'utilisateur), forfait repas comparé aux repas payés |
+| 0.27.0 | Espace Outils : générateur d'IK (barème pré-rempli modifiable), remboursement prévu, IK dans le CCA |
+| à venir | Forfait repas comparé aux repas payés |
 | à venir | Scénarios (fin de mission, congés) |
 
 Les règles fiscales (frais, forfaits, plafonds, TVA) sont à valider avec un comptable. qbudget enregistre ce qui a été payé, ce qui est dû et ce qui a été remboursé ; il ne tranche pas le droit fiscal.
