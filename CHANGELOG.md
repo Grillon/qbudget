@@ -1,3 +1,9 @@
+# qbudget V0.29.0 — Scénarios
+
+- **Pilotage › Scénarios** : dernier mois travaillé (avancé, prolongé ou mission annulée), jours de congés par mois, récurrences qui s’arrêtent avec la mission. Comparaison sur 6, 12, 18 ou 24 mois : fin de période, écart et point bas de chaque trésorerie, CCA compris.
+- Un scénario ne modifie ni les données ni les prévisions affichées ailleurs. Les mois déjà facturés à la date bancaire restent acquis. TVA et forfait repas suivent la mission.
+- Scénarios conservés dans les annotations et la sauvegarde complète (`scenarios`). Moteur : `validateScenarios`, `applyScenario`, `compareScenario`.
+
 # qbudget V0.28.0 — Forfait repas comparé aux repas payés
 
 - **Réglages › Récurrences › Forfait repas** : montant par jour avec son mois de départ (un nouveau montant ne change pas les mois passés), tags qui désignent un repas, comptes et délai facultatifs. Les jours viennent de la mission et se corrigent mois par mois. Aucune valeur par défaut.

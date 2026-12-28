@@ -91,6 +91,18 @@ async function main(){
   check(await evaluate(`const c=QBudgetEngine.mealComparison(model,$('asof').value,$('horizon').value),tr=$('mealsCompare').querySelector('tr:last-child');return c.months.length===1&&tr.children[2].textContent===amount(200)&&tr.children[4].textContent===amount(c.months[0].gap)&&c.months[0].cost>0;`),'0.28.0 forfait repas : comparé aux repas payés dans le Pilotage');
   await click('viewSettings');await click('settingsRules');await click('deleteMeals');
   check(await evaluate(`return !model.meals&&$('mealsWork').hidden&&/supprimé/.test($('mealsStatus').textContent);`),'0.28.0 forfait repas : suppression sans toucher aux opérations');
+  // 0.29.0 : scénarios comparés au budget actuel, sans rien y changer.
+  await click('viewDashboard');
+  check(await evaluate(`return /Aucun scénario/.test($('scenarioStatus').textContent)&&!$('scenarioList').children.length;`),'0.29.0 scénarios : aucun par défaut');
+  await evaluate(`const at=$('asof').value,m=QBudgetEngine.addMonths(at,1).slice(0,7),end=QBudgetEngine.addMonths(at,6).slice(0,7);model.mission=QBudgetEngine.validateMission({account:'Qonto',tjm:100,invoiceDay:20,paymentDays:0,paymentMode:'net',covers:'current',vatDay:20,start:m,end,defaultDays:10});save();render();window._before=JSON.stringify(QBudgetEngine.forecast(model,at,QBudgetEngine.addMonths(at,12)));const e=QBudgetEngine.addMonths(at,2).slice(0,7),mm=k=>k.slice(5)+'/'+k.slice(0,4);$('scenarioForm').open=true;$('scenarioName').value='Fin avancée';$('scenarioEnd').value=mm(e);$('scenarioLeave').value=mm(m)+' : 4';`);
+  await click('saveScenario');
+  check(await evaluate(`const x=model.scenarios?.[0],row=$('scenarioList').querySelector('tbody tr');return x?.name==='Fin avancée'&&Object.values(x.leave)[0]===4&&row.children.length===6&&row.children[3].textContent.includes('-')&&JSON.stringify(QBudgetEngine.forecast(model,$('asof').value,QBudgetEngine.addMonths($('asof').value,12)))===window._before;`),'0.29.0 scénarios : écart affiché, prévisions du budget inchangées');
+  await evaluate(`$('scenarioList').querySelector('button').click();`);
+  check(await evaluate(`return $('scenarioForm').open&&$('scenarioName').value==='Fin avancée'&&/ : 4$/.test($('scenarioLeave').value)&&!$('cancelScenario').hidden;`),'0.29.0 scénarios : modification');
+  await evaluate(`$('scenarioName').value='Renommé';`);await click('saveScenario');
+  check(await evaluate(`return model.scenarios.length===1&&model.scenarios[0].name==='Renommé';`),'0.29.0 scénarios : modifié sans doublon');
+  await evaluate(`$('scenarioList').querySelector('button.warn').click();delete model.mission;save();render();`);
+  check(await evaluate(`return !model.scenarios.length&&!$('scenarioList').children.length;`),'0.29.0 scénarios : suppression');
   await click('viewDashboard');
   // 0.22.5 : toutes les échéances jusqu'à la fin de prévision, dans une liste qui défile.
   check(await evaluate(`const list=$('agendaList');const items=list.children.length;return items>5&&list.scrollHeight>list.clientHeight&&getComputedStyle(list).overflowY==='auto'&&list.clientHeight<=330&&new RegExp('^'+items+' échéance').test($('agendaStatus').textContent);`),'pilotage : toutes les échéances, liste à hauteur fixe avec défilement');

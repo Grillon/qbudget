@@ -1045,3 +1045,11 @@ details.help > p {
 .mission-schedule{max-height:420px;margin-top:10px}
 .mission-schedule input{width:72px}
 .mission-schedule input.is-custom{border-color:#d69b42;background:#fff6e8}
+/* 0.29.0 : scénarios */
+.scenario{border-top:1px solid var(--workspace-line,#dce3ed);padding:12px 0}
+.scenario h3{margin:0;font-size:15px}
+.scenario .tablewrap{margin:8px 0}
+.scenario td.is-due{color:#a2253b;font-weight:700}
+.scenario-horizon{max-width:180px;margin-top:10px}
+.scenario-rules{border:1px solid var(--workspace-line,#dce3ed);border-radius:8px;margin:10px 0}
+.scenario-rules label{display:inline-flex;gap:4px;margin:0 14px 6px 0}

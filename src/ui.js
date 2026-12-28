@@ -1,6 +1,6 @@
 // Interface navigateur, comportement et disposition.
 'use strict';
-const UI_VERSION='0.28.0';
+const UI_VERSION='0.29.0';
 globalThis.QBudgetUI=Object.freeze({version:UI_VERSION});
 const $=id=>document.getElementById(id),KEY='qbudget-mvp-1',LAYOUT_KEY='qbudget-layout-v1';
 $('appVersion').textContent='V'+QBudgetVersion.version;document.title='qbudget V'+QBudgetVersion.version+' — tableau de bord & éditeur';let model={rows:[],notes:{},references:{},rules:{},accounts:[],excludedAccounts:[],labelAssociations:[],tagCategories:QBudgetTags.defaults(),donutCategory:'',sunburstDepth:2,hierarchyView:'sunburst',excludeTransfersFromCharts:true,tagDefaultsVersion:QBudgetTags.defaultsVersion};let selected='';const selectedRowIds=new Set();let displayedEditableIds=[];let tableRowLimit=150;let editorApi=null;let chartSelection=null;let breakdownSnapshot=null;const currencyFormatter=new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}),decimalFormatter=new Intl.NumberFormat('fr-FR');const amount=n=>currencyFormatter.format(n);const numeric=v=>{const x=String(v??'').trim().replace(/\s/g,'').replace(',','.');return x===''?null:Number.isFinite(Number(x))?Number(x):null};const dateStr=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;const asDate=s=>new Date(s+'T12:00:00');const today=dateStr(new Date());$('asof').value=today;
@@ -269,6 +269,55 @@ function renderMealComparison(){
   cell(value(p.cost)+(p.reimbursable?` + ${amount(p.reimbursable)} en notes de frais`:''),'right');cell(value(p.gap),'right'+(p.gap<0?' is-due':''));body.append(tr);
  }
 }
+// 0.29.0 : scénarios comparés au budget actuel (calcul dans le moteur, aucune prévision modifiée).
+let editedScenario='';
+function parseLeave(text){
+ const leave={};
+ for(const part of text.split(/[,;]/).map(x=>x.trim()).filter(Boolean)){
+  const m=part.match(/^(\d{1,2}\s*\/\s*\d{4})\s*:\s*(\d+(?:\.\d+)?)\s*j?$/),month=m&&toMonthKey(m[1]);
+  if(!month)throw Error('Congés attendus sous la forme 08/2027 : 10, 12/2027 : 5');
+  leave[month]=(leave[month]||0)+Number(m[2]);
+ }
+ return leave;
+}
+function fillScenario(x){
+ editedScenario=x?.id||'';$('scenarioName').value=x?.name||'';$('scenarioEnd').value=fromMonthKey(x?.missionEnd);$('scenarioLeave').value=Object.entries(x?.leave||{}).map(([m,d])=>fromMonthKey(m)+' : '+d).join(', ');
+ for(const box of $('scenarioRules').querySelectorAll('input'))box.checked=!!x?.stopRules.includes(box.value);
+ $('scenarioFormTitle').textContent=x?'Modifier « '+x.name+' »':'+ Ajouter un scénario';$('cancelScenario').hidden=!x;$('scenarioForm').open=!!x;
+}
+function renderScenarios(){
+ const list=model.scenarios||[],host=$('scenarioList'),at=$('asof').value||today,until=addMonths(at,Number($('scenarioMonths').value)),rules=Object.values(model.rules||{});
+ const checked=new Set([...$('scenarioRules').querySelectorAll('input:checked')].map(x=>x.value));
+ $('scenarioRules').replaceChildren(...rules.map(r=>{const label=document.createElement('label'),box=document.createElement('input');box.type='checkbox';box.value=r.id;box.checked=checked.has(r.id);label.append(box,` ${r.desc} · ${r.account}`);return label}));
+ $('scenarioRulesWrap').hidden=!rules.length;host.replaceChildren();
+ $('scenarioStatus').textContent=(list.length?`Comparaison du ${displayDate(at)} au ${displayDate(until)}.`:'Aucun scénario enregistré.')+(model.mission?'':' Aucune mission réglée (Réglages › Récurrences) : seules les récurrences choisies peuvent changer.');
+ const value=v=>v===null?'Indisponible':amount(v);
+ for(const x of list){
+  const section=document.createElement('section');section.className='scenario';section.dataset.scenario=x.id;
+  const h=document.createElement('h3');h.textContent=x.name;const info=document.createElement('p');info.className='mutednote';
+  const stopped=x.stopRules.map(id=>model.rules[id]?.desc).filter(Boolean);
+  info.textContent=[x.missionEnd?'Dernier mois travaillé : '+monthLabel(x.missionEnd):'',...Object.entries(x.leave).map(([m,d])=>`${decimalFormatter.format(d)} j de congés en ${monthLabel(m)}`),stopped.length?'S’arrêtent aussi : '+stopped.join(', '):''].filter(Boolean).join(' · ');
+  const table=document.createElement('table'),head=document.createElement('tr'),body=document.createElement('tbody'),thead=document.createElement('thead');
+  for(const [t,c] of [['Trésorerie'],['Fin de période'],['Avec le scénario'],['Écart'],['Point bas'],['Point bas avec le scénario']].map((v,i)=>[v[0],i?'right':''])){const th=document.createElement('th');th.textContent=t;th.className=c;head.append(th)}thead.append(head);
+  const line=(cells,key)=>{const tr=document.createElement('tr');tr.dataset.entity=key;cells.forEach(([text,negative],i)=>{const td=document.createElement('td');td.textContent=text;td.className=(i?'right':'')+(negative?' is-due':'');tr.append(td)});body.append(tr)};
+  const c=QBudgetEngine.compareScenario(model,x,at,until),low=v=>[v.minimum===null?'Indisponible':`${amount(v.minimum)} le ${tableDate(v.minimumDate)}`,v.minimum<0];
+  for(const t of c.treasuries)line([[t.all?'Tous les comptes':t.entity||'Sans entité'],[value(t.before.closing),t.before.closing<0],[value(t.after.closing),t.after.closing<0],[value(t.gap),t.gap<0],low(t.before),low(t.after)],t.entity);
+  if(c.cca)line([['CCA (dû par la société)'],[value(c.cca.before)],[value(c.cca.after)],[value(Math.round((c.cca.after-c.cca.before)*100)/100)],['—'],['—']],'cca');
+  table.append(thead,body);const wrap=document.createElement('div');wrap.className='tablewrap';wrap.append(table);
+  const edit=document.createElement('button'),del=document.createElement('button');edit.type=del.type='button';edit.className='secondary';del.className='warn';edit.textContent='Modifier';del.textContent='Supprimer';
+  edit.onclick=()=>{fillScenario(x);$('scenarioName').focus()};del.onclick=()=>{if(!confirm('Supprimer le scénario « '+x.name+' » ?'))return;model.scenarios=model.scenarios.filter(s=>s.id!==x.id);if(editedScenario===x.id)fillScenario();save();render()};
+  section.append(h,info,wrap,edit,' ',del);host.append(section);
+ }
+}
+$('scenarioMonths').onchange=()=>renderScenarios();
+$('cancelScenario').onclick=()=>fillScenario();
+$('saveScenario').onclick=()=>{
+ try{
+  const missionEnd=toMonthKey($('scenarioEnd').value);if(missionEnd===null)throw Error('Dernier mois travaillé attendu au format MM/AAAA');
+  const next={id:editedScenario||uid(),name:$('scenarioName').value,missionEnd,leave:parseLeave($('scenarioLeave').value),stopRules:[...$('scenarioRules').querySelectorAll('input:checked')].map(x=>x.value)},list=model.scenarios||[];
+  model.scenarios=QBudgetEngine.validateScenarios(editedScenario?list.map(x=>x.id===editedScenario?next:x):[...list,next]);fillScenario();save();render();
+ }catch(error){$('scenarioStatus').textContent='Scénario non enregistré : '+error.message}
+};
 function renderRules(){renderRuleForm();const tbody=$('rules');tbody.replaceChildren();for(const r of Object.values(model.rules).filter(r=>!selected||r.account===selected)){const tr=document.createElement('tr');const cell=t=>{const td=document.createElement('td');td.textContent=t;tr.append(td);return td};cell(r.account);cell(r.desc);cell(r.amountMode==='moyenne3'?amount(QBudgetEngine.ruleAmount(model,r.id,$('asof').value))+' · moyenne des 3 dernières':amount(r.amount));const f=document.createElement('select');for(const name of ['quotidien','hebdomadaire','mensuel','trimestriel','semestriel','annuel'])f.add(new Option(name,name));f.value=r.frequency;f.onchange=()=>{r.frequency=f.value;save()};let td=cell('');td.append(f);const anchor=document.createElement('input');anchor.type='date';anchor.value=r.anchor;anchor.onchange=()=>{if(anchor.value){r.anchor=anchor.value;save()}};td=cell('');td.append(anchor);const fin=document.createElement('input');fin.type='date';fin.value=r.end||'';fin.onchange=()=>{r.end=fin.value;save()};td=cell('');td.append(fin);const del=document.createElement('button');del.className='warn';del.textContent='Supprimer';del.onclick=()=>{if(!confirm('Supprimer cette récurrence (les opérations restent conservées) ?'))return;delete model.rules[r.id];for(const n of Object.values(model.notes))if(n.ruleId===r.id){delete n.ruleId;n.type='ponctuel'}save();render()};td=cell('');td.append(del);tbody.append(tr)}}
 // L’horizon du tableau de bord finit toujours à la fin du mois cible.
 function addMonths(iso,n){const target=new Date(QBudgetEngine.addMonths(iso,n)+'T12:00:00Z');target.setUTCMonth(target.getUTCMonth()+1,0);return target.toISOString().slice(0,10)}
@@ -1138,7 +1187,7 @@ function render(){
   else if(editorPage==='journal')editorApi?.render();
  }else{
   renderAccounts();
-  if(activeView==='pilotage'){renderPilotDetails(renderSummary());renderTreasuries();renderCca();renderMealComparison()}
+  if(activeView==='pilotage'){renderPilotDetails(renderSummary());renderTreasuries();renderCca();renderMealComparison();renderScenarios()}
   else if(activeView==='analysis'){
    renderAnalysisTagFilter();
    renderVisuals();renderRows();

@@ -15,7 +15,7 @@ function addMonths(iso,count){return shiftDate(iso,'mensuel',Number(count))}
 function parseCsv(src,sep){let rows=[],row=[],field='',quoted=false;for(let i=0;i<src.length;i++){const c=src[i];if(quoted){if(c==='"'&&src[i+1]==='"'){field+='"';i++}else if(c==='"')quoted=false;else field+=c}else if(c==='"')quoted=true;else if(c===sep){row.push(field);field=''}else if(c==='\n'){row.push(field.replace(/\r$/,''));rows.push(row);row=[];field=''}else field+=c}if(field||row.length){row.push(field.replace(/\r$/,''));rows.push(row)}return rows}
 function readCsv(raw){raw=raw.replace(/^\ufeff/,'');const first=raw.split(/\r?\n/,1)[0],sep=(first.match(/;/g)||[]).length>(first.match(/,/g)||[]).length?';':',';const cells=parseCsv(raw,sep);if(cells.length<2)throw Error('Fichier vide');const heads=cells.shift().map(x=>x.trim().toLowerCase());const get=(r,n)=>r[heads.indexOf(n)]||'';for(const col of ['date','banque','libellé','montant'])if(!heads.includes(col))throw Error('Colonne absente : '+col);return identity.prepare(cells.filter(r=>r.some(x=>x.trim())).map((r,i)=>{const date=get(r,'date'),rawAmount=get(r,'montant').replace(/\s/g,'').replace(',','.'),montant=Number(rawAmount);if(!validDate(date)||rawAmount===''||!Number.isFinite(montant))throw Error('Date ou montant invalide, ligne '+(i+2));const bank=get(r,'banque').trim(),account=bank,desc=get(r,'libellé');const signature=get(r,'identifiant')||`${bank}|${account}|${date}|${desc}|${montant}|${i}`;return {id:`${signature}|${i}`,legacyId:`${signature}|${i}`,sourceId:get(r,'identifiant'),sourceAccount:get(r,'compte').trim()||undefined,identityAmount:identity.canonicalAmount(rawAmount),bankReference:get(r,'référence bancaire').trim(),bank,account,date,desc,currency:get(r,'devise')||'EUR',amount:montant,balance:null,category:get(r,'catégorie'),duplicate:get(r,'doublon potentiel')}}))}
 // Réglages facultatifs du budget, validés ; absents s'ils ne sont pas renseignés.
-const settingValidators={accountEntities:v=>validateAccountEntities(v),mission:v=>validateMission(v),cca:v=>validateCca(v),ik:v=>validateIk(v),meals:v=>validateMeals(v)};
+const settingValidators={accountEntities:v=>validateAccountEntities(v),mission:v=>validateMission(v),cca:v=>validateCca(v),ik:v=>validateIk(v),meals:v=>validateMeals(v),scenarios:v=>validateScenarios(v)};
 function readSettings(input){
  const out={};
  for(const [key,validate] of Object.entries(settingValidators))if(input[key]!==undefined&&input[key]!==null)out[key]=validate(input[key]);
@@ -823,6 +823,57 @@ function ccaStatement(model,at,until){
   frais:{items,refunds,spent,repaid,balance:fraisBalance,overpaid},
   total,planned:{apports:round(planned.apports),frais:round(planned.frais)},projected:round(total+planned.apports+planned.frais)};
 }
+// 0.29.0 : scénarios (fin de mission, congés, récurrences arrêtées). Un scénario est une hypothèse : il produit une
+// copie du budget, comparée au budget actuel, et ne modifie jamais les données ni les prévisions affichées ailleurs.
+function validateScenarios(input){
+ if(input===undefined||input===null)return [];
+ if(!Array.isArray(input))throw Error('Scénarios invalides');
+ const ids=new Set();
+ return input.map((x,i)=>{
+  if(!x||typeof x!=='object'||Array.isArray(x))throw Error('Scénario invalide');
+  const name=String(x.name||'').trim();if(!name)throw Error('Nom du scénario attendu');
+  const id=typeof x.id==='string'&&x.id?x.id:'s'+i;if(ids.has(id))throw Error('Scénario en double');ids.add(id);
+  const missionEnd=String(x.missionEnd||'');if(missionEnd&&!monthKey.test(missionEnd))throw Error('Fin de mission invalide');
+  const leave={};
+  for(const [month,v] of Object.entries(x.leave||{})){const n=Number(v);if(!monthKey.test(month))throw Error('Mois de congés invalide');if(!Number.isFinite(n)||n<=0||n>31)throw Error('Jours de congés invalides');leave[month]=n}
+  const stopRules=[...new Set((Array.isArray(x.stopRules)?x.stopRules:[]).map(String))];
+  if(!missionEnd&&!Object.keys(leave).length)throw Error('Fin de mission ou congés à renseigner');
+  if(stopRules.length&&!missionEnd)throw Error('Fin de mission attendue pour arrêter des récurrences');
+  return {id,name,missionEnd,leave,stopRules};
+ });
+}
+function applyScenario(model,scenario,at){
+ const out={...model},m=model.mission;let end=scenario.missionEnd;
+ // Un mois déjà facturé à la date bancaire est acquis : ni la fin de mission ni les congés ne le modifient.
+ const horizon=[end,m?.end,...Object.keys(scenario.leave),at.slice(0,7)].filter(Boolean).sort().at(-1);
+ const invoiced=m?missionSchedule({mission:{...m,end:m.end||horizon}},horizon).filter(i=>i.invoiceDate<=at).at(-1)?.month||'':'';
+ if(end&&invoiced>end)end=invoiced;
+ if(m){
+  const mission={...m,days:{...m.days},...(end?{end}:{})};
+  if(end&&end<m.start)delete out.mission;
+  else{
+   for(const i of missionSchedule({mission},horizon))if(i.month>invoiced&&scenario.leave[i.month])mission.days[i.month]=Math.max(0,i.days-scenario.leave[i.month]);
+   out.mission=mission;
+  }
+ }
+ // Jours de déplacement corrigés à la main : ils suivent la fin de mission et les congés.
+ if(model.meals){
+  const days={};
+  for(const [month,n] of Object.entries(model.meals.days))if(month<=at.slice(0,7)||!end||month<=end)days[month]=month>invoiced&&month>at.slice(0,7)?Math.max(0,n-(scenario.leave[month]||0)):n;
+  out.meals={...model.meals,days};
+ }
+ if(end&&scenario.stopRules.length){
+  const last=endOfMonth(end+'-01');
+  out.rules=Object.fromEntries(Object.entries(model.rules||{}).map(([id,r])=>[id,scenario.stopRules.includes(id)&&(!r.end||r.end>last)?{...r,end:last}:r]));
+ }
+ return out;
+}
+function compareScenario(model,scenario,at,until){
+ const groups=x=>{const list=treasuries(x,at,until);if(list.length)return list;const f=forecast(x,at,until);return [{entity:'',all:true,...f,minimumDate:f.minimum===null?null:f.minimum===f.opening?at:f.events.find(e=>e.balance===f.minimum)?.date||at}]};
+ const pick=g=>({closing:g.closing,minimum:g.minimum,minimumDate:g.minimumDate}),other=applyScenario(model,scenario,at),after=groups(other);
+ const cca=x=>ccaStatement(x,at,until)?.projected??null;
+ return {at,until,treasuries:groups(model).map((g,i)=>({entity:g.entity,all:!!g.all,before:pick(g),after:pick(after[i]),gap:g.closing===null||after[i].closing===null?null:cents(after[i].closing-g.closing)})),cca:model.cca?{before:cca(model),after:cca(other)}:null};
+}
 // CSV d'audit deterministe : les ecritures bancaires sont conservees, jamais dedupliquees.
 const AUDIT_HEADERS=['date','compte','libelle','montant','devise','origine','identifiant','recurrence_id'];
 function auditOperations(model,{scope='all',at,until,account='',overrides={}}={}){
@@ -901,5 +952,5 @@ function check(model){const errors=[],warnings=[];
  if(orphanCount)warnings.push(orphanCount+' annotation(s) sans opération chargée : conservées, rattachement possible dans l’éditeur');
  return {ok:errors.length===0,errors,warnings};
 }
-return {version:'0.28.0',ikScales,validateIk,ikAmount,ikSchedule,ikEvents,validateMeals,mealSchedule,mealComparison,validateCca,ccaStatement,workingDays,validateMission,missionSchedule,missionEvents,treasuries,accountEntityFor,validateAccountEntities,averagedRuleAmounts,ruleAmount,validDate,addMonths,createReadContext,currencyDiagnostics,compileSearch,readCsv,mergeAnnotations,reimportBankRows,mergeBankRows,resolveImportReview,restoreIgnored,reassignAnnotation,pendingBankMatches,resolveBankMatch,safeBankMatchChoice,resolveSafeBankMatches,tagCategories,tagsByCategory,organizedTags,expenseBreakdown,expenseCategoryTotals,validateTagCategories,validateLabelAssociations,automaticTagsFor,manualTagsFor,labelAssociationPreview,knownTags,isFloating,accountNames,cashAccountNames,includedAccountNames,excludedAccountNames,tagsFor,rowHasTag,tagMatcher,matchesTagStates,operationMatchesFilter,hasOperationFilter,filteredImpact,pendingOperations,balanceAt,totalBalance,shiftDate,recurrenceEvents,forecast,check,auditOperations,auditCsv,recurrencePreview};
+return {version:'0.29.0',ikScales,validateIk,ikAmount,ikSchedule,ikEvents,validateMeals,mealSchedule,mealComparison,validateScenarios,applyScenario,compareScenario,validateCca,ccaStatement,workingDays,validateMission,missionSchedule,missionEvents,treasuries,accountEntityFor,validateAccountEntities,averagedRuleAmounts,ruleAmount,validDate,addMonths,createReadContext,currencyDiagnostics,compileSearch,readCsv,mergeAnnotations,reimportBankRows,mergeBankRows,resolveImportReview,restoreIgnored,reassignAnnotation,pendingBankMatches,resolveBankMatch,safeBankMatchChoice,resolveSafeBankMatches,tagCategories,tagsByCategory,organizedTags,expenseBreakdown,expenseCategoryTotals,validateTagCategories,validateLabelAssociations,automaticTagsFor,manualTagsFor,labelAssociationPreview,knownTags,isFloating,accountNames,cashAccountNames,includedAccountNames,excludedAccountNames,tagsFor,rowHasTag,tagMatcher,matchesTagStates,operationMatchesFilter,hasOperationFilter,filteredImpact,pendingOperations,balanceAt,totalBalance,shiftDate,recurrenceEvents,forecast,check,auditOperations,auditCsv,recurrencePreview};
 });

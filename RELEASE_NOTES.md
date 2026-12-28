@@ -2,6 +2,10 @@
 
 Le [README](README.md) décrit l’utilisation actuelle. Le [CHANGELOG](CHANGELOG.md) conserve le détail historique.
 
+## 0.29.0 — Scénarios
+
+« Et si la mission s’arrêtait en mars ? » Dans le **Pilotage**, créez un scénario (fin de mission, congés, récurrences qui s’arrêtent) et comparez-le à votre budget actuel : solde final et point bas, côté perso et côté société. Votre budget n’est pas modifié.
+
 ## 0.28.0 — Forfait repas comparé aux repas payés
 
 Réglez le forfait par jour de déplacement dans **Réglages › Récurrences**, avec les tags de vos repas. Le **Pilotage** montre chaque mois si le forfait couvre ce que vous dépensez pour manger, et l’estime pour les mois à venir.
