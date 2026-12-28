@@ -117,6 +117,12 @@ async function main(){
   await visit('compte BPS · pilotage',`$('viewDashboard').click();$('account').value='BPS';$('account').dispatchEvent(new Event('change'))`);
   await visit('compte BPS · dépenses',`$('viewAnalysis').click();$('analysisExpenses').click()`);
 
+  // Écrans des réglages facultatifs, remplis (langue seulement : sans référence de chiffres).
+  await ev(`$('account').value='';$('account').dispatchEvent(new Event('change'));const at=$('asof').value,m=at.slice(0,7),end=QBudgetEngine.addMonths(at,5).slice(0,7);model.accountEntities={Qonto:'SASU',BoursoBank:'Perso',BPS:'Perso',Revolut:'Perso'};model.mission=QBudgetEngine.validateMission({account:'Qonto',tjm:100,invoiceDay:20,paymentDays:30,paymentMode:'net',covers:'current',vatDay:20,start:m,end});model.cca=QBudgetEngine.validateCca({company:'SASU'});model.ik=QBudgetEngine.validateIk({cv:'5',frequency:'mensuel',personalAccount:'BPS',companyAccount:'Qonto',trips:[{label:'Trajet',km:12.5}],journeys:[{date:at,label:'Trajet',km:12.5}]});model.meals=QBudgetEngine.validateMeals({rates:[{from:m,amount:20.5}],tags:['courses'],personalAccount:'BPS',companyAccount:'Qonto'});model.scenarios=QBudgetEngine.validateScenarios([{name:'Fin avancée',missionEnd:QBudgetEngine.addMonths(at,2).slice(0,7),leave:{[m]:2.5}}]);save();document.querySelector('[data-horizon="3"]').click();`);
+  await visit('pilotage réglé',`$('viewDashboard').click()`);
+  await visit('récurrences réglées',`$('viewSettings').click();$('settingsRules').click()`);
+  await visit('outils réglés',`$('viewTools').click()`);
+
   let failed=false;
   if(process.env.GOLDEN_UPDATE==='1'){fs.writeFileSync(goldenFile,JSON.stringify(figures,null,1)+'\n');console.log('Chiffres de référence réécrits : '+path.relative(root,goldenFile))}
   else{

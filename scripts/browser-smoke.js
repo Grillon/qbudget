@@ -103,6 +103,19 @@ async function main(){
   check(await evaluate(`return model.scenarios.length===1&&model.scenarios[0].name==='Renommé';`),'0.29.0 scénarios : modifié sans doublon');
   await evaluate(`$('scenarioList').querySelector('button.warn').click();delete model.mission;save();render();`);
   check(await evaluate(`return !model.scenarios.length&&!$('scenarioList').children.length;`),'0.29.0 scénarios : suppression');
+  // 0.30.0 : estimation avant le premier import (décochée par défaut) et virements jumeaux.
+  await evaluate(`window._save=JSON.stringify(model);const first=model.rows.filter(r=>!r.manual&&r.bank==='BoursoBank').map(r=>r.date).sort()[0],row=model.rows.find(r=>!r.manual&&r.bank==='BoursoBank'&&r.date===first&&r.amount<0);model.rules.past={id:'past',account:'BoursoBank',desc:'Test passé',amount:row.amount,frequency:'mensuel',anchor:row.date};model.notes[row.id]={...(model.notes[row.id]||{}),ruleId:'past'};save();window._from=QBudgetEngine.addMonths(first,-3);window._bal=$('balance').textContent;`);
+  await click('viewAnalysis');await evaluate(`$('periodFrom').value=window._from;$('periodFrom').dispatchEvent(new Event('change'));`);
+  check(await evaluate(`return !$('estimatePast').checked&&!/estimées avant/.test($('analysisScopeInfo').textContent)&&!/ESTIMÉ/.test($('rows').textContent);`),'0.30.0 avant le premier import : décoché par défaut');
+  await evaluate(`$('sort').value='asc';$('estimatePast').click();`);
+  check(await evaluate(`return /estimées avant le premier import/.test($('analysisScopeInfo').textContent)&&/ESTIMÉ/.test($('rows').textContent);`),'0.30.0 avant le premier import : récurrences estimées et signalées');
+  await click('viewDashboard');
+  check(await evaluate(`return $('balance').textContent===window._bal;`),'0.30.0 avant le premier import : soldes inchangés');
+  await evaluate(`$('estimatePast').checked=false;$('sort').value='desc';model=JSON.parse(window._save);const d=model.rows.find(r=>!r.manual&&r.date).date;for(const [id,bank,amount] of [['tw1','BPS',-777],['tw2','BoursoBank',-777],['tw3','Qonto',777],['tw4','Revolut',777]])model.rows.push({id,bank,account:bank,sourceAccount:bank,date:d,desc:'Jumeau '+id,amount,currency:'EUR'});openTransferBacklog();`);
+  check(await evaluate(`const lines=$('transferChoices').querySelectorAll('.transfer-choice');return lines.length===2&&lines[0].querySelectorAll('option').length===2;`),'0.30.0 jumeaux : entrées possibles proposées pour chaque sortie');
+  await evaluate(`const line=$('transferChoices').querySelector('[data-out="tw1"]');line.querySelector('select').value='tw3';line.querySelector('button').click();`);
+  check(await evaluate(`const has=id=>(model.notes[id]?.tags||[]).includes('transfert_intercomptes');return has('tw1')&&has('tw3')&&!has('tw2')&&!has('tw4')&&!$('transferChoices').children.length;`),'0.30.0 jumeaux : la paire choisie est taguée');
+  await evaluate(`model=JSON.parse(window._save);document.querySelector('[data-period="12m"]').click();save();render();`);await click('viewDashboard');
   await click('viewDashboard');
   // 0.22.5 : toutes les échéances jusqu'à la fin de prévision, dans une liste qui défile.
   check(await evaluate(`const list=$('agendaList');const items=list.children.length;return items>5&&list.scrollHeight>list.clientHeight&&getComputedStyle(list).overflowY==='auto'&&list.clientHeight<=330&&new RegExp('^'+items+' échéance').test($('agendaStatus').textContent);`),'pilotage : toutes les échéances, liste à hauteur fixe avec défilement');

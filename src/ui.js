@@ -1,6 +1,6 @@
 // Interface navigateur, comportement et disposition.
 'use strict';
-const UI_VERSION='0.29.0';
+const UI_VERSION='0.30.0';
 globalThis.QBudgetUI=Object.freeze({version:UI_VERSION});
 const $=id=>document.getElementById(id),KEY='qbudget-mvp-1',LAYOUT_KEY='qbudget-layout-v1';
 $('appVersion').textContent='V'+QBudgetVersion.version;document.title='qbudget V'+QBudgetVersion.version+' — tableau de bord & éditeur';let model={rows:[],notes:{},references:{},rules:{},accounts:[],excludedAccounts:[],labelAssociations:[],tagCategories:QBudgetTags.defaults(),donutCategory:'',sunburstDepth:2,hierarchyView:'sunburst',excludeTransfersFromCharts:true,tagDefaultsVersion:QBudgetTags.defaultsVersion};let selected='';const selectedRowIds=new Set();let displayedEditableIds=[];let tableRowLimit=150;let editorApi=null;let chartSelection=null;let breakdownSnapshot=null;const currencyFormatter=new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}),decimalFormatter=new Intl.NumberFormat('fr-FR');const amount=n=>currencyFormatter.format(n);const numeric=v=>{const x=String(v??'').trim().replace(/\s/g,'').replace(',','.');return x===''?null:Number.isFinite(Number(x))?Number(x):null};const dateStr=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;const asDate=s=>new Date(s+'T12:00:00');const today=dateStr(new Date());$('asof').value=today;
@@ -560,7 +560,8 @@ function renderFlows(period=analysisPeriod()){
  const at=period.at,until=period.to;
  // Flux mensuels : réalisé jusqu'à la date bancaire, puis prévision (hachurée) si la période va au-delà.
  const rows=filteredAnalysisRows(aggregateRows().filter(r=>!QBudgetEngine.isFloating(r)&&r.date<=at&&r.date<=until&&(!period.from||r.date>=period.from)&&r.nature!=='planned'&&(!r.currency||r.currency==='EUR')));
- const future=period.forecast?QBudgetVisualSelect.analysisRows(model,{at,until,from:period.from,account:selected,filter:operationFilter()}).rows.filter(r=>(r.forecast||r.nature==='planned')&&r.date>at&&(!r.currency||r.currency==='EUR')):[];
+ const past=$('estimatePast').checked;
+ const future=period.forecast||past?QBudgetVisualSelect.analysisRows(model,{at,until,from:period.from,account:selected,filter:operationFilter(),past}).rows.filter(r=>(r.forecast||r.nature==='planned')&&(r.past||r.date>at)&&(!r.currency||r.currency==='EUR')):[];
  const monthly=new Map(),add=(r,kind)=>{const m=r.date.slice(0,7),v=monthly.get(m)||{income:0,expense:0,plannedIncome:0,plannedExpense:0};if(kind==='planned'){if(r.amount>=0)v.plannedIncome+=r.amount;else v.plannedExpense+=-r.amount}else{if(r.amount>=0)v.income+=r.amount;else v.expense+=-r.amount}monthly.set(m,v)};
  for(const r of rows)add(r,'actual');for(const r of future)add(r,'planned');
  const months=[...monthly.keys()].sort(),value=key=>months.map(m=>monthly.get(m)[key]);
@@ -601,8 +602,8 @@ function renderAnalysisSide(side,ctx,skipDonut){
 function renderVisuals({skipDonut=''}={}){
  const period=analysisPeriod(),at=period.at,until=period.to;
  renderPeriodInfo(period);
- const analysis=QBudgetVisualSelect.analysisRows(model,{at,until,from:period.from,account:selected,filter:operationFilter()});
- const scopeText=`${period.from?'Du '+displayDate(period.from):'Depuis le début'} au ${displayDate(analysis.end)} · ${analysis.actualCount} réalisées`+(period.forecast||analysis.plannedCount||analysis.forecastCount?` · ${analysis.plannedCount} prévues · ${analysis.forecastCount} échéances calculées (après le ${displayDate(at)} : prévision, pas du réalisé)`:'')+'.';
+ const analysis=QBudgetVisualSelect.analysisRows(model,{at,until,from:period.from,account:selected,filter:operationFilter(),past:$('estimatePast').checked});
+ const scopeText=`${period.from?'Du '+displayDate(period.from):'Depuis le début'} au ${displayDate(analysis.end)} · ${analysis.actualCount} réalisées`+(analysis.pastCount?` · ${analysis.pastCount} estimées avant le premier import`:$('estimatePast').checked?(period.from?' · rien à estimer avant le premier import':' · choisis une date « Du » pour estimer avant le premier import'):'')+(period.forecast||analysis.plannedCount||analysis.forecastCount?` · ${analysis.plannedCount} prévues · ${analysis.forecastCount} échéances calculées (après le ${displayDate(at)} : prévision, pas du réalisé)`:'')+'.';
  const sides=visibleAnalysisSides();
  $('analysisBoard').dataset.side=sides.length>1?'both':sides[0];
  $('expensesTitle').textContent=sides.length>1?'Explorer les dépenses et les recettes':sides[0]==='income'?'Explorer les recettes':'Explorer les dépenses';
@@ -823,6 +824,7 @@ for(const radio of document.querySelectorAll('input[name="hierarchyView"]'))radi
  if(!radio.checked)return;
  model.hierarchyView=radio.value;clearChartSelection();save();renderRows();renderVisuals();
 };
+$('estimatePast').onchange=sharedFilterChanged;
 $('donutLinked').onchange=()=>{donutLinked=$('donutLinked').checked;
  // Le camembert peut changer de catégorie : les retraits faits sur l'ancienne n'ont plus de sens.
  for(const set of Object.values(donutHiddenBySide))set.clear();clearChartSelection();tableRowLimit=150;renderVisuals();renderRows()};
@@ -1072,6 +1074,7 @@ function renderRows(){
  const saved=inAccount().filter(r=>!QBudgetEngine.isFloating(r)&&inPeriod(r));
  const forecastUntil=$('horizon').value||at,inForecastPeriod=r=>r.date<=forecastUntil&&(!period.from||r.date>=period.from);
  const forecastRows=forecastUntil>at?QBudgetEngine.recurrencePreview(model,at,forecastUntil,selected).filter(inForecastPeriod):[];
+ if($('estimatePast').checked&&period.from)forecastRows.push(...QBudgetEngine.pastPreview(model,period.from,selected).filter(inPeriod));
  const filter=operationFilter();
  let rows=filteredAnalysisRows([...saved,...forecastRows]);
  if(chartSelection)rows=rows.filter(r=>chartSelection.ids.has(r.id));
@@ -1111,7 +1114,7 @@ function renderRows(){
   cell(key(r));cell(r.desc);cell(amount(r.amount),'right '+(r.amount<0?'minus':'plus'));
   const origin=cell('');const badge=document.createElement('span');
   badge.className='status'+(r.forecast?' forecast-status':r.nature==='planned'?' planned-status':'');
-  badge.textContent=(r.forecast?'PRÉVISION · calculée':r.nature==='planned'?'PRÉVU · saisi':r.manual?'RÉALISÉ · manuel':'RÉALISÉ · importé')+(!selected&&(model.excludedAccounts||[]).includes(r.bank)?' · HORS CUMUL':'');origin.append(badge);
+  badge.textContent=(r.past?'ESTIMÉ · avant import':r.forecast?'PRÉVISION · calculée':r.nature==='planned'?'PRÉVU · saisi':r.manual?'RÉALISÉ · manuel':'RÉALISÉ · importé')+(!selected&&(model.excludedAccounts||[]).includes(r.bank)?' · HORS CUMUL':'');origin.append(badge);
 
   // Une opération = deux lignes visuelles, mais une seule écriture dans le moteur.
   const detail=document.createElement('tr');detail.className='operation-detail'+(r.forecast?' forecast-row':!selected&&(model.excludedAccounts||[]).includes(r.bank)?' excluded-row':'');
@@ -1413,6 +1416,12 @@ function renderTransferBacklog(){
   ignore.onclick=()=>{try{model=QBudgetTransfers.ignore(model,c.id);save();render();$('transferBacklogStatus').textContent='Proposition ignorée. Elle reste réexaminable dans les décisions.'}catch(error){$('transferBacklogStatus').textContent=error.message}};
   controls.append(accept,ignore);card.append(controls);host.append(card);
  }
+ // 0.30.0 : virements jumeaux, appariés à la main.
+ $('transferChoices').replaceChildren(...analysis.choices.map(c=>{
+  const line=node('div','','toolbar transfer-choice'),side=r=>r.bank+(r.sourceAccount?' / '+r.sourceAccount:'')+' · '+r.desc,select=document.createElement('select'),button=node('button','Taguer cette paire');line.dataset.out=c.out.id;
+  select.setAttribute('aria-label','Entrée correspondant à '+side(c.out));select.append(...c.incoming.map(r=>new Option(side(r),r.id)));button.type='button';
+  button.onclick=()=>{try{model=QBudgetTransfers.scan(QBudgetTransfers.pair(model,c.out.id,select.value));clearChartSelection();clearBulkSelection();save();render();$('transferBacklogStatus').textContent='Paire taguée. Les virements restants sont recalculés.'}catch(error){$('transferBacklogStatus').textContent=error.message}};
+  line.append(node('span',`${tableDate(c.out.date)} · ${decimalFormatter.format(Math.abs(c.out.amount))} ${c.out.currency} · ${side(c.out)} →`),select,button);return line}));
  $('transferAmbiguousCount').textContent=analysis.ambiguous.length;$('transferAmbiguousList').replaceChildren(evidenceTable(analysis.ambiguous));
  const history=$('transferReviewedList'),opened=new Set([...history.querySelectorAll('[data-candidate]')].filter(card=>card.open).map(card=>card.dataset.candidate));history.replaceChildren();
  for(const c of reviewed){

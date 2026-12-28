@@ -45,15 +45,17 @@
  // restent hors horizon. Les récurrences sont générées à la volée (aucune sauvegarde).
  // Période d'analyse [from, until] : from vide = depuis le début de l'historique.
  // Les récurrences calculées n'existent qu'au-delà de la date bancaire (at) : elles n'entrent que si la période la dépasse.
- function analysisRows(model,{at,until,from='',account='',filter={}}={}){
+ function analysisRows(model,{at,until,from='',account='',filter={},past=false}={}){
   const end=until>=at?until:at;
   const accounts=new Set(account?[account]:engine.includedAccountNames(model));
   const context=engine.createReadContext(model);
   const valid=row=>accounts.has(row.bank)&&(!row.currency||row.currency==='EUR')&&engine.operationMatchesFilter(model,row,filter,context);
   const stored=(model.rows||[]).filter(row=>!engine.isFloating(row)&&row.date<=until&&(!from||row.date>=from)&&valid(row));
   const recurrent=until>at?engine.recurrencePreview(model,at,until,account).filter(row=>(!from||row.date>=from)&&valid(row)):[];
+  // 0.30.0 : récurrences estimées avant le premier relevé, seulement sur demande et avec un début de période.
+  const before=past&&from?engine.pastPreview(model,from,account).filter(row=>row.date<=until&&valid(row)):[];
   return {
-   rows:[...stored,...recurrent],end:until,from,
+   rows:[...before,...stored,...recurrent],end:until,from,pastCount:before.length,
    actualCount:stored.filter(row=>row.nature!=='planned'&&row.date<=at).length,
    plannedCount:stored.filter(row=>row.nature==='planned'||row.date>at).length,
    forecastCount:recurrent.length
@@ -78,5 +80,5 @@
   });
   return {ids:selected.map(r=>r.id),count:selected.length,total:round(selected.reduce((sum,r)=>sum-Number(r.amount),0))};
  }
- return Object.freeze({version:'0.20.1',select,analysisRows,hierarchyDimensions,perspectives,applyPerspective});
+ return Object.freeze({version:'0.30.0',select,analysisRows,hierarchyDimensions,perspectives,applyPerspective});
 });

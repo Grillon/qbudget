@@ -1,3 +1,10 @@
+# qbudget V0.30.0 — Virements jumeaux, passé estimé, CSV en ajout
+
+- **Classer › Transferts** : quand plusieurs virements du même jour ont le même montant, chaque sortie propose ses entrées possibles ; choisir une paire tague ses deux lignes, et la suite est recalculée. Les opérations encore à rapprocher ne sont pas proposées.
+- **Analyser › Estimer les récurrences avant le premier import** (décoché par défaut) : prolonge vers le passé les récurrences déjà présentes au début des relevés, jusqu’à la date « Du ». Graphiques et liste seulement : ni les soldes, ni la courbe, ni l’audit ne changent.
+- **CLI et REPL** : `--csv` peut être répété et le REPL gagne `import FICHIER`. Les fichiers s’ajoutent ; une ligne identique n’est comptée qu’une fois et les doublons possibles sont signalés. Aucune écriture sur disque.
+- La garde de langue couvre aussi le Pilotage, les Récurrences et les Outils une fois réglés (28 écrans).
+
 # qbudget V0.29.0 — Scénarios
 
 - **Pilotage › Scénarios** : dernier mois travaillé (avancé, prolongé ou mission annulée), jours de congés par mois, récurrences qui s’arrêtent avec la mission. Comparaison sur 6, 12, 18 ou 24 mois : fin de période, écart et point bas de chaque trésorerie, CCA compris.

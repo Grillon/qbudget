@@ -928,6 +928,26 @@ function recurrencePreview(model,at,until,account='',context=createReadContext(m
    tags:calculated.has(row.identifiant)?uniqueTags(calculated.get(row.identifiant)):tagsByRule.get(row.recurrence_id)?.tags||[],forecast:true}))
   .map(row=>({...row,tags:uniqueTags([...row.tags,...automaticTagsFor(model,row,context)])}));
 }
+// 0.30.0 : estimation avant le premier relevé d'un compte, pour l'analyse seulement (ni soldes, ni audit, ni courbe).
+// Une récurrence n'est prolongée vers le passé que si elle existait déjà au début des relevés : une opération liée
+// dans la première période importée. Montant : celui de cette première opération.
+function pastPreview(model,from,account=''){
+ if(!validDate(from))return [];
+ const scope=new Set(account?[account]:includedAccountNames(model)),first=new Map(),linked=new Map(),context=createReadContext(model);
+ for(const r of model.rows||[]){
+  if(isFloating(r)||r.manual||r.forecast||r.nature==='planned'||!scope.has(r.bank))continue;
+  if(!first.has(r.bank)||r.date<first.get(r.bank))first.set(r.bank,r.date);
+  const id=model.notes?.[r.id]?.ruleId;if(id&&(!linked.has(id)||r.date<linked.get(id).date))linked.set(id,r);
+ }
+ const out=[];
+ for(const [id,rule] of Object.entries(model.rules||{})){
+  const row=linked.get(id),start=first.get(rule.account),frequency=rule.frequency||'mensuel';
+  if(!row||!start||row.bank!==rule.account||row.date>shiftDate(start,frequency,1))continue;
+  const tags=tagsFor(model,row,context);
+  for(let k=1;k<5000;k++){const date=shiftDate(row.date,frequency,-k);if(date<from)break;if(date<start)out.push({id:`past:${id}:${date}`,bank:rule.account,account:rule.account,date,amount:Number(row.amount),desc:rule.desc,ruleId:id,tags,forecast:true,past:true,...(currency(row)!=='EUR'?{currency:currency(row)}:{})})}
+ }
+ return out.sort((a,b)=>a.date.localeCompare(b.date));
+}
 function auditCsv(records){
  const quote=v=>{const text=String(v??'');return /[;"\r\n]/.test(text)?'"'+text.replace(/"/g,'""')+'"':text};
  const amount=n=>{if(!Number.isFinite(n))throw Error('Montant invalide dans export');return n.toFixed(2).replace('.',',')};
@@ -952,5 +972,5 @@ function check(model){const errors=[],warnings=[];
  if(orphanCount)warnings.push(orphanCount+' annotation(s) sans opération chargée : conservées, rattachement possible dans l’éditeur');
  return {ok:errors.length===0,errors,warnings};
 }
-return {version:'0.29.0',ikScales,validateIk,ikAmount,ikSchedule,ikEvents,validateMeals,mealSchedule,mealComparison,validateScenarios,applyScenario,compareScenario,validateCca,ccaStatement,workingDays,validateMission,missionSchedule,missionEvents,treasuries,accountEntityFor,validateAccountEntities,averagedRuleAmounts,ruleAmount,validDate,addMonths,createReadContext,currencyDiagnostics,compileSearch,readCsv,mergeAnnotations,reimportBankRows,mergeBankRows,resolveImportReview,restoreIgnored,reassignAnnotation,pendingBankMatches,resolveBankMatch,safeBankMatchChoice,resolveSafeBankMatches,tagCategories,tagsByCategory,organizedTags,expenseBreakdown,expenseCategoryTotals,validateTagCategories,validateLabelAssociations,automaticTagsFor,manualTagsFor,labelAssociationPreview,knownTags,isFloating,accountNames,cashAccountNames,includedAccountNames,excludedAccountNames,tagsFor,rowHasTag,tagMatcher,matchesTagStates,operationMatchesFilter,hasOperationFilter,filteredImpact,pendingOperations,balanceAt,totalBalance,shiftDate,recurrenceEvents,forecast,check,auditOperations,auditCsv,recurrencePreview};
+return {version:'0.30.0',ikScales,validateIk,ikAmount,ikSchedule,ikEvents,validateMeals,mealSchedule,mealComparison,pastPreview,validateScenarios,applyScenario,compareScenario,validateCca,ccaStatement,workingDays,validateMission,missionSchedule,missionEvents,treasuries,accountEntityFor,validateAccountEntities,averagedRuleAmounts,ruleAmount,validDate,addMonths,createReadContext,currencyDiagnostics,compileSearch,readCsv,mergeAnnotations,reimportBankRows,mergeBankRows,resolveImportReview,restoreIgnored,reassignAnnotation,pendingBankMatches,resolveBankMatch,safeBankMatchChoice,resolveSafeBankMatches,tagCategories,tagsByCategory,organizedTags,expenseBreakdown,expenseCategoryTotals,validateTagCategories,validateLabelAssociations,automaticTagsFor,manualTagsFor,labelAssociationPreview,knownTags,isFloating,accountNames,cashAccountNames,includedAccountNames,excludedAccountNames,tagsFor,rowHasTag,tagMatcher,matchesTagStates,operationMatchesFilter,hasOperationFilter,filteredImpact,pendingOperations,balanceAt,totalBalance,shiftDate,recurrenceEvents,forecast,check,auditOperations,auditCsv,recurrencePreview};
 });

@@ -67,6 +67,18 @@ Le CCA est ce que la société doit à l'associé. Une note de frais non rembour
 
 Chaque remboursement solde les notes de frais les plus anciennes d'abord ; un virement groupé peut en solder plusieurs. Chaque note affiche « Remboursée le … », « Partiellement remboursée » ou « À rembourser ». Un excédent est signalé « Trop remboursé » (remboursement en double ou frais non tagués). Aucun remboursement n'est prévu automatiquement : une opération prévue taguée `CCA_remboursement` apparaît dans le solde de fin de période et dans les deux trésoreries.
 
+## Forfait repas (0.28.0)
+
+Réglage dans **Réglages › Récurrences**, comparaison dans le **Pilotage**, sans valeur par défaut.
+- Forfait du mois = jours × montant par jour en vigueur ce mois-là. Les jours viennent de la mission et se corrigent mois par mois.
+- Repas payés = opérations réalisées des comptes hors société portant un des tags choisis, avoirs déduits. Un repas tagué `noteDeFrais` ou `payéPerso` est à part : il est à rembourser.
+- Mois à venir : moyenne des 3 derniers mois complets.
+- Avec un compte perso, le forfait dû s'ajoute aux notes de frais du CCA et le virement reçu tagué `forfait_repas` le solde.
+
+## Scénarios (0.29.0)
+
+Carte **Pilotage › Scénarios** : dernier mois travaillé, jours de congés par mois, récurrences qui s'arrêtent avec la mission. Le scénario est calculé sur une copie du budget. Les mois déjà facturés restent acquis ; la TVA et le forfait repas suivent la mission.
+
 ## Étapes
 
 | Version | Contenu |

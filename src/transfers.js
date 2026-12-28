@@ -5,7 +5,7 @@
  root.QBudgetTransfers=api;
 })(typeof globalThis!=='undefined'?globalThis:this,function(root){
  'use strict';
- const version='0.20.0',tag='transfert_intercomptes';
+ const version='0.30.0',tag='transfert_intercomptes';
  const engine=()=>root.QBudgetEngine||(typeof require==='function'?require('./engine.js'):null);
  const identity=()=>root.QBudgetIdentity||(typeof require==='function'?require('./identity.js'):null);
  const tags=()=>root.QBudgetTags||(typeof require==='function'?require('./tags.js'):null);
@@ -39,7 +39,7 @@
   return candidate.ignored?'ignored':'pending';
  }
  function analyze(model,context=engine().createReadContext(model)){
-  const groups=new Map(),candidates=[],ambiguous=[];
+  const groups=new Map(),candidates=[],ambiguous=[],choices=[];
   const taggedIds=new Set((model.rows||[]).filter(r=>hasTag(model,r,context)).map(r=>r.id));
   const uncertain=new Set(engine().pendingBankMatches(model).flatMap(p=>[p.id,...p.candidates.map(c=>c.id)]));
   for(const r of model.rows||[]){
@@ -71,10 +71,15 @@
    }
    // Les lignes partiellement taguées participent aussi aux ambiguïtés.
    if([...unclear].some(r=>!taggedIds.has(r.id)))ambiguous.push(...[...unclear].map(snapshot));
+   // 0.30.0 : appariement à la main. Pour chaque sortie ambiguë, les entrées possibles ; jamais une ligne déjà
+   // taguée ni une identité bancaire encore à rapprocher.
+   const free=r=>unclear.has(r)&&!taggedIds.has(r.id)&&!uncertain.has(r.id);
+   for(const a of outgoing.filter(free)){const incoming=links.get(a.id).filter(free);if(incoming.length)choices.push({out:snapshot(a),incoming:incoming.map(snapshot)})}
   }
   candidates.sort((a,b)=>a.evidence[0].date.localeCompare(b.evidence[0].date)||a.id.localeCompare(b.id));
   ambiguous.sort((a,b)=>a.date.localeCompare(b.date)||a.id.localeCompare(b.id));
-  return {candidates,ambiguous};
+  choices.sort((a,b)=>a.out.date.localeCompare(b.out.date)||a.out.id.localeCompare(b.out.id));
+  return {candidates,ambiguous,choices};
  }
  function scan(model){
   const old=validate(model.transferBacklog),found=analyze(model).candidates,current=new Map(found.map(c=>[c.id,c])),known=new Set(old.map(c=>c.id));
@@ -102,6 +107,11 @@
   }
   const result={...model};tags().addTag(result,rows,tag);return result;
  }
+ function pair(model,outId,inId){
+  const choice=analyze(model).choices.find(c=>c.out.id===outId);
+  if(!choice?.incoming.some(r=>r.id===inId))throw Error('Ces deux opérations ne peuvent pas être appariées. Relance la détection.');
+  const result={...model};tags().addTag(result,[outId,inId],tag);return result;
+ }
  function accept(model,id){return acceptMany(model,[id])}
- return Object.freeze({version,tag,validate,status,analyze,scan,ignore,reopen,accept,acceptMany});
+ return Object.freeze({version,tag,validate,status,analyze,scan,ignore,reopen,accept,acceptMany,pair});
 });

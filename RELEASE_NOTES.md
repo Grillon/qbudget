@@ -2,6 +2,10 @@
 
 Le [README](README.md) décrit l’utilisation actuelle. Le [CHANGELOG](CHANGELOG.md) conserve le détail historique.
 
+## 0.30.0 — Virements jumeaux, passé estimé, CSV en ajout
+
+Les virements du même jour et du même montant s’apparient à la main dans **Classer › Transferts**. Dans **Analyser**, une case estime vos récurrences avant votre premier relevé, sans toucher aux soldes. En ligne de commande, plusieurs CSV peuvent être ajoutés les uns aux autres.
+
 ## 0.29.0 — Scénarios
 
 « Et si la mission s’arrêtait en mars ? » Dans le **Pilotage**, créez un scénario (fin de mission, congés, récurrences qui s’arrêtent) et comparez-le à votre budget actuel : solde final et point bas, côté perso et côté société. Votre budget n’est pas modifié.
