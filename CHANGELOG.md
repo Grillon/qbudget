@@ -1,3 +1,8 @@
+# qbudget V0.27.1 — Deux branches : main et dev
+
+- `main`, `dev` et `devC` sont réunies ; `devC` et son adresse `/devC/` sont retirées. On essaie sur `/dev/`, puis on fusionne dans `main`.
+- Publication allégée : deux versions testées et assemblées au lieu de trois. Application inchangée.
+
 # qbudget V0.27.0 — Espace Outils et indemnités kilométriques
 
 - **Nouvel espace Outils**, entre Analyser et Réglages (six onglets, navigation mobile comprise).

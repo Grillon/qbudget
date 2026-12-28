@@ -1,7 +1,7 @@
 name: Deploy qbudget (static)
 on:
   push:
-    branches: [main, dev, devC]
+    branches: [main, dev]
   workflow_dispatch:
 permissions:
   contents: read
@@ -28,11 +28,6 @@ jobs:
         with:
           ref: ${{ github.ref_name == 'dev' && github.sha || 'dev' }}
           path: versions/dev
-      - name: Checkout devC
-        uses: actions/checkout@v4
-        with:
-          ref: ${{ github.ref_name == 'devC' && github.sha || 'devC' }}
-          path: versions/devC
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -42,17 +37,13 @@ jobs:
       - name: Vérifier la version de développement
         working-directory: versions/dev
         run: ./run-tests.sh
-      - name: Vérifier la version devC
-        working-directory: versions/devC
-        run: ./run-tests.sh
-      # dev est figée et déjà testée dans Firefox à chaque envoi (workflow qbudget tests).
       - name: Démarrer Firefox une première fois (le premier lancement est lent)
         run: timeout 60 firefox --headless --screenshot /tmp/warmup.png about:blank || true
-      - name: Vérifier l’interface devC dans Firefox
-        working-directory: versions/devC
+      - name: Vérifier l’interface de développement dans Firefox
+        working-directory: versions/dev
         run: npm run test:browser || npm run test:browser
-      - name: Préparer la racine et les sous-dossiers dev et devC
-        run: node versions/devC/scripts/build-pages.js versions/main versions/dev public-site versions/devC
+      - name: Préparer la racine et le sous-dossier dev
+        run: node versions/dev/scripts/build-pages.js versions/main versions/dev public-site
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

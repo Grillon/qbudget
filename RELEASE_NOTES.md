@@ -2,6 +2,10 @@
 
 Le [README](README.md) décrit l’utilisation actuelle. Le [CHANGELOG](CHANGELOG.md) conserve le détail historique.
 
+## 0.27.1 — Deux branches : main et dev
+
+L’adresse `/devC/` est retirée. La version principale est à la racine, la version à essayer sur `/dev/`. L’application ne change pas.
+
 ## 0.27.0 — Espace Outils et indemnités kilométriques
 
 Un nouvel espace **Outils** accueille le générateur d’IK : choisissez la puissance de votre voiture (le barème est pré-rempli, à vérifier), enregistrez vos trajets habituels, puis ajoutez vos déplacements. qbudget calcule l’IK de chaque mois, trimestre ou année, prévoit le remboursement entre la société et vous, l’ajoute à votre compte courant d’associé et prépare un export CSV pour le comptable.
