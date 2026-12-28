@@ -1,3 +1,10 @@
+# qbudget V0.28.0 — Forfait repas comparé aux repas payés
+
+- **Réglages › Récurrences › Forfait repas** : montant par jour avec son mois de départ (un nouveau montant ne change pas les mois passés), tags qui désignent un repas, comptes et délai facultatifs. Les jours viennent de la mission et se corrigent mois par mois. Aucune valeur par défaut.
+- **Pilotage › Forfait repas et repas payés** : forfait, repas payés et écart, mois par mois. Comptes de la société exclus, avoirs déduits, repas tagués `noteDeFrais` ou `payéPerso` à part. Mois à venir estimés à la moyenne des 3 derniers mois complets.
+- Avec un compte perso : remboursement prévu chaque mois (origine d’audit `forfait_repas`) et forfait dû ajouté aux notes de frais du CCA, soldé par le virement tagué `forfait_repas`. Un même virement ne solde jamais à la fois une IK et un forfait.
+- **Correctif CLI et REPL** : la prévision tient compte de la mission, des IK, du CCA et des entités des comptes, jusque-là ignorés.
+
 # qbudget V0.27.1 — Deux branches : main et dev
 
 - `main`, `dev` et `devC` sont réunies ; `devC` et son adresse `/devC/` sont retirées. On essaie sur `/dev/`, puis on fusionne dans `main`.

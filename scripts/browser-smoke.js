@@ -79,6 +79,18 @@ async function main(){
   check(await evaluate(`return model.ik?.journeys?.length===1&&$('ikCv').value==='5'&&$('ikJourneys').children.length===1;`),'0.27.0 IK : conservées après rechargement');
   await click('deleteIk');
   check(await evaluate(`return !model.ik&&$('ikWork').hidden&&/supprimées/.test($('ikStatus').textContent);`),'0.27.0 IK : suppression sans toucher aux opérations');
+  // 0.28.0 : forfait repas, réglé dans Récurrences et comparé dans le Pilotage.
+  await click('viewDashboard');
+  check(await evaluate(`return /Aucun forfait/.test($('mealsCompareStatus').textContent)&&$('mealsCompareWrap').hidden;`),'0.28.0 forfait repas : aucun réglage par défaut');
+  await click('openMeals');
+  check(await evaluate(`return $('mealsCard').getClientRects().length>0&&$('mealsAmount').value===''&&$('mealsTags').value===''&&$('mealsPersonalAccount').value==='';`),'0.28.0 forfait repas : réglage ouvert depuis le Pilotage');
+  await evaluate(`const m=$('asof').value.slice(0,7),mm=m.slice(5)+'/'+m.slice(0,4);$('mealsAmount').value='20';$('mealsFrom').value=mm;$('mealsTags').value='courses, restaurant';$('mealsPersonalAccount').value='BoursoBank';$('mealsCompanyAccount').value='Qonto';`);await click('saveMeals');
+  await evaluate(`const m=$('asof').value.slice(0,7);$('mealsMonth').value=m.slice(5)+'/'+m.slice(0,4);$('mealsMonthDays').value='10';`);await click('addMealsMonth');
+  check(await evaluate(`const tr=$('mealsSchedule').querySelector('tr');return model.meals?.personalAccount==='BoursoBank'&&tr.children[3].textContent===amount(200)&&tr.querySelector('input').classList.contains('is-custom');`),'0.28.0 forfait repas : jours du mois saisis, 10 × 20 €');
+  await click('viewDashboard');
+  check(await evaluate(`const c=QBudgetEngine.mealComparison(model,$('asof').value,$('horizon').value),tr=$('mealsCompare').querySelector('tr:last-child');return c.months.length===1&&tr.children[2].textContent===amount(200)&&tr.children[4].textContent===amount(c.months[0].gap)&&c.months[0].cost>0;`),'0.28.0 forfait repas : comparé aux repas payés dans le Pilotage');
+  await click('viewSettings');await click('settingsRules');await click('deleteMeals');
+  check(await evaluate(`return !model.meals&&$('mealsWork').hidden&&/supprimé/.test($('mealsStatus').textContent);`),'0.28.0 forfait repas : suppression sans toucher aux opérations');
   await click('viewDashboard');
   // 0.22.5 : toutes les échéances jusqu'à la fin de prévision, dans une liste qui défile.
   check(await evaluate(`const list=$('agendaList');const items=list.children.length;return items>5&&list.scrollHeight>list.clientHeight&&getComputedStyle(list).overflowY==='auto'&&list.clientHeight<=330&&new RegExp('^'+items+' échéance').test($('agendaStatus').textContent);`),'pilotage : toutes les échéances, liste à hauteur fixe avec défilement');

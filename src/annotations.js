@@ -6,8 +6,8 @@
  root.QBudgetAnnotations=api;
 })(typeof globalThis!=='undefined'?globalThis:this,function(root){
  'use strict';
- const version='0.27.1';
- const fields=['transferBacklog','recurrenceBacklog','recurrenceIgnored','accountEntities','mission','cca','ik','labelAssociations','bankIdentities','pendingClassifications','version','notes','references','rules','accounts','excludedAccounts','tagCategories','donutCategory','sunburstDepth','hierarchyView','hierarchyDimensions','excludeTransfersFromCharts','tagDefaultsVersion','manualRows','importLog','importReviews','importIgnored'];
+ const version='0.28.0';
+ const fields=['transferBacklog','recurrenceBacklog','recurrenceIgnored','accountEntities','mission','cca','ik','meals','labelAssociations','bankIdentities','pendingClassifications','version','notes','references','rules','accounts','excludedAccounts','tagCategories','donutCategory','sunburstDepth','hierarchyView','hierarchyDimensions','excludeTransfersFromCharts','tagDefaultsVersion','manualRows','importLog','importReviews','importIgnored'];
  const plain=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
  const bankId=/^[a-f0-9]{64}-\d{4,}$/;
  const classificationKey=entry=>JSON.stringify([entry.kind,entry.id,entry.reference||'']);
@@ -26,6 +26,8 @@
   if(model.cca)obj.cca=model.cca;
   // 0.27.0 : IK (Outils).
   if(model.ik)obj.ik=model.ik;
+  // 0.28.0 : forfait repas.
+  if(model.meals)obj.meals=model.meals;
   return JSON.parse(JSON.stringify(obj));
  }
  function validateInput(input){
@@ -70,6 +72,7 @@
   imported.mission=engine.validateMission(o.mission??model.mission??null);
   imported.cca=engine.validateCca(o.cca??model.cca??null);
   imported.ik=engine.validateIk(o.ik??model.ik??null);
+  imported.meals=engine.validateMeals(o.meals??model.meals??null);
   return reconcileClassification(engine.reimportBankRows(tagsApi.normalizePersonalTag(tagsApi.upgradeCategories(imported)),imported.rows,resolve));
  }
  function exportJson(model){return JSON.stringify(exportObject(model),null,2)}

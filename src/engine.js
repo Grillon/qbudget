@@ -14,11 +14,20 @@ function addMonths(iso,count){return shiftDate(iso,'mensuel',Number(count))}
 
 function parseCsv(src,sep){let rows=[],row=[],field='',quoted=false;for(let i=0;i<src.length;i++){const c=src[i];if(quoted){if(c==='"'&&src[i+1]==='"'){field+='"';i++}else if(c==='"')quoted=false;else field+=c}else if(c==='"')quoted=true;else if(c===sep){row.push(field);field=''}else if(c==='\n'){row.push(field.replace(/\r$/,''));rows.push(row);row=[];field=''}else field+=c}if(field||row.length){row.push(field.replace(/\r$/,''));rows.push(row)}return rows}
 function readCsv(raw){raw=raw.replace(/^\ufeff/,'');const first=raw.split(/\r?\n/,1)[0],sep=(first.match(/;/g)||[]).length>(first.match(/,/g)||[]).length?';':',';const cells=parseCsv(raw,sep);if(cells.length<2)throw Error('Fichier vide');const heads=cells.shift().map(x=>x.trim().toLowerCase());const get=(r,n)=>r[heads.indexOf(n)]||'';for(const col of ['date','banque','libellé','montant'])if(!heads.includes(col))throw Error('Colonne absente : '+col);return identity.prepare(cells.filter(r=>r.some(x=>x.trim())).map((r,i)=>{const date=get(r,'date'),rawAmount=get(r,'montant').replace(/\s/g,'').replace(',','.'),montant=Number(rawAmount);if(!validDate(date)||rawAmount===''||!Number.isFinite(montant))throw Error('Date ou montant invalide, ligne '+(i+2));const bank=get(r,'banque').trim(),account=bank,desc=get(r,'libellé');const signature=get(r,'identifiant')||`${bank}|${account}|${date}|${desc}|${montant}|${i}`;return {id:`${signature}|${i}`,legacyId:`${signature}|${i}`,sourceId:get(r,'identifiant'),sourceAccount:get(r,'compte').trim()||undefined,identityAmount:identity.canonicalAmount(rawAmount),bankReference:get(r,'référence bancaire').trim(),bank,account,date,desc,currency:get(r,'devise')||'EUR',amount:montant,balance:null,category:get(r,'catégorie'),duplicate:get(r,'doublon potentiel')}}))}
+// Réglages facultatifs du budget, validés ; absents s'ils ne sont pas renseignés.
+const settingValidators={accountEntities:v=>validateAccountEntities(v),mission:v=>validateMission(v),cca:v=>validateCca(v),ik:v=>validateIk(v),meals:v=>validateMeals(v)};
+function readSettings(input){
+ const out={};
+ for(const [key,validate] of Object.entries(settingValidators))if(input[key]!==undefined&&input[key]!==null)out[key]=validate(input[key]);
+ return out;
+}
 function mergeAnnotations(rows,annotations={},resolve){
  if(!annotations||typeof annotations!=='object'||Array.isArray(annotations))throw Error('Annotations JSON invalides');
  const manual=annotations.manualRows===undefined&&Array.isArray(annotations.rows)?annotations.rows.filter(r=>r?.manual):annotations.manualRows||[];
  for(const r of manual)if(rows.some(old=>!old.manual&&old.bank!==undefined&&old.desc!==undefined&&old.id===r.id))throw Error('Collision entre opération bancaire et manuelle');
  const result={rows:[...rows.filter(r=>r.manual),...manual.filter(r=>!rows.some(old=>old.id===r.id)).map(r=>({...r}))],notes:annotations.notes||{},references:annotations.references||{},rules:annotations.rules||{},accounts:annotations.accounts||[],excludedAccounts:annotations.excludedAccounts||[],tagCategories:Array.isArray(annotations.tagCategories)?annotations.tagCategories:[],labelAssociations:validateLabelAssociations(annotations.labelAssociations===undefined?[]:annotations.labelAssociations),...(annotations.transferBacklog!==undefined?{transferBacklog:transfers().validate(annotations.transferBacklog)}:{}),...(annotations.recurrenceBacklog!==undefined?{recurrenceBacklog:recurrences().validate(annotations.recurrenceBacklog)}:{}),...(annotations.bankIdentities!==undefined?{bankIdentities:annotations.bankIdentities}:{})};
+ // 0.28.0 : la mission, les IK, le CCA et les entités comptent aussi dans le CLI et le REPL.
+ Object.assign(result,readSettings(annotations));
  return identity.reconcile(result,rows,resolve);
 }
 function reimportBankRows(model,rows,resolve){return identity.reconcile({...model,labelAssociations:validateLabelAssociations(model.labelAssociations===undefined?[]:model.labelAssociations)},rows,resolve)}
@@ -558,6 +567,14 @@ function missionEvents(model,start,end,scope){
  for(const [date,amount] of vat)if(date>start&&date<=end)events.push({date,amount:-amount,desc:`${m.label} · TVA collectée`,account:m.account,mission:'tva'});
  return events;
 }
+// Tout ce qui est prévu par un réglage (mission, IK, forfait repas), avec son origine et son identifiant d'audit.
+function calculatedEvents(model,start,end,scope){
+ const side=e=>e.amount>0?'perso':'societe';
+ return [
+  ...missionEvents(model,start,end,scope).map(event=>({event,origine:'mission',identifiant:`mission:${event.mission}:${event.month||event.date}`,tags:event.mission==='tva'?['impots']:event.tags})),
+  ...allowanceEvents(model,start,end,scope).map(event=>event.ik?{event,origine:'ik',identifiant:`ik:${event.ik}:${side(event)}`,tags:event.tags}:{event,origine:'forfait_repas',identifiant:`forfait_repas:${event.meals}:${side(event)}`,tags:event.tags})
+ ];
+}
 function recurrenceEvents(model,start,end,account=''){
  if(!validDate(start)||!validDate(end))throw Error('Dates de prévision invalides');
  const scope=new Set(account?[account]:includedAccountNames(model));
@@ -567,8 +584,7 @@ function recurrenceEvents(model,start,end,account=''){
   const value=averaged.get(id)??Number(rule.amount);
   for(const d of ruleDates(rule,start,end))events.push({date:d,amount:value,desc:rule.desc,ruleId:rule.id,account:rule.account,...(currency(rule)!=='EUR'?{currency:currency(rule)}:{})});
  }
- events.push(...missionEvents(model,start,end,scope));
- events.push(...ikEvents(model,start,end,scope));
+ events.push(...calculatedEvents(model,start,end,scope).map(c=>c.event));
  for(const row of rows.filter(r=>!isFloating(r)&&r.date>start&&r.date<=end)){
   // Une opération datée et l’échéance calculée restent visibles toutes les deux.
   // Aucun rapprochement automatique : l’utilisateur décide.
@@ -651,24 +667,96 @@ function ikSchedule(model){
  }
  return out;
 }
+// 0.28.0 : forfait repas de grand déplacement. Montant par jour (daté), jours pris dans la mission et corrigeables
+// mois par mois, tags qui désignent un repas. Aucun montant ni compte par défaut. Sans compte perso : comparaison
+// seule ; avec : remboursement prévu chaque mois, et forfait dû dans le CCA, comme les IK.
+function validateMeals(input){
+ if(input===undefined||input===null)return null;
+ if(typeof input!=='object'||Array.isArray(input))throw Error('Réglage du forfait repas invalide');
+ const num=(v,min,max,label)=>{const t=String(v??'').replace(/\s/g,'').replace(',','.'),x=Number(t);if(t===''||!Number.isFinite(x)||x<min||x>max)throw Error(label+' invalide');return x};
+ const rates=(Array.isArray(input.rates)?input.rates:[]).map(r=>{
+  if(!monthKey.test(r?.from||''))throw Error('Premier mois du forfait invalide');
+  return {from:r.from,amount:cents(num(r.amount,0.01,1000,'Montant du forfait par jour'))};
+ }).sort((a,b)=>a.from.localeCompare(b.from));
+ if(!rates.length)throw Error('Montant du forfait par jour à renseigner');
+ if(new Set(rates.map(r=>r.from)).size!==rates.length)throw Error('Deux montants du forfait pour le même mois');
+ const tags=uniqueTags((Array.isArray(input.tags)?input.tags:[]).map(t=>String(t).trim()).filter(Boolean));
+ if(!tags.length)throw Error('Au moins un tag de repas à choisir');
+ const personalAccount=String(input.personalAccount||'').trim(),companyAccount=String(input.companyAccount||'').trim();
+ if(companyAccount&&companyAccount===personalAccount)throw Error('Le compte de la société doit différer du compte perso');
+ const days={};
+ if(input.days!==undefined&&(input.days===null||typeof input.days!=='object'||Array.isArray(input.days)))throw Error('Jours de déplacement invalides');
+ for(const [month,v] of Object.entries(input.days||{})){if(!monthKey.test(month))throw Error('Mois invalide : '+month);days[month]=num(v,0,31,'Jours de déplacement')}
+ return {rates,tags,personalAccount,companyAccount,delay:Math.round(num(input.delay??0,0,365,'Délai de remboursement')),days};
+}
+// Un mois = les jours de la mission (mois travaillé), sauf correction ; rien avant le premier montant.
+function mealSchedule(model,limitMonth){
+ const meals=model.meals;if(!meals)return [];
+ const mission=new Map(missionSchedule(model,limitMonth).map(m=>[m.month,m.days]));
+ return [...new Set([...mission.keys(),...Object.keys(meals.days)])].filter(m=>m>=meals.rates[0].from&&(!limitMonth||m<=limitMonth)).sort().map(month=>{
+  const custom=Object.hasOwn(meals.days,month),days=custom?meals.days[month]:mission.get(month),rate=meals.rates.filter(r=>r.from<=month).at(-1).amount,end=endOfMonth(month+'-01');
+  return {period:month,start:month+'-01',end,days,custom,rate,amount:cents(days*rate),paymentDate:addDays(end,meals.delay)};
+ });
+}
+// Indemnités dues par la société : IK et forfait repas, traitées de la même façon.
+function allowances(model,limitMonth){
+ const ik=model.ik,meals=model.meals,out=[];
+ if(ik)for(const p of ikSchedule(model))out.push({...p,kind:'ik',tag:'IK',desc:`IK ${p.period} (${decimal(p.km)} km)`,personalAccount:ik.personalAccount,companyAccount:ik.companyAccount});
+ if(meals?.personalAccount)for(const p of mealSchedule(model,limitMonth))out.push({...p,kind:'meals',tag:'forfait_repas',desc:`Forfait repas ${p.period} (${decimal(p.days)} j)`,personalAccount:meals.personalAccount,companyAccount:meals.companyAccount});
+ return out.filter(p=>p.amount);
+}
 // Un virement reçu sur le compte perso (même montant à 1 € près, entre la fin de période et 60 jours après la date prévue)
-// solde une période : elle n'est plus prévue. Chaque virement ne solde qu'une période.
-function ikReceived(model,schedule){
- const ik=model.ik,used=new Set(),paid=new Map();
- const actual=(model.rows||[]).filter(r=>r.bank===ik.personalAccount&&!r.forecast&&r.nature!=='planned'&&!isFloating(r)&&Number(r.amount)>0);
- for(const p of schedule){if(!p.amount)continue;const match=actual.filter(r=>!used.has(r.id)&&Math.abs(Number(r.amount)-p.amount)<=1&&r.date>=p.end&&r.date<=addDays(p.paymentDate,60)).sort((a,b)=>a.date.localeCompare(b.date))[0];if(match){used.add(match.id);paid.set(p.period,match)}}
+// solde une période : elle n'est plus prévue. Chaque virement ne solde qu'une période, IK et forfait confondus ;
+// un virement tagué pour l'un ne solde jamais l'autre.
+function allowancesReceived(model,list){
+ const used=new Set(),paid=new Set(),accounts=new Set(list.map(p=>p.personalAccount));
+ const actual=(model.rows||[]).filter(r=>accounts.has(r.bank)&&!r.forecast&&r.nature!=='planned'&&!isFloating(r)&&Number(r.amount)>0).sort((a,b)=>a.date.localeCompare(b.date));
+ const other={ik:'forfait_repas',meals:'ik'},context=createReadContext(model);
+ for(const p of list){
+  const match=actual.find(r=>r.bank===p.personalAccount&&!used.has(r.id)&&Math.abs(Number(r.amount)-p.amount)<=1&&r.date>=p.end&&r.date<=addDays(p.paymentDate,60)&&!tagsFor(model,r,context).some(t=>fold(t)===other[p.kind]));
+  if(match){used.add(match.id);paid.add(p)}
+ }
  return paid;
 }
-function ikEvents(model,start,end,scope){
- const ik=model.ik;if(!ik||!validDate(start)||!validDate(end))return [];
- const schedule=ikSchedule(model),paid=ikReceived(model,schedule),events=[];
- for(const p of schedule){
-  if(!p.amount||paid.has(p.period)||p.paymentDate<=start||p.paymentDate>end)continue;
-  const desc=`IK ${p.period} (${decimal(p.km)} km)`;
-  if(scope.has(ik.personalAccount))events.push({date:p.paymentDate,amount:p.amount,desc,account:ik.personalAccount,ik:p.period,tags:['IK']});
-  if(ik.companyAccount&&scope.has(ik.companyAccount))events.push({date:p.paymentDate,amount:-p.amount,desc,account:ik.companyAccount,ik:p.period,tags:['IK']});
+function allowanceEvents(model,start,end,scope){
+ if(!model.ik&&!model.meals||!validDate(start)||!validDate(end))return [];
+ const list=allowances(model,end.slice(0,7)),paid=allowancesReceived(model,list),events=[];
+ for(const p of list){
+  if(paid.has(p)||p.paymentDate<=start||p.paymentDate>end)continue;
+  const event={date:p.paymentDate,desc:p.desc,[p.kind]:p.period,tags:[p.tag]};
+  if(scope.has(p.personalAccount))events.push({...event,amount:p.amount,account:p.personalAccount});
+  if(p.companyAccount&&scope.has(p.companyAccount))events.push({...event,amount:-p.amount,account:p.companyAccount});
  }
  return events;
+}
+const ikEvents=(model,start,end,scope)=>allowanceEvents(model,start,end,scope).filter(e=>e.ik);
+// Forfait comparé aux repas payés, mois par mois. Repas = opérations réalisées des comptes hors société portant un des
+// tags choisis, chacune comptée une fois, avoirs déduits. Les repas à se faire rembourser (noteDeFrais, payéPerso) sont à part.
+// Mois à venir : estimés à la moyenne des 3 derniers mois complets.
+function mealComparison(model,at,until){
+ const meals=model.meals;if(!meals||!validDate(at))return null;
+ const end=validDate(until)&&until>at?until:at,map=model.accountEntities||{},company=fold(map[meals.companyAccount]||model.cca?.company||'');
+ const isCompany=bank=>bank===meals.companyAccount||!!company&&fold(map[bank]||'')===company;
+ const context=createReadContext(model),months=new Map();let first='';
+ for(const r of model.rows||[]){
+  if(isFloating(r)||r.nature==='planned'||r.forecast||r.date>at||isCompany(r.bank)||currency(r)!=='EUR')continue;
+  if(!first||r.date<first)first=r.date;
+  const has=tagMatcher(model,r,context);
+  if(!meals.tags.some(has)||has('forfait_repas'))continue;
+  const key=r.date.slice(0,7),v=months.get(key)||{cost:0,reimbursable:0};
+  v[has('noteDeFrais')||has('payéPerso')?'reimbursable':'cost']-=Number(r.amount);months.set(key,v);
+ }
+ // Référence : 3 derniers mois entièrement couverts par les relevés.
+ const complete=[];
+ for(let k=at===endOfMonth(at)?at.slice(0,7):shiftMonth(at.slice(0,7),-1);first&&complete.length<3&&k+'-01'>=first;k=shiftMonth(k,-1))complete.push(k);
+ const average=complete.length?cents(complete.reduce((s,k)=>s+(months.get(k)?.cost||0),0)/complete.length):null;
+ const list=mealSchedule(model,end.slice(0,7)).map(p=>{
+  const state=p.end<=at?'reel':p.start<=at?'en_cours':'estime',v=months.get(p.period)||{cost:0,reimbursable:0};
+  const cost=state==='estime'?average:cents(v.cost);
+  return {...p,state,cost,reimbursable:cents(v.reimbursable),gap:cost===null?null:cents(p.amount-cost)};
+ });
+ const total=state=>{const l=list.filter(p=>p.state===state),sum=k=>cents(l.reduce((s,p)=>s+(p[k]||0),0));return {months:l.length,days:sum('days'),amount:sum('amount'),cost:l.some(p=>p.cost===null)?null:sum('cost'),gap:l.some(p=>p.gap===null)?null:sum('gap')}};
+ return {months:list,average,averageMonths:complete.length,done:total('reel'),upcoming:total('estime')};
 }
 const decimal=v=>String(v).replace('.',',');
 // 0.26.4 : compte courant d'associé (CCA) — ce que la société doit à l'associé. Calculé depuis les comptes
@@ -689,7 +777,7 @@ function validateCca(input){
  if(hasAmount&&!startDate)throw Error('Date du solde de départ attendue');
  return {company,startAmount:hasAmount?Math.round(startAmount*100)/100:null,startDate};
 }
-const ccaKind=(has,value)=>value<0&&has('CCA_apport')?'apport':value>0&&has('CCA_remboursement')?'apportRepaid':value<0&&(has('noteDeFrais')||has('payéPerso'))?'frais':value>0&&(has('noteDeFrais')||has('IK'))?'fraisRepaid':'';
+const ccaKind=(has,value,meals)=>value<0&&has('CCA_apport')?'apport':value>0&&has('CCA_remboursement')?'apportRepaid':value<0&&(has('noteDeFrais')||has('payéPerso'))?'frais':value>0&&(has('noteDeFrais')||has('IK')||meals&&has('forfait_repas'))?'fraisRepaid':'';
 function ccaStatement(model,at,until){
  const settings=model.cca;if(!settings||!validDate(at))return null;
  const map=model.accountEntities||{},company=fold(settings.company);
@@ -701,7 +789,7 @@ function ccaStatement(model,at,until){
   .sort((a,b)=>a.date.localeCompare(b.date)||String(a.id).localeCompare(String(b.id)));
  const apports={start:settings.startAmount||0,added:0,repaid:0},items=[],refunds=[],planned={apports:0,frais:0};
  for(const row of rows){
-  const value=Number(row.amount),kind=ccaKind(tagMatcher(model,row,context),value);
+  const value=Number(row.amount),kind=ccaKind(tagMatcher(model,row,context),value,!!model.meals?.personalAccount);
   if(!kind)continue;
   // Prévu (saisie prévue ou date après la date bancaire) : compte seulement dans le solde de fin de période.
   if(row.nature==='planned'||row.date>at){planned[kind.startsWith('apport')?'apports':'frais']-=value;continue}
@@ -709,16 +797,15 @@ function ccaStatement(model,at,until){
   else if(kind==='apportRepaid')apports.repaid+=value;
   else (kind==='frais'?items:refunds).push({id:row.id,date:row.date,desc:row.desc||'',bank:row.bank,amount:round(Math.abs(value)),...(kind==='frais'?{paid:0,paidDate:''}:{})});
  }
- // 0.27.0 : les IK dues (Outils) comptent comme des notes de frais, à la fin de chaque période ; les virements
- // reçus tagués IK les soldent. Une IK future compte dans le solde de fin de période, son remboursement prévu aussi.
- if(model.ik){
-  const schedule=ikSchedule(model),paid=ikReceived(model,schedule);
-  for(const p of schedule){
-   if(!p.amount||p.end<=from||p.end>end)continue;
-   const desc=`IK ${p.period} (${decimal(p.km)} km)`;
-   if(p.end<=at)items.push({id:'ik:'+p.period,date:p.end,desc,bank:model.ik.personalAccount,amount:p.amount,paid:0,paidDate:'',ik:true});
+ // Les IK et le forfait repas dus comptent comme des notes de frais, à la fin de chaque période ; les virements
+ // reçus tagués IK ou forfait_repas les soldent. Une période future compte dans le solde de fin de période, son remboursement prévu aussi.
+ if(model.ik||model.meals?.personalAccount){
+  const list=allowances(model,end.slice(0,7)),paid=allowancesReceived(model,list);
+  for(const p of list){
+   if(p.end<=from||p.end>end)continue;
+   if(p.end<=at)items.push({id:p.kind+':'+p.period,date:p.end,desc:p.desc,bank:p.personalAccount,amount:p.amount,paid:0,paidDate:'',[p.kind]:true});
    else planned.frais+=p.amount;
-   if(!paid.has(p.period)&&p.paymentDate>at&&p.paymentDate<=end)planned.frais-=p.amount;
+   if(!paid.has(p)&&p.paymentDate>at&&p.paymentDate<=end)planned.frais-=p.amount;
   }
   items.sort((x,y)=>x.date.localeCompare(y.date)||String(x.id).localeCompare(String(y.id)));
  }
@@ -764,11 +851,8 @@ function auditOperations(model,{scope='all',at,until,account='',overrides={}}={}
     records.push({date,compte:rule.account,libelle:rule.desc||'',montant:Number(rule.amount),devise:currency(rule),origine:'recurrence',identifiant:`rec:${id}:${date}`,recurrence_id:id});
    }
   }
-  for(const event of missionEvents(model,at,until,new Set(account?[account]:cashAccountNames(model)))){
-   records.push({date:event.date,compte:event.account,libelle:event.desc,montant:event.amount,devise:'EUR',origine:'mission',identifiant:`mission:${event.mission}:${event.month||event.date}`,recurrence_id:''});
-  }
-  for(const event of ikEvents(model,at,until,new Set(account?[account]:cashAccountNames(model)))){
-   records.push({date:event.date,compte:event.account,libelle:event.desc,montant:event.amount,devise:'EUR',origine:'ik',identifiant:`ik:${event.ik}:${event.amount>0?'perso':'societe'}`,recurrence_id:''});
+  for(const {event,origine,identifiant} of calculatedEvents(model,at,until,new Set(account?[account]:cashAccountNames(model)))){
+   records.push({date:event.date,compte:event.account,libelle:event.desc,montant:event.amount,devise:'EUR',origine,identifiant,recurrence_id:''});
   }
  }
  records.sort((a,b)=>a.date.localeCompare(b.date)||a.compte.localeCompare(b.compte)||a.identifiant.localeCompare(b.identifiant)||a.origine.localeCompare(b.origine));
@@ -785,11 +869,12 @@ function recurrencePreview(model,at,until,account='',context=createReadContext(m
   const tags=tagsFor(model,row,context);
   if(!tagsByRule.has(id)||row.date>(tagsByRule.get(id).date||''))tagsByRule.set(id,{date:row.date,tags});
  }
+ const calculated=new Map(calculatedEvents(model,at,until,new Set(account?[account]:cashAccountNames(model))).map(c=>[c.identifiant,c.tags]));
  return auditOperations(model,{scope:'all',at,until,account})
-  .filter(row=>row.origine==='recurrence'||row.origine==='mission'||row.origine==='ik')
+  .filter(row=>row.origine==='recurrence'||calculated.has(row.identifiant))
   .map(row=>({id:row.identifiant,bank:row.compte,account:row.compte,
    date:row.date,amount:row.montant,desc:row.libelle,ruleId:row.recurrence_id,...(row.devise!=='EUR'?{currency:row.devise}:{}),
-   tags:row.origine==='ik'?['IK']:row.origine==='mission'?(row.identifiant.startsWith('mission:tva')?['impots']:uniqueTags(['facturation',...(model.mission?.tags||[])])):tagsByRule.get(row.recurrence_id)?.tags||[],forecast:true}))
+   tags:calculated.has(row.identifiant)?uniqueTags(calculated.get(row.identifiant)):tagsByRule.get(row.recurrence_id)?.tags||[],forecast:true}))
   .map(row=>({...row,tags:uniqueTags([...row.tags,...automaticTagsFor(model,row,context)])}));
 }
 function auditCsv(records){
@@ -816,5 +901,5 @@ function check(model){const errors=[],warnings=[];
  if(orphanCount)warnings.push(orphanCount+' annotation(s) sans opération chargée : conservées, rattachement possible dans l’éditeur');
  return {ok:errors.length===0,errors,warnings};
 }
-return {version:'0.27.1',ikScales,validateIk,ikAmount,ikSchedule,ikEvents,validateCca,ccaStatement,workingDays,validateMission,missionSchedule,missionEvents,treasuries,accountEntityFor,validateAccountEntities,averagedRuleAmounts,ruleAmount,validDate,addMonths,createReadContext,currencyDiagnostics,compileSearch,readCsv,mergeAnnotations,reimportBankRows,mergeBankRows,resolveImportReview,restoreIgnored,reassignAnnotation,pendingBankMatches,resolveBankMatch,safeBankMatchChoice,resolveSafeBankMatches,tagCategories,tagsByCategory,organizedTags,expenseBreakdown,expenseCategoryTotals,validateTagCategories,validateLabelAssociations,automaticTagsFor,manualTagsFor,labelAssociationPreview,knownTags,isFloating,accountNames,cashAccountNames,includedAccountNames,excludedAccountNames,tagsFor,rowHasTag,tagMatcher,matchesTagStates,operationMatchesFilter,hasOperationFilter,filteredImpact,pendingOperations,balanceAt,totalBalance,shiftDate,recurrenceEvents,forecast,check,auditOperations,auditCsv,recurrencePreview};
+return {version:'0.28.0',ikScales,validateIk,ikAmount,ikSchedule,ikEvents,validateMeals,mealSchedule,mealComparison,validateCca,ccaStatement,workingDays,validateMission,missionSchedule,missionEvents,treasuries,accountEntityFor,validateAccountEntities,averagedRuleAmounts,ruleAmount,validDate,addMonths,createReadContext,currencyDiagnostics,compileSearch,readCsv,mergeAnnotations,reimportBankRows,mergeBankRows,resolveImportReview,restoreIgnored,reassignAnnotation,pendingBankMatches,resolveBankMatch,safeBankMatchChoice,resolveSafeBankMatches,tagCategories,tagsByCategory,organizedTags,expenseBreakdown,expenseCategoryTotals,validateTagCategories,validateLabelAssociations,automaticTagsFor,manualTagsFor,labelAssociationPreview,knownTags,isFloating,accountNames,cashAccountNames,includedAccountNames,excludedAccountNames,tagsFor,rowHasTag,tagMatcher,matchesTagStates,operationMatchesFilter,hasOperationFilter,filteredImpact,pendingOperations,balanceAt,totalBalance,shiftDate,recurrenceEvents,forecast,check,auditOperations,auditCsv,recurrencePreview};
 });

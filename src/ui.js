@@ -1,6 +1,6 @@
 // Interface navigateur, comportement et disposition.
 'use strict';
-const UI_VERSION='0.27.1';
+const UI_VERSION='0.28.0';
 globalThis.QBudgetUI=Object.freeze({version:UI_VERSION});
 const $=id=>document.getElementById(id),KEY='qbudget-mvp-1',LAYOUT_KEY='qbudget-layout-v1';
 $('appVersion').textContent='V'+QBudgetVersion.version;document.title='qbudget V'+QBudgetVersion.version+' — tableau de bord & éditeur';let model={rows:[],notes:{},references:{},rules:{},accounts:[],excludedAccounts:[],labelAssociations:[],tagCategories:QBudgetTags.defaults(),donutCategory:'',sunburstDepth:2,hierarchyView:'sunburst',excludeTransfersFromCharts:true,tagDefaultsVersion:QBudgetTags.defaultsVersion};let selected='';const selectedRowIds=new Set();let displayedEditableIds=[];let tableRowLimit=150;let editorApi=null;let chartSelection=null;let breakdownSnapshot=null;const currencyFormatter=new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}),decimalFormatter=new Intl.NumberFormat('fr-FR');const amount=n=>currencyFormatter.format(n);const numeric=v=>{const x=String(v??'').trim().replace(/\s/g,'').replace(',','.');return x===''?null:Number.isFinite(Number(x))?Number(x):null};const dateStr=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;const asDate=s=>new Date(s+'T12:00:00');const today=dateStr(new Date());$('asof').value=today;
@@ -220,6 +220,55 @@ $('saveMission').onclick=()=>{
  }catch(error){$('missionStatus').textContent='Mission non enregistrée : '+error.message}
 };
 $('deleteMission').onclick=()=>{if(!confirm('Supprimer la mission ? Ses factures et sa TVA prévues disparaissent des prévisions ; aucune opération n’est modifiée.'))return;delete model.mission;$('missionStatus').textContent='Mission supprimée.';$('missionStatus').dataset.keep='1';save();render()};
+// 0.28.0 : forfait repas — réglage (Récurrences) et comparaison (Pilotage) ; calcul dans le moteur.
+function fillAccounts(select,first){const accounts=QBudgetEngine.accountNames(model),prev=select.value;select.replaceChildren(new Option(first,''),...accounts.map(a=>new Option(a,a)));select.value=accounts.includes(prev)?prev:''}
+function saveMeals(next,status){try{model.meals=QBudgetEngine.validateMeals(next);save();render();if(status)$('mealsStatus').textContent=status}catch(error){$('mealsStatus').textContent='Non enregistré : '+error.message}}
+function renderMeals(){
+ const meals=model.meals,status=$('mealsStatus');
+ fillAccounts($('mealsPersonalAccount'),'Aucun : comparaison seule');fillAccounts($('mealsCompanyAccount'),'Aucun');
+ $('deleteMeals').hidden=$('mealsWork').hidden=!meals;
+ if(!meals){if(!status.dataset.keep)status.textContent='Aucun forfait : renseigne le montant par jour, le premier mois et les tags qui désignent tes repas.';delete status.dataset.keep;return}
+ const last=meals.rates.at(-1);
+ $('mealsAmount').value=decimalFormatter.format(last.amount);$('mealsFrom').value=fromMonthKey(last.from);$('mealsTags').value=meals.tags.join(', ');
+ $('mealsPersonalAccount').value=meals.personalAccount;$('mealsCompanyAccount').value=meals.companyAccount;$('mealsDelay').value=meals.delay||'';
+ status.textContent=(meals.personalAccount?`Versé sur ${meals.personalAccount}${meals.companyAccount?' par '+meals.companyAccount:''}.`:'Comparaison seule : aucun remboursement prévu.')+' Pour un nouveau montant, change aussi « À partir de » : les mois passés gardent l’ancien.';
+ const rates=$('mealsRates');rates.replaceChildren();
+ for(const r of meals.rates){const li=document.createElement('li');li.append(`${amount(r.amount)} par jour à partir de ${monthLabel(r.from)}`);if(meals.rates.length>1){const del=document.createElement('button');del.type='button';del.className='secondary';del.textContent='Retirer';del.onclick=()=>saveMeals({...model.meals,rates:model.meals.rates.filter(x=>x.from!==r.from)});li.append(del)}rates.append(li)}
+ const at=$('asof').value||today,from=QBudgetEngine.addMonths(at,-3).slice(0,7),body=$('mealsSchedule');body.replaceChildren();
+ for(const p of QBudgetEngine.mealSchedule(model,QBudgetEngine.addMonths(at,12).slice(0,7)).filter(p=>p.period>=from)){
+  const tr=document.createElement('tr');tr.dataset.month=p.period;const cell=(text,cls)=>{const td=document.createElement('td');td.textContent=text;if(cls)td.className=cls;tr.append(td);return td};
+  cell(monthLabel(p.period));const input=document.createElement('input');input.type='number';input.min='0';input.max='31';input.step='0.5';input.value=p.days;input.setAttribute('aria-label','Jours de déplacement en '+monthLabel(p.period));input.classList.toggle('is-custom',p.custom);
+  input.onchange=()=>{const days={...model.meals.days};if(input.value.trim()==='')delete days[p.period];else days[p.period]=input.value;saveMeals({...model.meals,days})};
+  cell('').append(input);cell(amount(p.rate),'right');cell(amount(p.amount),'right');cell(meals.personalAccount?tableDate(p.paymentDate):'—');body.append(tr);
+ }
+}
+$('saveMeals').onclick=()=>{
+ const from=toMonthKey($('mealsFrom').value);if(!from){$('mealsStatus').textContent='Premier mois du forfait attendu au format MM/AAAA.';return}
+ saveMeals({rates:[...(model.meals?.rates||[]).filter(r=>r.from!==from),{from,amount:$('mealsAmount').value}],tags:$('mealsTags').value.split(','),personalAccount:$('mealsPersonalAccount').value,companyAccount:$('mealsCompanyAccount').value,delay:$('mealsDelay').value.trim()||0,days:model.meals?.days||{}});
+};
+$('addMealsMonth').onclick=()=>{const month=toMonthKey($('mealsMonth').value);if(!month){$('mealsStatus').textContent='Mois attendu au format MM/AAAA.';return}saveMeals({...model.meals,days:{...model.meals.days,[month]:$('mealsMonthDays').value}})};
+$('deleteMeals').onclick=()=>{if(!confirm('Supprimer le forfait repas ? Aucune opération n’est modifiée.'))return;delete model.meals;for(const id of ['mealsAmount','mealsFrom','mealsTags','mealsDelay'])$(id).value='';$('mealsStatus').textContent='Forfait repas supprimé.';$('mealsStatus').dataset.keep='1';save();render()};
+$('openMeals').onclick=()=>{showView('settings','rules');$('mealsCard').scrollIntoView({block:'start'})};
+// Bloc de chiffres du Pilotage : titre, puis libellé / valeur / classe / note.
+function figureBlock(title,rows,data={}){
+ const section=document.createElement('section');section.className='treasury';Object.assign(section.dataset,data);const h=document.createElement('h3');h.textContent=title;const dl=document.createElement('dl');
+ for(const [label,value,cls,note] of rows){const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=label;dd.textContent=value;if(cls)dd.className=cls;if(note){const small=document.createElement('small');small.textContent=note;dd.append(small)}dl.append(dt,dd)}
+ section.append(h,dl);return section;
+}
+function renderMealComparison(){
+ const c=QBudgetEngine.mealComparison(model,$('asof').value||today,$('horizon').value),host=$('mealsSummary'),body=$('mealsCompare'),status=$('mealsCompareStatus');
+ host.replaceChildren();body.replaceChildren();$('mealsCompareWrap').hidden=!c?.months.length;
+ if(!c){status.textContent='Compare ce que tes repas te coûtent avec le forfait versé par la société. Aucun forfait réglé.';return}
+ status.textContent=`Repas : opérations taguées ${model.meals.tags.join(', ')}, hors comptes de la société, avoirs déduits. `+(c.average===null?'Aucun mois complet importé : pas d’estimation des mois à venir.':`Mois à venir estimés à la moyenne de tes ${c.averageMonths} dernier(s) mois complet(s).`)+(c.months.length?'':' Le forfait commence après la fin de période : allonge la prévision.');
+ const value=v=>v===null?'Indisponible':amount(v),negative=v=>v!==null&&v<0?'is-negative':'';
+ if(c.average!==null)host.append(figureBlock('Mes repas',[['Par mois en moyenne',amount(c.average)]],{meals:'average'}));
+ for(const [key,title,t] of [['done','Mois terminés',c.done],['upcoming','Mois à venir (estimation)',c.upcoming]])if(t.months)host.append(figureBlock(title,[['Forfait',amount(t.amount),'',decimalFormatter.format(t.days)+' jours'],['Repas payés',value(t.cost)],['Écart',value(t.gap),negative(t.gap),t.gap===null?'':t.gap<0?'Le forfait ne couvre pas tes repas':'Le forfait couvre tes repas']],{meals:key}));
+ for(const p of [...c.months].reverse()){
+  const tr=document.createElement('tr');tr.dataset.month=p.period;tr.dataset.state=p.state;const cell=(text,cls)=>{const td=document.createElement('td');td.textContent=text;if(cls)td.className=cls;tr.append(td)};
+  cell(monthLabel(p.period)+(p.state==='en_cours'?' (mois en cours, partiel)':p.state==='estime'?' (estimation)':''));cell(decimalFormatter.format(p.days),'right');cell(amount(p.amount),'right');
+  cell(value(p.cost)+(p.reimbursable?` + ${amount(p.reimbursable)} en notes de frais`:''),'right');cell(value(p.gap),'right'+(p.gap<0?' is-due':''));body.append(tr);
+ }
+}
 function renderRules(){renderRuleForm();const tbody=$('rules');tbody.replaceChildren();for(const r of Object.values(model.rules).filter(r=>!selected||r.account===selected)){const tr=document.createElement('tr');const cell=t=>{const td=document.createElement('td');td.textContent=t;tr.append(td);return td};cell(r.account);cell(r.desc);cell(r.amountMode==='moyenne3'?amount(QBudgetEngine.ruleAmount(model,r.id,$('asof').value))+' · moyenne des 3 dernières':amount(r.amount));const f=document.createElement('select');for(const name of ['quotidien','hebdomadaire','mensuel','trimestriel','semestriel','annuel'])f.add(new Option(name,name));f.value=r.frequency;f.onchange=()=>{r.frequency=f.value;save()};let td=cell('');td.append(f);const anchor=document.createElement('input');anchor.type='date';anchor.value=r.anchor;anchor.onchange=()=>{if(anchor.value){r.anchor=anchor.value;save()}};td=cell('');td.append(anchor);const fin=document.createElement('input');fin.type='date';fin.value=r.end||'';fin.onchange=()=>{r.end=fin.value;save()};td=cell('');td.append(fin);const del=document.createElement('button');del.className='warn';del.textContent='Supprimer';del.onclick=()=>{if(!confirm('Supprimer cette récurrence (les opérations restent conservées) ?'))return;delete model.rules[r.id];for(const n of Object.values(model.notes))if(n.ruleId===r.id){delete n.ruleId;n.type='ponctuel'}save();render()};td=cell('');td.append(del);tbody.append(tr)}}
 // L’horizon du tableau de bord finit toujours à la fin du mois cible.
 function addMonths(iso,n){const target=new Date(QBudgetEngine.addMonths(iso,n)+'T12:00:00Z');target.setUTCMonth(target.getUTCMonth()+1,0);return target.toISOString().slice(0,10)}
@@ -847,9 +896,7 @@ function renderCca(){
  const at=$('asof').value||today,until=$('horizon').value||at,s=QBudgetEngine.ccaStatement(model,at,until);
  if(!s){status.textContent='Date bancaire invalide.';return}
  status.textContent=(s.companyAccounts.length?'Comptes de la société : '+s.companyAccounts.join(' · ')+'.':'Aucun compte n’a l’Entité « '+s.company+' » (Réglages › Comptes) : tous les comptes sont lus comme perso.')+(s.startDate?' Opérations comptées après le '+displayDate(s.startDate)+'.':'');
- const block=(entity,title,rows)=>{const section=document.createElement('section');section.className='treasury';section.dataset.cca=entity;const h=document.createElement('h3');h.textContent=title;const dl=document.createElement('dl');
-  for(const [label,value,cls,note] of rows){const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=label;dd.textContent=value;if(cls)dd.className=cls;if(note){const small=document.createElement('small');small.textContent=note;dd.append(small)}dl.append(dt,dd)}
-  section.append(h,dl);host.append(section)};
+ const block=(entity,title,rows)=>host.append(figureBlock(title,rows,{cca:entity}));
  const due=s.frais.items.filter(i=>i.state!=='remboursee');
  block('apports','Apports',[['Solde de départ',amount(s.apports.start),'',s.startDate?'Au '+displayDate(s.startDate):''],['Apports ajoutés',amount(s.apports.added)],['Remboursés',amount(s.apports.repaid)],['Reste dû',amount(s.apports.balance)]]);
  block('frais','Notes de frais',[['Dépensé',amount(s.frais.spent)],['Remboursé',amount(s.frais.repaid)],
@@ -1091,11 +1138,11 @@ function render(){
   else if(editorPage==='journal')editorApi?.render();
  }else{
   renderAccounts();
-  if(activeView==='pilotage'){renderPilotDetails(renderSummary());renderTreasuries();renderCca()}
+  if(activeView==='pilotage'){renderPilotDetails(renderSummary());renderTreasuries();renderCca();renderMealComparison()}
   else if(activeView==='analysis'){
    renderAnalysisTagFilter();
    renderVisuals();renderRows();
-  }else if(activeView==='settings'&&settingsPage==='rules'){renderMission();renderRules()}
+  }else if(activeView==='settings'&&settingsPage==='rules'){renderMission();renderMeals();renderRules()}
   else if(activeView==='tools')renderIk();
  }
  renderImportHistory();
@@ -1693,7 +1740,7 @@ const qbudget=Object.freeze({
    'Moteur valide':QBudgetEngine.check(model).ok,
    'Flottantes hors des soldes et prévisions':JSON.stringify(frozen)===JSON.stringify(base),
    'Flottantes absentes de l’audit':pending.every(x=>!audit.some(a=>a.identifiant===x.id)),
-   'Prévisions récurrentes alignées sur l’audit':preview.length===audit.filter(x=>x.origine==='recurrence').length,
+   'Prévisions récurrentes alignées sur l’audit':preview.length===audit.filter(x=>['recurrence','mission','ik','forfait_repas'].includes(x.origine)).length,
    'Consultation sans modification des données':before===JSON.stringify(model),
    'Cumul = somme des seuls comptes actifs':(()=>{const names=QBudgetEngine.includedAccountNames(model);const values=names.map(name=>QBudgetEngine.totalBalance(model,at,name));return values.every(v=>v!==null)&&Math.abs((QBudgetEngine.totalBalance(model,at)||0)-values.reduce((a,b)=>a+b,0))<0.011})()
   };

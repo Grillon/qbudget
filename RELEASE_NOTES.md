@@ -2,6 +2,10 @@
 
 Le [README](README.md) décrit l’utilisation actuelle. Le [CHANGELOG](CHANGELOG.md) conserve le détail historique.
 
+## 0.28.0 — Forfait repas comparé aux repas payés
+
+Réglez le forfait par jour de déplacement dans **Réglages › Récurrences**, avec les tags de vos repas. Le **Pilotage** montre chaque mois si le forfait couvre ce que vous dépensez pour manger, et l’estime pour les mois à venir.
+
 ## 0.27.1 — Deux branches : main et dev
 
 L’adresse `/devC/` est retirée. La version principale est à la racine, la version à essayer sur `/dev/`. L’application ne change pas.
