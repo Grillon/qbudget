@@ -1,4 +1,4 @@
-# qbudget V0.32.0 — Pilotage financier local
+# qbudget V0.32.1 — Pilotage financier local
 
 qbudget aide à explorer ses finances par les tags, suivre ses soldes, anticiper sa trésorerie et comparer des scénarios. Les opérations à dater, prévisions et classifications restent souples. Les données sont locales ; aucun service ne reçoit les relevés.
 
