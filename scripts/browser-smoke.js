@@ -103,6 +103,11 @@ async function main(){
   check(await evaluate(`return model.scenarios.length===1&&model.scenarios[0].name==='Renommé';`),'0.29.0 scénarios : modifié sans doublon');
   await evaluate(`$('scenarioList').querySelector('button.warn').click();delete model.mission;save();render();`);
   check(await evaluate(`return !model.scenarios.length&&!$('scenarioList').children.length;`),'0.29.0 scénarios : suppression');
+  // 0.31.0 : relevé Qonto brut, normalisé dans le navigateur.
+  await click('viewImports');
+  await evaluate(`const data=new DataTransfer();data.items.add(new File([${JSON.stringify(fs.readFileSync(path.join(root,'tests/fixtures/qonto_exemple.csv'),'utf8'))}],'qonto.csv',{type:'text/csv'}));$('rawCsv').files=data.files;$('rawCsv').dispatchEvent(new Event('change'));$('normalizeRaw').click();for(let i=0;i<50&&$('importRaw').disabled;i++)await new Promise(r=>setTimeout(r,100));`);
+  check(await evaluate(`return !$('importRaw').disabled&&/Qonto : 3 .*1 en cours ignorée/.test($('normalizationStatus').textContent)&&$('normalizationRows').children.length===3;`),'0.31.0 Qonto : relevé brut reconnu, opération en cours ignorée et signalée');
+  await click('viewDashboard');
   // 0.30.0 : estimation avant le premier import (décochée par défaut) et virements jumeaux.
   await evaluate(`window._save=JSON.stringify(model);const first=model.rows.filter(r=>!r.manual&&r.bank==='BoursoBank').map(r=>r.date).sort()[0],row=model.rows.find(r=>!r.manual&&r.bank==='BoursoBank'&&r.date===first&&r.amount<0);model.rules.past={id:'past',account:'BoursoBank',desc:'Test passé',amount:row.amount,frequency:'mensuel',anchor:row.date};model.notes[row.id]={...(model.notes[row.id]||{}),ruleId:'past'};save();window._from=QBudgetEngine.addMonths(first,-3);window._bal=$('balance').textContent;`);
   await click('viewAnalysis');await evaluate(`$('periodFrom').value=window._from;$('periodFrom').dispatchEvent(new Event('change'));`);

@@ -1,6 +1,6 @@
 // Interface navigateur, comportement et disposition.
 'use strict';
-const UI_VERSION='0.30.0';
+const UI_VERSION='0.31.0';
 globalThis.QBudgetUI=Object.freeze({version:UI_VERSION});
 const $=id=>document.getElementById(id),KEY='qbudget-mvp-1',LAYOUT_KEY='qbudget-layout-v1';
 $('appVersion').textContent='V'+QBudgetVersion.version;document.title='qbudget V'+QBudgetVersion.version+' — tableau de bord & éditeur';let model={rows:[],notes:{},references:{},rules:{},accounts:[],excludedAccounts:[],labelAssociations:[],tagCategories:QBudgetTags.defaults(),donutCategory:'',sunburstDepth:2,hierarchyView:'sunburst',excludeTransfersFromCharts:true,tagDefaultsVersion:QBudgetTags.defaultsVersion};let selected='';const selectedRowIds=new Set();let displayedEditableIds=[];let tableRowLimit=150;let editorApi=null;let chartSelection=null;let breakdownSnapshot=null;const currencyFormatter=new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}),decimalFormatter=new Intl.NumberFormat('fr-FR');const amount=n=>currencyFormatter.format(n);const numeric=v=>{const x=String(v??'').trim().replace(/\s/g,'').replace(',','.');return x===''?null:Number.isFinite(Number(x))?Number(x):null};const dateStr=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;const asDate=s=>new Date(s+'T12:00:00');const today=dateStr(new Date());$('asof').value=today;
@@ -1217,7 +1217,7 @@ $('normalizeRaw').onclick=async()=>{
   const items=readCsv(result.csv);
   if(items.length!==result.rows.length)throw Error('Nombre de lignes incohérent entre normalisation et lecture qbudget');
   normalization={...result,items};
-  const detail=result.sources.map(x=>`${x.banque} : ${x.count} (${x.name})`).join(' · ');
+  const detail=result.sources.map(x=>`${x.banque} : ${x.count} (${x.name})${x.ignored?`, ${x.ignored} en cours ignorée(s), à réimporter une fois réglée(s)`:''}`).join(' · ');
   $('normalizationStatus').textContent=`${result.rows.length} opération(s) prêtes · ${result.duplicates} doublon(s) potentiel(s) conservé(s). ${detail}. Aperçu des 20 premières lignes.`;
   const tbody=$('normalizationRows');tbody.replaceChildren();
   for(const r of result.rows.slice(0,20)){

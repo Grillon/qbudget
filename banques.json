@@ -84,6 +84,34 @@
         "devise": "Devise",
         "statut": "État"
       }
+    },
+    {
+      "nom": "Qonto",
+      "separateur": ";",
+      "colonnes_requises": [
+        "Date de la valeur (local)",
+        "Montant total (TTC)",
+        "Nom de la contrepartie",
+        "Identifiant de transaction"
+      ],
+      "format_date": "%d-%m-%Y",
+      "decimal": ",",
+      "ignorer_si_vide": "Date de la valeur (local)",
+      "champs": {
+        "compte": "Nom du compte",
+        "date": "Date de la valeur (local)",
+        "description": [
+          "Nom de la contrepartie",
+          "Référence"
+        ],
+        "montant": "Montant total (TTC)",
+        "solde": "Solde",
+        "devise": "Devise",
+        "categorie": "Catégorie de trésorerie",
+        "sous_categorie": "Sous-catégorie de trésorerie",
+        "statut": "Statut",
+        "reference": "Identifiant de transaction"
+      }
     }
   ],
   "sortie": {
@@ -137,6 +165,10 @@
       {
         "champ": "source",
         "nom": "Fichier source"
+      },
+      {
+        "champ": "reference",
+        "nom": "Référence bancaire"
       }
     ]
   }

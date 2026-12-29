@@ -1,3 +1,9 @@
+# qbudget V0.31.0 — Relevés Qonto
+
+- **Importer** reconnaît l’« Export complet des données » de Qonto (CSV), quels que soient les taux de TVA présents en colonnes. Date retenue : date de la valeur, heure locale. Montant : total TTC signé.
+- Les opérations sans date de valeur (en cours) sont ignorées et comptées dans le compte rendu (`ignorer_si_vide` dans `banques.json`).
+- L’identifiant de transaction devient la **référence bancaire** : deux paiements identiques le même jour restent distincts. Nouvelle colonne facultative « Référence bancaire » en fin de CSV normalisé, vide pour les autres banques.
+
 # qbudget V0.30.0 — Virements jumeaux, passé estimé, CSV en ajout
 
 - **Classer › Transferts** : quand plusieurs virements du même jour ont le même montant, chaque sortie propose ses entrées possibles ; choisir une paire tague ses deux lignes, et la suite est recalculée. Les opérations encore à rapprocher ne sont pas proposées.

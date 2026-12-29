@@ -2,6 +2,10 @@
 
 Le [README](README.md) décrit l’utilisation actuelle. Le [CHANGELOG](CHANGELOG.md) conserve le détail historique.
 
+## 0.31.0 — Relevés Qonto
+
+Importez directement l’« Export complet des données » de Qonto, au format CSV. Les opérations encore en cours sont ignorées et comptées : elles entreront à l’import suivant, une fois réglées.
+
 ## 0.30.0 — Virements jumeaux, passé estimé, CSV en ajout
 
 Les virements du même jour et du même montant s’apparient à la main dans **Classer › Transferts**. Dans **Analyser**, une case estime vos récurrences avant votre premier relevé, sans toucher aux soldes. En ligne de commande, plusieurs CSV peuvent être ajoutés les uns aux autres.

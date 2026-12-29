@@ -1,7 +1,7 @@
 // Normalisation bancaire commune au navigateur et à l’importateur Node.js.
 // JavaScript natif uniquement, utilisable dans le navigateur et dans Node pour les tests.
 (function(root){'use strict';
-const FIELDS=['id','banque','compte','date','date_valeur','description','montant','devise','solde','categorie','sous_categorie','statut','source','doublon_potentiel'];
+const FIELDS=['id','banque','compte','date','date_valeur','description','montant','devise','solde','categorie','sous_categorie','statut','source','doublon_potentiel','reference'];
 const SIGNATURE_FIELDS=['banque','compte','date','date_valeur','description','montant','devise','solde','statut'];
 const clean=value=>String(value??'').trim().replace(/^\ufeff/,'');
 function decode(raw){
@@ -74,6 +74,7 @@ function parseDate(source,format){
  const {regex,fields}=datePattern(format);
  let value=clean(source);if(!value)return '';
  if(format==='%Y-%m-%d'&&value.length>10)value=value.slice(0,10);
+ else value=value.replace(/ \d{2}:\d{2}(?::\d{2})?$/,''); // Qonto : jour suivi de l'heure
  const match=regex.exec(value);
  if(!match)throw Error('date invalide '+JSON.stringify(value)+', attendu '+format);
  const parts=Object.fromEntries(fields.map((field,index)=>[field,+match[index+1]]));
@@ -94,7 +95,7 @@ function select(cells,headers,selector){
 function extract(cells,headers,config){
  const result=Object.fromEntries(FIELDS.map(field=>[field,'']));result.banque=config.nom;
  const mapping=config.champs;
- for(const field of ['compte','description','categorie','sous_categorie','statut','devise'])if(field in mapping)result[field]=select(cells,headers,mapping[field]);
+ for(const field of ['compte','description','categorie','sous_categorie','statut','devise','reference'])if(field in mapping)result[field]=select(cells,headers,mapping[field]);
  for(const field of ['date','date_valeur'])if(field in mapping)result[field]=parseDate(select(cells,headers,mapping[field]),config.format_date);
  for(const field of ['montant','solde'])if(field in mapping){const spec=mapping[field],decimal=typeof spec==='object'&&!Array.isArray(spec)?spec.decimal||config.decimal||'.':config.decimal||'.';result[field]=parseNumber(select(cells,headers,spec),decimal)}
  if('debit' in mapping&&'credit' in mapping){const decimal=config.decimal||'.';result.montant=decimalSubtractAbs(parseNumber(select(cells,headers,mapping.credit),decimal),parseNumber(select(cells,headers,mapping.debit),decimal))}
@@ -190,19 +191,23 @@ async function normalizeFiles(files,settings){
   while(parsed.length&&!parsed[0].cells.some(clean))parsed.shift();
   if(!parsed.length)throw Error('fichier vide');
   const headers=parsed.shift().cells.map(clean),cfg=detect(headers,settings.banques,delimiter);
-  let count=0;
+  let count=0,ignored=0;
   for(const record of parsed){if(!record.cells.some(clean))continue;
    try{
     if(record.cells.length!==headers.length)throw Error(record.cells.length+' colonnes au lieu de '+headers.length);
+    // Opération pas encore réglée (Qonto) : sans date de valeur, elle entrera à un prochain import.
+    if(cfg.ignorer_si_vide&&!select(record.cells,headers,cfg.ignorer_si_vide)){ignored++;continue}
     const item=extract(record.cells,headers,cfg);item.source=name;
-    const signature=await sha256(SIGNATURE_FIELDS.map(f=>item[f]).join('\x1f'));
+    // La référence de la banque distingue deux opérations sinon identiques ; sans référence, l'empreinte ne change pas.
+    const signature=await sha256([...SIGNATURE_FIELDS.map(f=>item[f]),...(item.reference?[item.reference]:[])].join('\x1f'));
     item.id=(await sha256(signature+'\x1f'+name+'\x1f'+record.line)).slice(0,20);
     rows.push(item);groups.set(signature,[...(groups.get(signature)||[]),item]);count++;
    }catch(e){errors.push(name+': ligne '+record.line+': '+e.message)}
   }
-  sources.push({name,banque:cfg.nom,count});
+  sources.push({name,banque:cfg.nom,count,ignored});
  }catch(e){errors.push(name+': '+e.message)}}
  if(errors.length){const err=Error('Normalisation interrompue : '+errors.length+' erreur(s)');err.details=errors;throw err}
+ if(!rows.length&&sources.some(s=>s.ignored))throw Error('Aucune opération réglée dans ce relevé : toutes sont encore en cours');
  for(const group of groups.values())if(group.length>1)for(const item of group)item.doublon_potentiel='oui';
  rows.sort((a,b)=>a.date.localeCompare(b.date)||a.banque.localeCompare(b.banque,'en')||a.id.localeCompare(b.id));
  return {rows, csv:renderCsv(rows,spec),sources,duplicates:rows.filter(x=>x.doublon_potentiel==='oui').length,columns:spec.names};
