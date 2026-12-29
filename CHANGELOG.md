@@ -1,3 +1,11 @@
+# qbudget V0.32.0 — TVA par opération
+
+- **TVA sur toute opération** : importée de Qonto ou saisie dans Analyser, Classer › Modifier ou les notes de frais du CCA, en montant (`3,60`) ou en taux (`20 %`). La saisie l’emporte sur l’import ; `0` = rien à récupérer ; vider le champ rétablit la valeur importée.
+- **Pilotage › TVA** : collectée, récupérable, crédit reporté et montant à verser, par mois ou trimestre selon la mission ; liste des achats dont la TVA manque. Les opérations perso sont ignorées, sauf les achats tagués `noteDeFrais`, `payéPerso` ou `CCA_apport`. Le remboursement par la société n’est pas recompté. Point de départ et crédit initial facultatifs.
+- **Prévision** : le versement de TVA déduit la TVA récupérable connue et n’est jamais négatif. La TVA des dépenses récurrentes à venir n’est pas estimée. Une facture encaissée compte à sa date de réception réelle.
+- **Import** : nouvelle colonne finale « TVA » du CSV normalisé (vide = inconnue). Une TVA non confirmée ou incohérente avec le total reste à renseigner. Réimporter un relevé complète la TVA des opérations déjà présentes sans toucher aux tags ni aux saisies.
+- `banques.json` : champs `tva`, `ht`, `tva_connue` et option `facultatif`. Moteur : `vatOf`, `parseVat`, `validateVat`, `vatStatement`.
+
 # qbudget V0.31.1 — Relevé de compte Qonto
 
 - **Importer** reconnaît aussi le relevé de compte Qonto (CSV à virgules : `account`, `Date`, `amount_value`, `side`, `Counterparty`, `Description`, `running_balance`). Le signe vient de `side` ; un sens autre que `debit` ou `credit` arrête l’import au lieu d’être deviné.

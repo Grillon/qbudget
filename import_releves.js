@@ -49,7 +49,7 @@ async function main(args=process.argv.slice(2),io={stdout:process.stdout,stderr:
  }
  try{await fs.writeFile(values.output,result.csv,'utf8')}
  catch(error){io.stderr.write('Écriture impossible : '+error.message+'\n');return 1}
- for(const source of result.sources)io.stdout.write(source.banque+': '+source.name+': '+source.count+' opérations lues'+(source.ignored?', '+source.ignored+' en cours ignorée(s)':'')+'\n');
+ for(const source of result.sources)io.stdout.write(source.banque+': '+source.name+': '+source.count+' opérations lues'+(source.ignored?', '+source.ignored+' en cours ignorée(s)':'')+(source.badVat?', '+source.badVat+' TVA incohérente(s) à renseigner':'')+'\n');
  io.stdout.write('OK : '+result.rows.length+' opérations, '+result.duplicates+' signalées, sortie : '+values.output+'\n');
  return 0;
 }

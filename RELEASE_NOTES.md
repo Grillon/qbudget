@@ -2,6 +2,10 @@
 
 Le [README](README.md) décrit l’utilisation actuelle. Le [CHANGELOG](CHANGELOG.md) conserve le détail historique.
 
+## 0.32.0 — TVA par opération
+
+La TVA se saisit sur n’importe quelle opération, en montant ou en taux, et se lit dans les relevés Qonto. Le **Pilotage** montre la TVA collectée, récupérable et à verser, ainsi que les achats où elle manque. Vos dépenses perso restent ignorées, sauf celles à vous faire rembourser. Pour compléter des opérations déjà importées, réimportez simplement le relevé avec TVA.
+
 ## 0.31.1 — Relevé de compte Qonto
 
 Le relevé de compte de Qonto (CSV, colonnes `account`, `Date`, `amount_value`, `side`…) est reconnu. Utilisez toujours le même type d’export : les deux ne donnent ni la même date ni le même libellé.

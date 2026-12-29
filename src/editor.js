@@ -235,6 +235,7 @@
      const automatic=root.QBudgetEngine.automaticTagsFor(model,row);
      if(automatic.length)form.append(elt('p','Tags par association : '+automatic.join(', ')+'. Pour les modifier, utilise « Associations de libellés ».','mutednote'));
     }
+    const vat=row?field(form,'TVA (€ ou taux, ex. 20 %)',(v=>v===null?'':amountFormatter.format(v))(root.QBudgetEngine.vatOf(model,row))):null;
     const type=field(form,'Périodicité',n.type||'','select',{items:[['','Non définie'],['ponctuel','Ponctuel'],['recurrent','Récurrent']]});
     const taken=row?rulesTakenOn(model,row.date,row.id):new Set();
     const choices=[['','Aucune règle'],...Object.entries(model.rules||{}).map(([id,r])=>[id,ruleLabel(model,r)+(taken.has(id)&&n.ruleId!==id?' — déjà liée à une opération ce jour-là':'')])];
@@ -272,6 +273,7 @@
       if(date.value&&nature.value==='planned'&&(date.value!==(r.date||'')||nature.value!==r.nature)&&date.value<=options.asOf())throw Error('Pour une opération prévue, choisis une date après la consultation ou passe-la en « Réalisé ».');
       r.desc=desc.value.trim();r.amount=val;r.date=date.value||null;r.bank=account.value;r.account=account.value;r.nature=nature.value;
      }
+     if(vat){const value=root.QBudgetEngine.parseVat(vat.value,m.rows.find(r=>r.id===item.id).amount);if(value===null||value===row.vat)delete next.vat;else next.vat=value}
      m.notes[item.id]=next;
     })&&creating)options.createRule(item.id)};form.append(save);
    }else if(item.kind==='rule'){

@@ -75,6 +75,17 @@ Réglage dans **Réglages › Récurrences**, comparaison dans le **Pilotage**, 
 - Mois à venir : moyenne des 3 derniers mois complets.
 - Avec un compte perso, le forfait dû s'ajoute aux notes de frais du CCA et le virement reçu tagué `forfait_repas` le solde.
 
+## TVA (0.32.0)
+
+Carte **Pilotage › TVA**. Chaque opération peut porter une TVA, importée ou saisie.
+
+- **Comptes de la société** : la TVA d'une dépense est récupérable, celle d'une recette est collectée, celle d'un `remboursement_achat` réduit la récupérable. Notes de frais, IK, forfaits, CCA, impôts, charges et virements internes sont exclus.
+- **Comptes perso** : ignorés, sauf les dépenses taguées `noteDeFrais`, `payéPerso` ou `CCA_apport`. La date retenue est celle de l'achat.
+- **Factures de mission** : TVA calculée par la mission, comptée une seule fois même si le virement importé en porte une.
+- Un excédent de TVA récupérable est reporté en crédit. qbudget ne prévoit pas de remboursement de crédit.
+
+À valider avec votre comptable : la part récupérable de chaque achat, les justificatifs au nom de la société pour les achats payés en perso, et les fournisseurs étrangers (autoliquidation).
+
 ## Scénarios (0.29.0)
 
 Carte **Pilotage › Scénarios** : dernier mois travaillé, jours de congés par mois, récurrences qui s'arrêtent avec la mission. Le scénario est calculé sur une copie du budget. Les mois déjà facturés restent acquis ; la TVA et le forfait repas suivent la mission.

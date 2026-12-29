@@ -13,9 +13,10 @@ function asDate(s){return new Date(s+'T12:00:00Z')}
 function addMonths(iso,count){return shiftDate(iso,'mensuel',Number(count))}
 
 function parseCsv(src,sep){let rows=[],row=[],field='',quoted=false;for(let i=0;i<src.length;i++){const c=src[i];if(quoted){if(c==='"'&&src[i+1]==='"'){field+='"';i++}else if(c==='"')quoted=false;else field+=c}else if(c==='"')quoted=true;else if(c===sep){row.push(field);field=''}else if(c==='\n'){row.push(field.replace(/\r$/,''));rows.push(row);row=[];field=''}else field+=c}if(field||row.length){row.push(field.replace(/\r$/,''));rows.push(row)}return rows}
-function readCsv(raw){raw=raw.replace(/^\ufeff/,'');const first=raw.split(/\r?\n/,1)[0],sep=(first.match(/;/g)||[]).length>(first.match(/,/g)||[]).length?';':',';const cells=parseCsv(raw,sep);if(cells.length<2)throw Error('Fichier vide');const heads=cells.shift().map(x=>x.trim().toLowerCase());const get=(r,n)=>r[heads.indexOf(n)]||'';for(const col of ['date','banque','libellé','montant'])if(!heads.includes(col))throw Error('Colonne absente : '+col);return identity.prepare(cells.filter(r=>r.some(x=>x.trim())).map((r,i)=>{const date=get(r,'date'),rawAmount=get(r,'montant').replace(/\s/g,'').replace(',','.'),montant=Number(rawAmount);if(!validDate(date)||rawAmount===''||!Number.isFinite(montant))throw Error('Date ou montant invalide, ligne '+(i+2));const bank=get(r,'banque').trim(),account=bank,desc=get(r,'libellé');const signature=get(r,'identifiant')||`${bank}|${account}|${date}|${desc}|${montant}|${i}`;return {id:`${signature}|${i}`,legacyId:`${signature}|${i}`,sourceId:get(r,'identifiant'),sourceAccount:get(r,'compte').trim()||undefined,identityAmount:identity.canonicalAmount(rawAmount),bankReference:get(r,'référence bancaire').trim(),bank,account,date,desc,currency:get(r,'devise')||'EUR',amount:montant,balance:null,category:get(r,'catégorie'),duplicate:get(r,'doublon potentiel')}}))}
+const readVat=text=>{const v=String(text).replace(/\s/g,'').replace(',','.'),n=Math.abs(Number(v));return v!==''&&Number.isFinite(n)?{vat:n}:{}};
+function readCsv(raw){raw=raw.replace(/^\ufeff/,'');const first=raw.split(/\r?\n/,1)[0],sep=(first.match(/;/g)||[]).length>(first.match(/,/g)||[]).length?';':',';const cells=parseCsv(raw,sep);if(cells.length<2)throw Error('Fichier vide');const heads=cells.shift().map(x=>x.trim().toLowerCase());const get=(r,n)=>r[heads.indexOf(n)]||'';for(const col of ['date','banque','libellé','montant'])if(!heads.includes(col))throw Error('Colonne absente : '+col);return identity.prepare(cells.filter(r=>r.some(x=>x.trim())).map((r,i)=>{const date=get(r,'date'),rawAmount=get(r,'montant').replace(/\s/g,'').replace(',','.'),montant=Number(rawAmount);if(!validDate(date)||rawAmount===''||!Number.isFinite(montant))throw Error('Date ou montant invalide, ligne '+(i+2));const bank=get(r,'banque').trim(),account=bank,desc=get(r,'libellé');const signature=get(r,'identifiant')||`${bank}|${account}|${date}|${desc}|${montant}|${i}`;return {id:`${signature}|${i}`,legacyId:`${signature}|${i}`,sourceId:get(r,'identifiant'),sourceAccount:get(r,'compte').trim()||undefined,identityAmount:identity.canonicalAmount(rawAmount),bankReference:get(r,'référence bancaire').trim(),bank,account,date,desc,currency:get(r,'devise')||'EUR',amount:montant,balance:null,category:get(r,'catégorie'),duplicate:get(r,'doublon potentiel'),...readVat(get(r,'tva'))}}))}
 // Réglages facultatifs du budget, validés ; absents s'ils ne sont pas renseignés.
-const settingValidators={accountEntities:v=>validateAccountEntities(v),mission:v=>validateMission(v),cca:v=>validateCca(v),ik:v=>validateIk(v),meals:v=>validateMeals(v),scenarios:v=>validateScenarios(v)};
+const settingValidators={accountEntities:v=>validateAccountEntities(v),mission:v=>validateMission(v),cca:v=>validateCca(v),ik:v=>validateIk(v),meals:v=>validateMeals(v),scenarios:v=>validateScenarios(v),vat:v=>validateVat(v)};
 function readSettings(input){
  const out={};
  for(const [key,validate] of Object.entries(settingValidators))if(input[key]!==undefined&&input[key]!==null)out[key]=validate(input[key]);
@@ -48,11 +49,11 @@ function mergeBankRows(model,items,resolve,info={}){
  // la nouvelle ligne les remplace et reconcile y déplace leurs annotations (migration existante).
  const withoutAccount=k=>{const v=JSON.parse(k);v.splice(1,1);return JSON.stringify(v)};
  const legacyBySignature=new Map();for(const r of oldBank)if(r.sourceAccount===undefined){const s=withoutAccount(identity.key(r));if(!legacyBySignature.has(s))legacyBySignature.set(s,[]);legacyBySignature.get(s).push(r)}
- const recognized=new Set(),unmatched=[],legacyNew=[],legacyReplaced=new Set();let skipped=0;
+ const vatUpdates=new Map(),recognized=new Set(),unmatched=[],legacyNew=[],legacyReplaced=new Set();let skipped=0;
  const take=list=>{while(list?.length){const r=list.shift();if(!recognized.has(r.id))return r}return null};
  for(const r of incoming){
   const k=identity.key(r),same=take(oldByKey.get(k));
-  if(same){recognized.add(same.id);continue}
+  if(same){recognized.add(same.id);if(r.vat!==undefined&&r.vat!==same.vat)vatUpdates.set(same.id,r.vat);continue}
   const legacy=take(legacyBySignature.get(withoutAccount(k)));
   if(legacy){recognized.add(legacy.id);legacyReplaced.add(legacy.id);legacyNew.push(r);continue}
   if(ignored.get(k)>0){ignored.set(k,ignored.get(k)-1);skipped++;continue}
@@ -68,6 +69,8 @@ function mergeBankRows(model,items,resolve,info={}){
  const merged=reimportBankRows(model,[...oldBank.filter(r=>!legacyReplaced.has(r.id)),...oldOther,...legacyNew,...unmatched,...incomingOther],wrapped);
  const added=[];
  merged.rows=merged.rows.map(r=>{if(!r.appendedByImport)return r;const {appendedByImport,...clean}=r;added.push(clean);return clean});
+ // 0.32.0 : une opération déjà importée reçoit la TVA du nouveau fichier ; une correction manuelle (note) reste prioritaire.
+ if(vatUpdates.size)merged.rows=merged.rows.map(r=>vatUpdates.has(r.id)?{...r,vat:vatUpdates.get(r.id)}:r);
  // Fenêtre couverte par le fichier, par compte.
  const windows=new Map();
  for(const r of incoming){const a=accountOf(r),w=windows.get(a);if(!w)windows.set(a,{from:r.date,to:r.date});else{if(r.date<w.from)w.from=r.date;if(r.date>w.to)w.to=r.date}}
@@ -90,7 +93,7 @@ function mergeBankRows(model,items,resolve,info={}){
  }
  const accounts=[...windows].map(([a,w])=>{const [bank,account]=JSON.parse(a);return {bank,account,from:w.from,to:w.to,
   added:added.filter(r=>accountOf(r)===a).length,recognized:incoming.filter(r=>accountOf(r)===a).length-added.filter(r=>accountOf(r)===a).length}});
- const entry={id:importId,at:info.at||new Date().toISOString(),source:String(info.source||''),mode:'ajout',lines:incoming.length,added:added.map(r=>r.id),recognized:recognized.size,skipped,review:reviews.length-(model.importReviews||[]).length,accounts};
+ const entry={id:importId,at:info.at||new Date().toISOString(),source:String(info.source||''),mode:'ajout',lines:incoming.length,added:added.map(r=>r.id),recognized:recognized.size,skipped,...(vatUpdates.size?{vatUpdated:vatUpdates.size}:{}),review:reviews.length-(model.importReviews||[]).length,accounts};
  merged.importReviews=reviews;
  merged.importLog=[entry,...(model.importLog||[])].slice(0,100);
  return {model:merged,log:entry};
@@ -549,22 +552,84 @@ function vatDueDate(m,paymentDate){
 }
 // Une facture déjà encaissée (opération réelle du compte au même montant, à 1 € près, entre l'émission
 // et un mois après l'échéance) n'est plus prévue : pas de double comptage après import du relevé.
-function missionEvents(model,start,end,scope){
- const m=model.mission;
- if(!m||!m.tjm||!scope.has(m.account)||!validDate(start)||!validDate(end))return [];
- const schedule=missionSchedule(model,end.slice(0,7)),events=[],vat=new Map();
+function missionReceived(model,schedule){
+ const m=model.mission,used=new Set(),received=new Map();
  const actual=(model.rows||[]).filter(r=>r.bank===m.account&&!r.forecast&&r.nature!=='planned'&&!isFloating(r));
- const used=new Set();
  for(const inv of schedule){
   if(!inv.ttc)continue;
   // Chaque virement reçu ne solde qu'une facture, la plus ancienne qui lui correspond.
   const match=actual.filter(r=>!used.has(r.id)&&Math.abs(Number(r.amount)-inv.ttc)<=1&&r.date>=inv.invoiceDate&&r.date<=addDays(inv.paymentDate,31)).sort((a,b)=>a.date.localeCompare(b.date))[0];
-  if(match)used.add(match.id);
-  const received=!!match;
-  if(!received&&inv.paymentDate>start&&inv.paymentDate<=end)events.push({date:inv.paymentDate,amount:inv.ttc,desc:`${m.label} · facture ${inv.month} (${inv.days} j)`,account:m.account,mission:'facture',month:inv.month,tags:['facturation',...m.tags]});
-  if(inv.vat){const due=vatDueDate(m,inv.paymentDate);vat.set(due,cents((vat.get(due)||0)+inv.vat))}
+  if(match){used.add(match.id);received.set(inv,match)}
  }
- for(const [date,amount] of vat)if(date>start&&date<=end)events.push({date,amount:-amount,desc:`${m.label} · TVA collectée`,account:m.account,mission:'tva'});
+ return received;
+}
+// 0.32.0 : TVA. Montant positif sur l'opération : importé (row.vat) ou saisi (note.vat, prioritaire ; 0 = rien à récupérer).
+function vatOf(model,row){
+ const valid=v=>typeof v==='number'&&Number.isFinite(v)&&v>=0,note=model.notes?.[row.id]?.vat;
+ return valid(note)?note:valid(row.vat)?row.vat:null;
+}
+// Saisie : un montant (3,60) ou un taux (20 %) appliqué au TTC ; vide = valeur importée ou inconnue.
+function parseVat(text,ttc){
+ const raw=String(text??'').replace(/[\s€]/g,'').replace(',','.');if(!raw)return null;
+ const rate=raw.endsWith('%'),n=Number(rate?raw.slice(0,-1):raw),total=Math.abs(Number(ttc));
+ if(!Number.isFinite(n)||n<0||rate&&(n>100||raw==='%'))throw Error('TVA invalide : saisis un montant (3,60) ou un taux (20 %)');
+ const value=cents(rate?total*n/(100+n):n);
+ if(value>total)throw Error('La TVA ne peut pas dépasser le montant de l’opération');
+ return value;
+}
+// Comptes de la société : ceux des réglages (mission, IK, forfait) et ceux qui partagent leur Entité ou celle du CCA.
+function companyAccounts(model){
+ const map=model.accountEntities||{},named=[model.mission?.account,model.meals?.companyAccount,model.ik?.companyAccount].filter(Boolean);
+ const entities=new Set([model.cca?.company,...named.map(a=>map[a])].map(fold).filter(Boolean));
+ return new Set([...named,...accountNames(model).filter(a=>entities.has(fold(map[a])))]);
+}
+function validateVat(input){
+ if(input===undefined||input===null)return null;
+ if(typeof input!=='object'||Array.isArray(input))throw Error('Réglage de la TVA invalide');
+ const startDate=String(input.startDate||''),raw=String(input.startCredit??'').replace(/\s/g,'').replace(',','.'),startCredit=Number(raw||0);
+ if(startDate&&!validDate(startDate))throw Error('Date de départ de la TVA invalide');
+ if(!Number.isFinite(startCredit)||startCredit<0||startCredit>1e8)throw Error('Crédit de TVA de départ invalide');
+ if(startCredit&&!startDate)throw Error('Date du crédit de TVA attendue');
+ return startDate?{startDate,startCredit:cents(startCredit)}:null;
+}
+// Échanges avec l'associé, impôts et virements internes : jamais d'achat ni de vente soumis à TVA côté société.
+const vatIgnored=['noteDeFrais','IK','forfait_repas','CCA_apport','CCA_remboursement','transfert_intercomptes','impots','urssaf','pret'];
+// Seul calcul de la TVA, lu par le Pilotage et par la prévision, sur toutes les opérations quel que soit le compte affiché.
+// Société : dépense = récupérable, recette = collectée, remboursement d'achat = récupérable en moins. Perso : ignoré, sauf
+// dépense à se faire rembourser (noteDeFrais, payéPerso) ou CCA_apport. Factures de mission : calculées, comptées une fois.
+// Une TVA récupérable supérieure à la collectée devient un crédit reporté, jamais un versement négatif.
+function vatStatement(model,at,until,{missing=true}={}){
+ const m=model.mission,end=until>at?until:at,from=model.vat?.startDate||'',frequency=m?.vatFrequency||'mensuel',company=companyAccounts(model);
+ const periods=new Map(),absent=[],context=createReadContext(model);
+ const period=date=>{const p=ikPeriod(date,frequency);if(!periods.has(p.key))periods.set(p.key,{period:p.key,start:p.start,end:p.end,collected:0,deductible:0});return periods.get(p.key)};
+ const add=(date,key,value)=>{const p=period(date);p[key]=cents(p[key]+value)};
+ const schedule=m?missionSchedule(model,end.slice(0,7)):[],receipts=m?missionReceived(model,schedule):new Map(),invoiced=new Set([...receipts.values()].map(r=>r.id));
+ for(const inv of schedule){const paid=receipts.get(inv)?.date||inv.paymentDate;if(inv.vat&&paid>=from&&paid<=end)add(paid,'collected',inv.vat)}
+ for(const r of model.rows||[]){
+  if(isFloating(r)||r.forecast||r.date>end||r.date<from||!Number(r.amount)||invoiced.has(r.id)||currency(r)!=='EUR')continue;
+  const vat=vatOf(model,r);if(vat===null&&!missing||vat===0)continue;
+  const has=tagMatcher(model,r,context),out=Number(r.amount)<0,own=company.has(r.bank),refund=has('noteDeFrais')||has('payéPerso');
+  if(own?vatIgnored.some(has):!out||!(refund||has('CCA_apport')))continue;
+  if(vat===null){if(r.date<=at&&r.nature!=='planned'&&(own?out||has('facturation'):refund))absent.push({id:r.id,date:r.date,desc:r.desc||'',bank:r.bank,amount:Number(r.amount)});continue}
+  if(out)add(r.date,'deductible',vat);else if(has('remboursement_achat'))add(r.date,'deductible',-vat);else add(r.date,'collected',vat);
+ }
+ let credit=model.vat?.startCredit||0;
+ const list=[...periods.values()].sort((a,b)=>a.start.localeCompare(b.start)).map(p=>{
+  const net=cents(p.collected-p.deductible),creditUsed=cents(Math.min(credit,Math.max(0,net))),payable=cents(Math.max(0,net-credit));
+  credit=cents(Math.max(0,credit-net));
+  return {...p,creditUsed,payable,credit,dueDate:m?vatDueDate(m,p.end):''};
+ });
+ return {frequency,company:[...company],startDate:from,startCredit:model.vat?.startCredit||0,periods:list,credit,missing:absent.sort((a,b)=>b.date.localeCompare(a.date))};
+}
+function missionEvents(model,start,end,scope){
+ const m=model.mission;
+ if(!m||!m.tjm||!scope.has(m.account)||!validDate(start)||!validDate(end))return [];
+ const schedule=missionSchedule(model,end.slice(0,7)),events=[];
+ const received=missionReceived(model,schedule);
+ for(const inv of schedule){
+  if(inv.ttc&&!received.has(inv)&&inv.paymentDate>start&&inv.paymentDate<=end)events.push({date:inv.paymentDate,amount:inv.ttc,desc:`${m.label} · facture ${inv.month} (${inv.days} j)`,account:m.account,mission:'facture',month:inv.month,tags:['facturation',...m.tags]});
+ }
+ for(const p of vatStatement(model,end,end,{missing:false}).periods)if(p.payable&&p.dueDate>start&&p.dueDate<=end)events.push({date:p.dueDate,amount:-p.payable,desc:`${m.label} · TVA ${p.deductible||p.creditUsed?'à verser':'collectée'}`,account:m.account,mission:'tva'});
  return events;
 }
 // Tout ce qui est prévu par un réglage (mission, IK, forfait repas), avec son origine et son identifiant d'audit.
@@ -735,8 +800,7 @@ const ikEvents=(model,start,end,scope)=>allowanceEvents(model,start,end,scope).f
 // Mois à venir : estimés à la moyenne des 3 derniers mois complets.
 function mealComparison(model,at,until){
  const meals=model.meals;if(!meals||!validDate(at))return null;
- const end=validDate(until)&&until>at?until:at,map=model.accountEntities||{},company=fold(map[meals.companyAccount]||model.cca?.company||'');
- const isCompany=bank=>bank===meals.companyAccount||!!company&&fold(map[bank]||'')===company;
+ const end=validDate(until)&&until>at?until:at,company=companyAccounts(model),isCompany=bank=>company.has(bank);
  const context=createReadContext(model),months=new Map();let first='';
  for(const r of model.rows||[]){
   if(isFloating(r)||r.nature==='planned'||r.forecast||r.date>at||isCompany(r.bank)||currency(r)!=='EUR')continue;
@@ -795,7 +859,7 @@ function ccaStatement(model,at,until){
   if(row.nature==='planned'||row.date>at){planned[kind.startsWith('apport')?'apports':'frais']-=value;continue}
   if(kind==='apport')apports.added-=value;
   else if(kind==='apportRepaid')apports.repaid+=value;
-  else (kind==='frais'?items:refunds).push({id:row.id,date:row.date,desc:row.desc||'',bank:row.bank,amount:round(Math.abs(value)),...(kind==='frais'?{paid:0,paidDate:''}:{})});
+  else (kind==='frais'?items:refunds).push({id:row.id,date:row.date,desc:row.desc||'',bank:row.bank,amount:round(Math.abs(value)),...(kind==='frais'?{paid:0,paidDate:'',vat:vatOf(model,row)}:{})});
  }
  // Les IK et le forfait repas dus comptent comme des notes de frais, à la fin de chaque période ; les virements
  // reçus tagués IK ou forfait_repas les soldent. Une période future compte dans le solde de fin de période, son remboursement prévu aussi.
@@ -972,5 +1036,5 @@ function check(model){const errors=[],warnings=[];
  if(orphanCount)warnings.push(orphanCount+' annotation(s) sans opération chargée : conservées, rattachement possible dans l’éditeur');
  return {ok:errors.length===0,errors,warnings};
 }
-return {version:'0.31.1',ikScales,validateIk,ikAmount,ikSchedule,ikEvents,validateMeals,mealSchedule,mealComparison,pastPreview,validateScenarios,applyScenario,compareScenario,validateCca,ccaStatement,workingDays,validateMission,missionSchedule,missionEvents,treasuries,accountEntityFor,validateAccountEntities,averagedRuleAmounts,ruleAmount,validDate,addMonths,createReadContext,currencyDiagnostics,compileSearch,readCsv,mergeAnnotations,reimportBankRows,mergeBankRows,resolveImportReview,restoreIgnored,reassignAnnotation,pendingBankMatches,resolveBankMatch,safeBankMatchChoice,resolveSafeBankMatches,tagCategories,tagsByCategory,organizedTags,expenseBreakdown,expenseCategoryTotals,validateTagCategories,validateLabelAssociations,automaticTagsFor,manualTagsFor,labelAssociationPreview,knownTags,isFloating,accountNames,cashAccountNames,includedAccountNames,excludedAccountNames,tagsFor,rowHasTag,tagMatcher,matchesTagStates,operationMatchesFilter,hasOperationFilter,filteredImpact,pendingOperations,balanceAt,totalBalance,shiftDate,recurrenceEvents,forecast,check,auditOperations,auditCsv,recurrencePreview};
+return {version:'0.32.0',ikScales,validateIk,ikAmount,ikSchedule,ikEvents,validateMeals,mealSchedule,mealComparison,vatOf,parseVat,validateVat,vatStatement,pastPreview,validateScenarios,applyScenario,compareScenario,validateCca,ccaStatement,workingDays,validateMission,missionSchedule,missionEvents,treasuries,accountEntityFor,validateAccountEntities,averagedRuleAmounts,ruleAmount,validDate,addMonths,createReadContext,currencyDiagnostics,compileSearch,readCsv,mergeAnnotations,reimportBankRows,mergeBankRows,resolveImportReview,restoreIgnored,reassignAnnotation,pendingBankMatches,resolveBankMatch,safeBankMatchChoice,resolveSafeBankMatches,tagCategories,tagsByCategory,organizedTags,expenseBreakdown,expenseCategoryTotals,validateTagCategories,validateLabelAssociations,automaticTagsFor,manualTagsFor,labelAssociationPreview,knownTags,isFloating,accountNames,cashAccountNames,includedAccountNames,excludedAccountNames,tagsFor,rowHasTag,tagMatcher,matchesTagStates,operationMatchesFilter,hasOperationFilter,filteredImpact,pendingOperations,balanceAt,totalBalance,shiftDate,recurrenceEvents,forecast,check,auditOperations,auditCsv,recurrencePreview};
 });

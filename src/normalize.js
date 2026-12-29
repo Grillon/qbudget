@@ -1,7 +1,7 @@
 // Normalisation bancaire commune au navigateur et à l’importateur Node.js.
 // JavaScript natif uniquement, utilisable dans le navigateur et dans Node pour les tests.
 (function(root){'use strict';
-const FIELDS=['id','banque','compte','date','date_valeur','description','montant','devise','solde','categorie','sous_categorie','statut','source','doublon_potentiel','reference'];
+const FIELDS=['id','banque','compte','date','date_valeur','description','montant','devise','solde','categorie','sous_categorie','statut','source','doublon_potentiel','reference','tva'];
 const SIGNATURE_FIELDS=['banque','compte','date','date_valeur','description','montant','devise','solde','statut'];
 const clean=value=>String(value??'').trim().replace(/^\ufeff/,'');
 function decode(raw){
@@ -89,6 +89,7 @@ function select(cells,headers,selector){
  if(typeof selector==='string')selector={colonne:selector};
  const positions=[];for(let i=0;i<headers.length;i++)if(headers[i]===selector.colonne)positions.push(i);
  const occ=selector.occurrence||1;
+ if(selector.facultatif&&positions.length<occ)return '';
  if(positions.length<occ)throw Error('colonne absente : '+JSON.stringify(selector.colonne)+' (occurrence '+occ+')');
  return clean(cells[positions[occ-1]]);
 }
@@ -104,6 +105,15 @@ function extract(cells,headers,config){
   const side=select(cells,headers,mapping.sens).toLowerCase(),short=v=>v.includes('.')?v.replace(/\.?0+$/,''):v;
   if(!['debit','credit'].includes(side))throw Error('sens inconnu : '+JSON.stringify(side)+' (debit ou credit attendu)');
   const value=short(result.montant.replace(/^-/,''));result.montant=value&&value!=='0'&&side==='debit'?'-'+value:value;result.solde=short(result.solde);
+ }
+ // TVA : montant positif ; vide = inconnue, 0 = sans TVA. Un état autre que celui attendu, ou un HT + TVA différent
+ // du TTC, la rend inconnue : elle sera à renseigner, jamais devinée.
+ if('tva' in mapping){
+  const read=field=>field in mapping?parseNumber(select(cells,headers,mapping[field]),config.decimal||'.').replace(/^-/,''):'';
+  const vat=read('tva'),net=read('ht'),state=mapping.tva_connue?select(cells,headers,mapping.tva_connue):'';
+  const known=vat!==''&&(!state||state===mapping.tva_connue.valeur);
+  const coherent=Number(vat)<=Math.abs(Number(result.montant))+.004&&(net===''||Math.abs(Number(net)+Number(vat)-Math.abs(Number(result.montant)))<=.02);
+  if(known&&coherent)result.tva=String(Math.round(Number(vat)*100)/100);else if(known)result.tvaIncoherente=true;
  }
  result.devise=config.devise_fixe||result.devise;
  if(!result.date)throw Error('date manquante');if(!result.montant)throw Error('montant manquant');
@@ -143,7 +153,7 @@ function validateSettings(settings){
 function quoteCsv(value,delimiter){value=String(value??'');return /["\n\r]/.test(value)||value.includes(delimiter)?'"'+value.replace(/"/g,'""')+'"':value}
 function renderCsv(rows,spec){
  const line=values=>values.map(x=>quoteCsv(x,spec.separator)).join(spec.separator)+'\r\n';
- return line(spec.names)+rows.map(row=>line(spec.fields.map(f=>['montant','solde'].includes(f)&&row[f]&&spec.decimal===','?row[f].replace('.',','):row[f]))).join('');
+ return line(spec.names)+rows.map(row=>line(spec.fields.map(f=>['montant','solde','tva'].includes(f)&&row[f]&&spec.decimal===','?row[f].replace('.',','):row[f]))).join('');
 }
 // Repli sans WebCrypto : fonctionne aussi avec les documents file:// et les contextes non sécurisés.
 // SHA-256 standard, implémenté ici pour éviter toute dépendance supplémentaire.
@@ -197,20 +207,20 @@ async function normalizeFiles(files,settings){
   while(parsed.length&&!parsed[0].cells.some(clean))parsed.shift();
   if(!parsed.length)throw Error('fichier vide');
   const headers=parsed.shift().cells.map(clean),cfg=detect(headers,settings.banques,delimiter);
-  let count=0,ignored=0;
+  let count=0,ignored=0,badVat=0;
   for(const record of parsed){if(!record.cells.some(clean))continue;
    try{
     if(record.cells.length!==headers.length)throw Error(record.cells.length+' colonnes au lieu de '+headers.length);
     // Opération pas encore réglée (Qonto) : sans date de valeur, elle entrera à un prochain import.
     if(cfg.ignorer_si_vide&&!select(record.cells,headers,cfg.ignorer_si_vide)){ignored++;continue}
-    const item=extract(record.cells,headers,cfg);item.source=name;
+    const item=extract(record.cells,headers,cfg);item.source=name;if(item.tvaIncoherente){badVat++;delete item.tvaIncoherente}
     // La référence de la banque distingue deux opérations sinon identiques ; sans référence, l'empreinte ne change pas.
     const signature=await sha256([...SIGNATURE_FIELDS.map(f=>item[f]),...(item.reference?[item.reference]:[])].join('\x1f'));
     item.id=(await sha256(signature+'\x1f'+name+'\x1f'+record.line)).slice(0,20);
     rows.push(item);groups.set(signature,[...(groups.get(signature)||[]),item]);count++;
    }catch(e){errors.push(name+': ligne '+record.line+': '+e.message)}
   }
-  sources.push({name,banque:cfg.nom,count,ignored});
+  sources.push({name,banque:cfg.nom,count,ignored,badVat});
  }catch(e){errors.push(name+': '+e.message)}}
  if(errors.length){const err=Error('Normalisation interrompue : '+errors.length+' erreur(s)');err.details=errors;throw err}
  if(!rows.length&&sources.some(s=>s.ignored))throw Error('Aucune opération réglée dans ce relevé : toutes sont encore en cours');

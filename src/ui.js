@@ -1,6 +1,6 @@
 // Interface navigateur, comportement et disposition.
 'use strict';
-const UI_VERSION='0.31.1';
+const UI_VERSION='0.32.0';
 globalThis.QBudgetUI=Object.freeze({version:UI_VERSION});
 const $=id=>document.getElementById(id),KEY='qbudget-mvp-1',LAYOUT_KEY='qbudget-layout-v1';
 $('appVersion').textContent='V'+QBudgetVersion.version;document.title='qbudget V'+QBudgetVersion.version+' — tableau de bord & éditeur';let model={rows:[],notes:{},references:{},rules:{},accounts:[],excludedAccounts:[],labelAssociations:[],tagCategories:QBudgetTags.defaults(),donutCategory:'',sunburstDepth:2,hierarchyView:'sunburst',excludeTransfersFromCharts:true,tagDefaultsVersion:QBudgetTags.defaultsVersion};let selected='';const selectedRowIds=new Set();let displayedEditableIds=[];let tableRowLimit=150;let editorApi=null;let chartSelection=null;let breakdownSnapshot=null;const currencyFormatter=new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}),decimalFormatter=new Intl.NumberFormat('fr-FR');const amount=n=>currencyFormatter.format(n);const numeric=v=>{const x=String(v??'').trim().replace(/\s/g,'').replace(',','.');return x===''?null:Number.isFinite(Number(x))?Number(x):null};const dateStr=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;const asDate=s=>new Date(s+'T12:00:00');const today=dateStr(new Date());$('asof').value=today;
@@ -255,6 +255,44 @@ function figureBlock(title,rows,data={}){
  for(const [label,value,cls,note] of rows){const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=label;dd.textContent=value;if(cls)dd.className=cls;if(note){const small=document.createElement('small');small.textContent=note;dd.append(small)}dl.append(dt,dd)}
  section.append(h,dl);return section;
 }
+// 0.32.0 : TVA d'une opération, saisie en montant ou en taux ; vider le champ rétablit la valeur importée.
+function setVat(r,text){
+ const value=QBudgetEngine.parseVat(text,r.amount),next={...notes(r)};
+ if(value===null||value===r.vat)delete next.vat;else next.vat=value;
+ if(Object.keys(next).length)model.notes[r.id]=next;else delete model.notes[r.id];
+ save();
+}
+function vatInput(r){
+ const input=document.createElement('input'),shown=()=>{const v=QBudgetEngine.vatOf(model,r);return v===null?'':decimalFormatter.format(v)};
+ input.className='vat-input';input.value=shown();input.placeholder='3,60 ou 20 %';input.title='Montant de TVA ou taux ; 0 = pas de TVA à récupérer';input.setAttribute('aria-label','TVA de '+(r.desc||'l’opération'));
+ input.addEventListener('change',()=>{try{setVat(r,input.value)}catch(error){alert(error.message);input.value=shown();return}render()});
+ return input;
+}
+function renderVat(){
+ const at=$('asof').value||today,s=QBudgetEngine.vatStatement(model,at,$('horizon').value||at),host=$('vatSummary'),body=$('vatPeriods'),missing=$('vatMissing'),status=$('vatStatus');
+ host.replaceChildren();body.replaceChildren();missing.replaceChildren();
+ $('vatStartDate').value=model.vat?.startDate||'';$('vatStartCredit').value=model.vat?.startCredit?decimalFormatter.format(model.vat.startCredit):'';$('deleteVat').hidden=!model.vat;
+ $('vatPeriodsWrap').hidden=!s.periods.length;$('vatMissingWrap').hidden=!s.missing.length;
+ if(!s.company.length&&!s.periods.length){$('vatMissingWrap').hidden=true;status.textContent='Aucun compte de société connu : renseigne la mission, ou l’Entité des comptes et celle du CCA. Tes opérations perso restent ignorées.';return}
+ const monthly=s.frequency==='mensuel',name=p=>monthly?monthLabel(p.start.slice(0,7)):`${monthLabel(p.start.slice(0,7))} à ${monthLabel(p.end.slice(0,7))}`;
+ status.textContent=(s.company.length?'Comptes de la société : '+s.company.join(' · ')+'. ':'')+(s.startDate?'Opérations comptées à partir du '+displayDate(s.startDate)+'. ':'')+(model.mission?'':'Sans mission réglée, aucun versement n’est ajouté aux prévisions. ')+'La TVA des dépenses récurrentes à venir n’est pas estimée.';
+ const current=s.periods.find(p=>p.start<=at&&p.end>=at),next=s.periods.find(p=>p.payable>0&&(p.dueDate||p.end)>at),past=s.periods.filter(p=>p.end<at),credit=current?current.credit:past.length?past[past.length-1].credit:s.startCredit;
+ if(current)host.append(figureBlock(monthly?'Mois en cours':'Trimestre en cours',[['Collectée',amount(current.collected)],['Récupérable',amount(current.deductible)]],{vat:'current'}));
+ host.append(figureBlock('À prévoir',[['Prochain versement',amount(next?.payable||0),'',next?(next.dueDate?'Le '+displayDate(next.dueDate):name(next)):'Rien à verser sur la période'],['Crédit reporté',amount(credit)]],{vat:'next'}));
+ for(const p of [...s.periods].reverse()){
+  const tr=document.createElement('tr');tr.dataset.period=p.period;const cell=(text,cls)=>{const td=document.createElement('td');td.textContent=text;if(cls)td.className=cls;tr.append(td)};
+  cell(name(p));for(const v of [p.collected,p.deductible,p.creditUsed,p.payable,p.credit])cell(amount(v),'right');cell(p.payable&&p.dueDate?tableDate(p.dueDate):'—');body.append(tr);
+ }
+ $('vatMissingTitle').textContent=`TVA à renseigner · ${s.missing.length} opération${s.missing.length>1?'s':''}`;
+ $('openVatMissing').onclick=()=>{editorApi?.showIds(s.missing.map(i=>i.id),'TVA à renseigner');showView('editor','journal')};
+ const rows=new Map(model.rows.map(r=>[r.id,r]));
+ for(const item of s.missing.slice(0,30)){
+  const tr=document.createElement('tr');tr.dataset.id=item.id;for(const [text,cls] of [[tableDate(item.date)],[item.desc],[item.bank],[amount(item.amount),'right']]){const td=document.createElement('td');td.textContent=text;if(cls)td.className=cls;tr.append(td)}
+  const td=document.createElement('td');td.append(vatInput(rows.get(item.id)));tr.append(td);missing.append(tr);
+ }
+}
+$('saveVat').onclick=()=>{try{model.vat=QBudgetEngine.validateVat({startDate:$('vatStartDate').value,startCredit:$('vatStartCredit').value})||undefined;save();render()}catch(error){$('vatStatus').textContent='Départ non enregistré : '+error.message}};
+$('deleteVat').onclick=()=>{delete model.vat;save();render()};
 function renderMealComparison(){
  const c=QBudgetEngine.mealComparison(model,$('asof').value||today,$('horizon').value),host=$('mealsSummary'),body=$('mealsCompare'),status=$('mealsCompareStatus');
  host.replaceChildren();body.replaceChildren();$('mealsCompareWrap').hidden=!c?.months.length;
@@ -960,6 +998,7 @@ function renderCca(){
   const cell=(text,cls)=>{const td=document.createElement('td');td.textContent=text;if(cls)td.className=cls;tr.append(td)};
   cell(tableDate(item.date));cell(item.desc);cell(item.bank);cell(amount(item.amount),'right');
   cell(item.state==='remboursee'?ccaStates.remboursee+' le '+tableDate(item.paidDate):item.state==='partielle'?ccaStates.partielle+' · reste '+amount(item.remaining):ccaStates.a_rembourser,item.state==='remboursee'?'':'is-due');
+  const source=model.rows.find(r=>r.id===item.id),vatCell=document.createElement('td');if(source&&Number(source.amount)<0)vatCell.append(vatInput(source));else vatCell.textContent='—';tr.append(vatCell);
   body.append(tr)}
  $('ccaFraisWrap').hidden=!items.length;
 }
@@ -1142,6 +1181,7 @@ function renderRows(){
    function field(labelText,control){const label=document.createElement('label');label.className='operation-detail-field';const name=document.createElement('span');name.textContent=labelText;label.append(name,control);controls.append(label);return control}
    const tag=document.createElement('input');tag.className='tag';tag.value=QBudgetEngine.manualTagsFor(model,r).join(', ');tag.placeholder=r.category||'Ajouter un tag';
    tag.addEventListener('change',()=>{setTags(r,tag.value);render()});field('Tags manuels',tag);
+   field('TVA (€ ou %)',vatInput(r));
    const automatic=QBudgetEngine.automaticTagsFor(model,r,context);
    if(automatic.length){const manualSet=new Set(QBudgetEngine.manualTagsFor(model,r).map(t=>t.toLocaleLowerCase('fr'))),guessed=automatic.filter(t=>!manualSet.has(t.toLocaleLowerCase('fr')));const info=document.createElement('span');info.className='operation-detail-note';info.textContent=guessed.length?'Tags devinés : '+guessed.join(', ')+' · à confirmer dans Classer › Rapprochements':'Associations : '+automatic.join(', ')+' · confirmés';controls.append(info)}
    const typ=document.createElement('select');for(const [value,label] of [['','Non défini'],['ponctuel','Ponctuel'],['recurrent','Récurrent']])typ.add(new Option(label,value));
@@ -1190,7 +1230,7 @@ function render(){
   else if(editorPage==='journal')editorApi?.render();
  }else{
   renderAccounts();
-  if(activeView==='pilotage'){renderPilotDetails(renderSummary());renderTreasuries();renderCca();renderMealComparison();renderScenarios()}
+  if(activeView==='pilotage'){renderPilotDetails(renderSummary());renderTreasuries();renderCca();renderVat();renderMealComparison();renderScenarios()}
   else if(activeView==='analysis'){
    renderAnalysisTagFilter();
    renderVisuals();renderRows();
@@ -1217,7 +1257,7 @@ $('normalizeRaw').onclick=async()=>{
   const items=readCsv(result.csv);
   if(items.length!==result.rows.length)throw Error('Nombre de lignes incohérent entre normalisation et lecture qbudget');
   normalization={...result,items};
-  const detail=result.sources.map(x=>`${x.banque} : ${x.count} (${x.name})${x.ignored?`, ${x.ignored} en cours ignorée(s), à réimporter une fois réglée(s)`:''}`).join(' · ');
+  const detail=result.sources.map(x=>`${x.banque} : ${x.count} (${x.name})${x.ignored?`, ${x.ignored} en cours ignorée(s), à réimporter une fois réglée(s)`:''}${x.badVat?`, ${x.badVat} TVA incohérente(s) à renseigner`:''}`).join(' · ');
   $('normalizationStatus').textContent=`${result.rows.length} opération(s) prêtes · ${result.duplicates} doublon(s) potentiel(s) conservé(s). ${detail}. Aperçu des 20 premières lignes.`;
   const tbody=$('normalizationRows');tbody.replaceChildren();
   for(const r of result.rows.slice(0,20)){
@@ -1459,6 +1499,7 @@ function importLogText(log,detailed){
  const parts=[`${log.source||'Fichier'} : ${log.added.length} opération(s) ajoutée(s), ${log.recognized} déjà présente(s)`];
  if(log.skipped)parts.push(`${log.skipped} déjà écartée(s) auparavant`);
  if(log.review)parts.push(`${log.review} doublon(s) possible(s) à examiner dans Classer › Rapprochements`);
+ if(log.vatUpdated)parts.push(`TVA complétée sur ${log.vatUpdated} opération(s)`);
  let text=parts.join(' · ')+'.';
  if(detailed)for(const a of log.accounts)text+=`\n${a.bank}${a.account&&a.account!==a.bank?' · '+a.account:''} (du ${tableDate(a.from)} au ${tableDate(a.to)}) : ${a.added} ajoutée(s), ${a.recognized} reconnue(s)`;
  return text;

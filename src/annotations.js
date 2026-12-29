@@ -6,8 +6,8 @@
  root.QBudgetAnnotations=api;
 })(typeof globalThis!=='undefined'?globalThis:this,function(root){
  'use strict';
- const version='0.31.1';
- const fields=['transferBacklog','recurrenceBacklog','recurrenceIgnored','accountEntities','mission','cca','ik','meals','scenarios','labelAssociations','bankIdentities','pendingClassifications','version','notes','references','rules','accounts','excludedAccounts','tagCategories','donutCategory','sunburstDepth','hierarchyView','hierarchyDimensions','excludeTransfersFromCharts','tagDefaultsVersion','manualRows','importLog','importReviews','importIgnored'];
+ const version='0.32.0';
+ const fields=['transferBacklog','recurrenceBacklog','recurrenceIgnored','accountEntities','mission','cca','ik','meals','scenarios','vat','labelAssociations','bankIdentities','pendingClassifications','version','notes','references','rules','accounts','excludedAccounts','tagCategories','donutCategory','sunburstDepth','hierarchyView','hierarchyDimensions','excludeTransfersFromCharts','tagDefaultsVersion','manualRows','importLog','importReviews','importIgnored'];
  const plain=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
  const bankId=/^[a-f0-9]{64}-\d{4,}$/;
  const classificationKey=entry=>JSON.stringify([entry.kind,entry.id,entry.reference||'']);
@@ -30,6 +30,8 @@
   if(model.meals)obj.meals=model.meals;
   // 0.29.0 : scénarios.
   if(model.scenarios?.length)obj.scenarios=model.scenarios;
+  // 0.32.0 : point de départ de la TVA.
+  if(model.vat)obj.vat=model.vat;
   return JSON.parse(JSON.stringify(obj));
  }
  function validateInput(input){
@@ -76,6 +78,7 @@
   imported.ik=engine.validateIk(o.ik??model.ik??null);
   imported.meals=engine.validateMeals(o.meals??model.meals??null);
   imported.scenarios=engine.validateScenarios(o.scenarios??model.scenarios??null);
+  imported.vat=engine.validateVat(o.vat??model.vat??null);
   return reconcileClassification(engine.reimportBankRows(tagsApi.normalizePersonalTag(tagsApi.upgradeCategories(imported)),imported.rows,resolve));
  }
  function exportJson(model){return JSON.stringify(exportObject(model),null,2)}

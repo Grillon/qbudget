@@ -6,7 +6,7 @@ const text=fs.readFileSync(path.join(__dirname,'fixtures/qonto_exemple.csv'),'ut
 const run=(content,name='qonto.csv')=>normalize.normalizeFiles([{name,content}],cfg);
 test('Qonto : date de valeur locale, montant signé, contrepartie ; en cours ignorée et comptée',async()=>{
  const r=await run(text);
- assert.deepEqual(r.sources,[{name:'qonto.csv',banque:'Qonto',count:3,ignored:1}]);
+ assert.deepEqual(r.sources,[{name:'qonto.csv',banque:'Qonto',count:3,ignored:1,badVat:0}]);
  assert.deepEqual(e.readCsv(r.csv).map(x=>[x.date,x.bank,x.sourceAccount,x.desc,x.amount,x.category]).sort(),[['2026-11-03','Qonto','Compte principal','LOGICIEL EXEMPLE',-12.5,'Outils'],['2026-11-03','Qonto','Compte principal','LOGICIEL EXEMPLE',-12.5,'Outils'],['2026-11-05','Qonto','Compte principal','CLIENT EXEMPLE',1200,'Outils']]);
  assert.equal(r.duplicates,0,'deux paiements identiques, deux identifiants : pas de doublon');
  assert.ok(e.readCsv(r.csv).every(x=>/^exemple-1-transaction-/.test(x.bankReference)));

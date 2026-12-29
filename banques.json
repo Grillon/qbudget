@@ -110,7 +110,15 @@
         "categorie": "Catégorie de trésorerie",
         "sous_categorie": "Sous-catégorie de trésorerie",
         "statut": "Statut",
-        "reference": "Identifiant de transaction"
+        "reference": "Identifiant de transaction",
+        "tva": {
+          "colonne": "Montant total de la TVA",
+          "facultatif": true
+        },
+        "ht": {
+          "colonne": "Montant total (HT)",
+          "facultatif": true
+        }
       }
     },
     {
@@ -136,7 +144,20 @@
         ],
         "montant": "amount_value",
         "sens": "side",
-        "solde": "running_balance"
+        "solde": "running_balance",
+        "tva": {
+          "colonne": "VAT Amount",
+          "facultatif": true
+        },
+        "ht": {
+          "colonne": "net_amount",
+          "facultatif": true
+        },
+        "tva_connue": {
+          "colonne": "vat_completeness",
+          "facultatif": true,
+          "valeur": "filled_in"
+        }
       }
     }
   ],
@@ -195,6 +216,10 @@
       {
         "champ": "reference",
         "nom": "Référence bancaire"
+      },
+      {
+        "champ": "tva",
+        "nom": "TVA"
       }
     ]
   }
