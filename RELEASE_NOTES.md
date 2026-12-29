@@ -2,6 +2,10 @@
 
 Le [README](README.md) décrit l’utilisation actuelle. Le [CHANGELOG](CHANGELOG.md) conserve le détail historique.
 
+## 0.32.3 — Bandeau des relevés à compléter
+
+Le signalement des relevés à compléter tient dans un bandeau court, avec un bouton **Importer**.
+
 ## 0.32.2 — Comptes arrêtés à des dates différentes
 
 Si un compte est importé jusqu’au 28 et les autres jusqu’au 11, les échéances des autres comptes entre ces deux dates restent prévues au lieu de disparaître. Le **Pilotage** signale les relevés à compléter et affiche le total des entrées et des sorties prévues.

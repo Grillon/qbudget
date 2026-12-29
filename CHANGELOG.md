@@ -1,3 +1,7 @@
+# qbudget V0.32.3 — Bandeau des relevés à compléter
+
+- **Pilotage** : les comptes en retard sont signalés par un bandeau court sur toute la largeur, regroupés par date, avec un accès direct à Importer.
+
 # qbudget V0.32.2 — Comptes arrêtés à des dates différentes
 
 - **Correctif de prévision** : quand un relevé récent fait avancer la date bancaire, les échéances des autres comptes tombées depuis leur dernière opération (ou leur solde de référence) n’étaient plus comptées nulle part et la fin de période était trop haute. Elles restent prévues, au lendemain de la date bancaire et avec leur date d’origine, jusqu’à l’import du relevé. Le solde à la date bancaire ne change pas.

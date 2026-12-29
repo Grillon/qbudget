@@ -87,6 +87,13 @@ async function main(){
   check(await evaluate(`return model.ik?.journeys?.length===1&&$('ikCv').value==='5'&&$('ikJourneys').children.length===1;`),'0.27.0 IK : conservées après rechargement');
   await click('deleteIk');
   check(await evaluate(`return !model.ik&&$('ikWork').hidden&&/supprimées/.test($('ikStatus').textContent);`),'0.27.0 IK : suppression sans toucher aux opérations');
+  // 0.32.3 : relevés à compléter, bandeau pleine largeur, seulement dans le Pilotage.
+  await click('viewDashboard');
+  await evaluate(`const at=$('asof').value;window._ref=JSON.stringify(model.references.Qonto??null);window._rows=model.rows;model.rows=model.rows.filter(r=>r.bank!=='Qonto');model.references.Qonto={date:QBudgetEngine.addMonths(at,-1).slice(0,8)+'10',balance:100};render();`);
+  check(await evaluate(`const b=$('lateAccounts').getBoundingClientRect(),d=$('dashboard').getBoundingClientRect();return b.height>0&&b.height<110&&b.width>d.width*.95&&/Qonto/.test($('lateTitle').textContent);`),'0.32.3 relevés à compléter : bandeau court sur toute la largeur');
+  await click('viewAnalysis');
+  check(await evaluate(`return $('lateAccounts').getClientRects().length===0;`),'0.32.3 relevés à compléter : absent des autres écrans');
+  await evaluate(`model.rows=window._rows;const r=JSON.parse(window._ref);if(r)model.references.Qonto=r;else delete model.references.Qonto;save();render();`);
   // 0.28.0 : forfait repas, réglé dans Récurrences et comparé dans le Pilotage.
   await click('viewDashboard');
   check(await evaluate(`return /Aucun forfait/.test($('mealsCompareStatus').textContent)&&$('mealsCompareWrap').hidden;`),'0.28.0 forfait repas : aucun réglage par défaut');

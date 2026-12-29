@@ -1,6 +1,6 @@
 // Interface navigateur, comportement et disposition.
 'use strict';
-const UI_VERSION='0.32.2';
+const UI_VERSION='0.32.3';
 globalThis.QBudgetUI=Object.freeze({version:UI_VERSION});
 const $=id=>document.getElementById(id),KEY='qbudget-mvp-1',LAYOUT_KEY='qbudget-layout-v1';
 $('appVersion').textContent='V'+QBudgetVersion.version;document.title='qbudget V'+QBudgetVersion.version+' — tableau de bord & éditeur';let model={rows:[],notes:{},references:{},rules:{},accounts:[],excludedAccounts:[],labelAssociations:[],tagCategories:QBudgetTags.defaults(),donutCategory:'',sunburstDepth:2,hierarchyView:'sunburst',excludeTransfersFromCharts:true,tagDefaultsVersion:QBudgetTags.defaultsVersion};let selected='';const selectedRowIds=new Set();let displayedEditableIds=[];let tableRowLimit=150;let editorApi=null;let chartSelection=null;let breakdownSnapshot=null;const currencyFormatter=new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}),decimalFormatter=new Intl.NumberFormat('fr-FR');const amount=n=>currencyFormatter.format(n);const numeric=v=>{const x=String(v??'').trim().replace(/\s/g,'').replace(',','.');return x===''?null:Number.isFinite(Number(x))?Number(x):null};const dateStr=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;const asDate=s=>new Date(s+'T12:00:00');const today=dateStr(new Date());$('asof').value=today;
@@ -1038,7 +1038,9 @@ function renderPilotDetails(forecast){
  $('cashWarningText').textContent=diagnostics.join(' ')||(missing?'Renseigne un solde de référence pour calculer la trésorerie.':'');
  const late=missing||diagnostics.length?[]:QBudgetEngine.lateAccounts(model,at,selected),count=late.reduce((n,l)=>n+l.events,0);
  $('lateAccounts').hidden=!late.length;
- $('lateAccounts').textContent=late.length?`Relevés à compléter jusqu’au ${displayDate(at)} : ${late.map(l=>l.account+' (connu jusqu’au '+displayDate(l.until)+')').join(', ')}.${count?` ${count} échéance(s) de cette période, absente(s) des relevés, restent prévues.`:''} D’ici là, un virement récent entre tes comptes peut être compté deux fois. Si rien ne manque, mets à jour la date du solde de référence.`:'';
+ const byDate=new Map();for(const l of late){if(!byDate.has(l.until))byDate.set(l.until,[]);byDate.get(l.until).push(l.account)}
+ $('lateTitle').textContent='Relevés à compléter : '+[...byDate].map(([date,names])=>`${names.join(', ')} (arrêté${names.length>1?'s':''} au ${displayDate(date)})`).join(' · ');
+ $('lateDetail').textContent=(count?`${count} échéance${count>1?'s':''} tombée${count>1?'s':''} depuis ${count>1?'restent prévues':'reste prévue'}. `:'')+'Un virement récent entre tes comptes peut compter deux fois d’ici là.';
  $('pilotOpenAccounts').hidden=!missing;
  warning.hidden=!diagnostics.length&&!missing;
 }
@@ -1946,7 +1948,7 @@ function updateWorkspace(){
  for(const [name,id] of Object.entries(analysisTabs))$(id).setAttribute('aria-pressed',String(name===analysisPage));
  for(const [name,id] of Object.entries(settingsTabs))$(id).setAttribute('aria-pressed',String(name===settingsPage));
  for(const card of $('dashboard').querySelectorAll('.card[data-workspace]'))card.hidden=card.dataset.workspace!==panel;
- if(!pilotage)$('warning').hidden=true;
+ if(!pilotage)$('warning').hidden=$('lateAccounts').hidden=true;
  updateHorizonShortcuts();
 }
 function updateHorizonShortcuts(){
@@ -1963,6 +1965,7 @@ $('editorCategoriesTab').onclick=()=>showView('editor','categories');
 $('todoMatches').onclick=openBankMatches;
 $('todoTransfers').onclick=()=>showView('editor','transfers');
 $('pilotOpenImports').onclick=()=>showView('imports');
+$('lateImport').onclick=()=>$('pilotOpenImports').click();
 $('pilotOpenAccounts').onclick=()=>showView('settings','accounts');$('pilotOpenEntities').onclick=()=>showView('settings','accounts');
 $('pilotOpenRules').onclick=()=>showView('settings','rules');
 $('pilotOpenAnalysisFilters').onclick=()=>showView('analysis');

@@ -1,6 +1,6 @@
 # Évolutions de qbudget depuis la 0.20.0
 
-Ce document résume ce qui a changé entre la **0.20.0** et la **0.32.2**, regroupé par usage. Le détail technique de chaque version se trouve dans le [CHANGELOG](../CHANGELOG.md).
+Ce document résume ce qui a changé entre la **0.20.0** et la **0.32.3**, regroupé par usage. Le détail technique de chaque version se trouve dans le [CHANGELOG](../CHANGELOG.md).
 
 ## En bref
 
@@ -57,6 +57,7 @@ Ce document résume ce qui a changé entre la **0.20.0** et la **0.32.2**, regro
 | 0.32.0 | TVA par opération, relevé de TVA dans le Pilotage |
 | 0.32.1 | Relevé Qonto : identifiant et statut lus, opérations non terminées écartées. |
 | 0.32.2 | Prévision corrigée quand les comptes sont arrêtés à des dates différentes ; relevés à compléter signalés. |
+| 0.32.3 | Bandeau court pour les relevés à compléter, avec accès à Importer. |
 | 0.26.4 | **Compte courant d’associé** dans le Pilotage : apports et notes de frais, chaque remboursement rapproché des frais les plus anciens, remboursement en trop signalé ; aucun solde par défaut. |
 | 0.26.3 | **Aucune donnée personnelle par défaut** (Lieu vide, mission sans valeur imposée) ; règle de paiement au choix (N jours, N jours fin de mois, fin de mois + N jours). |
 | 0.22.4 | **Deux paiements identiques le même jour** (par exemple deux virements) donnent deux récurrences, donc deux prévisions par mois. Un choix explicite remplace la question « OK / Annuler ». |
