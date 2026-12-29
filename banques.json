@@ -157,7 +157,16 @@
           "colonne": "vat_completeness",
           "facultatif": true,
           "valeur": "filled_in"
+        },
+        "reference": {
+          "colonne": "ID",
+          "facultatif": true
         }
+      },
+      "garder_si": {
+        "colonne": "Status",
+        "facultatif": true,
+        "valeur": "completed"
       }
     }
   ],

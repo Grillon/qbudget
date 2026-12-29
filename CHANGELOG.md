@@ -1,3 +1,8 @@
+# qbudget V0.32.1 — Relevé Qonto avec identifiant et statut
+
+- Relevé de compte Qonto : `ID` devient la référence bancaire (deux paiements identiques le même jour restent distincts) et seules les opérations `completed` sont importées ; les autres sont ignorées et comptées (`garder_si` dans `banques.json`).
+- Une TVA illisible (`null`, `n/a`) ne bloque plus le fichier : elle reste à renseigner.
+
 # qbudget V0.32.0 — TVA par opération
 
 - **TVA sur toute opération** : importée de Qonto ou saisie dans Analyser, Classer › Modifier ou les notes de frais du CCA, en montant (`3,60`) ou en taux (`20 %`). La saisie l’emporte sur l’import ; `0` = rien à récupérer ; vider le champ rétablit la valeur importée.

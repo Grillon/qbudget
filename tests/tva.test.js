@@ -73,6 +73,13 @@ test('sauvegarde complète et annotations : TVA et point de départ conservés',
  const raw=JSON.parse(JSON.stringify(annotations.exportObject(m)));assert.deepEqual(raw.vat,{startDate:'2026-10-01',startCredit:5});assert.equal(raw.notes.a.vat,7);
  const cli=e.mergeAnnotations(m.rows,raw);assert.deepEqual(cli.vat,raw.vat);assert.equal(cli.notes.a.vat,7);
 });
+test('import : identifiant et statut lus, lignes non terminées ou TVA illisible sans blocage',async()=>{
+ const h=vatHead+',ID,Status',l=(id,tail)=>`Compte principal,2026-10-02,12.000000,debit,Fournisseur A,,${tail},${id}`;
+ const {out,rows}=await parse([h,l('id-1,completed','988.000000,2.000000,10.000000,filled_in'),l('id-2,completed','976.000000,null,null,missing'),l('id-3,pending','null,,,missing'),l('id-4,declined','null,,,missing')].join('\n'));
+ assert.deepEqual(rows.map(r=>[r.bankReference,r.vat]).sort(),[['id-1',2],['id-2',undefined]]);assert.equal(out.sources[0].ignored,2);assert.equal(out.duplicates,0,'deux paiements identiques, deux identifiants');
+ const old=e.mergeBankRows(model(),(await parse([head,'Compte principal,2026-10-02,12.00,debit,Fournisseur A,,988.00'].join('\n'))).rows).model;
+ const next=e.mergeBankRows(old,rows.filter(r=>r.bankReference==='id-1'));assert.equal(next.log.recognized,1);assert.equal(next.model.rows.length,1);assert.equal(next.model.rows[0].vat,2);
+});
 test('import : l’export complet de Qonto donne aussi la TVA, en valeur positive',async()=>{
  const lines=fs.readFileSync(path.join(__dirname,'fixtures/qonto_exemple.csv'),'utf8').trim().split('\n'),cells=lines[1].split(';'),head=lines[0].split(';');
  cells[head.indexOf('Montant total de la TVA')]='-2,08';cells[head.indexOf('Montant total (HT)')]='-10,42';

@@ -109,7 +109,8 @@ function extract(cells,headers,config){
  // TVA : montant positif ; vide = inconnue, 0 = sans TVA. Un état autre que celui attendu, ou un HT + TVA différent
  // du TTC, la rend inconnue : elle sera à renseigner, jamais devinée.
  if('tva' in mapping){
-  const read=field=>field in mapping?parseNumber(select(cells,headers,mapping[field]),config.decimal||'.').replace(/^-/,''):'';
+  // Une TVA ou un HT illisible (null, n/a…) ne bloque pas le fichier : la TVA reste à renseigner.
+  const read=field=>{if(!(field in mapping))return '';try{return parseNumber(select(cells,headers,mapping[field]),config.decimal||'.').replace(/^-/,'')}catch{return ''}};
   const vat=read('tva'),net=read('ht'),state=mapping.tva_connue?select(cells,headers,mapping.tva_connue):'';
   const known=vat!==''&&(!state||state===mapping.tva_connue.valeur);
   const coherent=Number(vat)<=Math.abs(Number(result.montant))+.004&&(net===''||Math.abs(Number(net)+Number(vat)-Math.abs(Number(result.montant)))<=.02);
@@ -213,6 +214,8 @@ async function normalizeFiles(files,settings){
     if(record.cells.length!==headers.length)throw Error(record.cells.length+' colonnes au lieu de '+headers.length);
     // Opération pas encore réglée (Qonto) : sans date de valeur, elle entrera à un prochain import.
     if(cfg.ignorer_si_vide&&!select(record.cells,headers,cfg.ignorer_si_vide)){ignored++;continue}
+    // Statut fourni (relevé Qonto) : seules les opérations terminées entrent, les autres sont comptées à part.
+    if(cfg.garder_si){const state=select(record.cells,headers,cfg.garder_si).toLowerCase();if(state&&state!==cfg.garder_si.valeur){ignored++;continue}}
     const item=extract(record.cells,headers,cfg);item.source=name;if(item.tvaIncoherente){badVat++;delete item.tvaIncoherente}
     // La référence de la banque distingue deux opérations sinon identiques ; sans référence, l'empreinte ne change pas.
     const signature=await sha256([...SIGNATURE_FIELDS.map(f=>item[f]),...(item.reference?[item.reference]:[])].join('\x1f'));
