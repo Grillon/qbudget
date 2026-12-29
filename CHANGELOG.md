@@ -1,3 +1,9 @@
+# qbudget V0.32.2 — Comptes arrêtés à des dates différentes
+
+- **Correctif de prévision** : quand un relevé récent fait avancer la date bancaire, les échéances des autres comptes tombées depuis leur dernière opération (ou leur solde de référence) n’étaient plus comptées nulle part et la fin de période était trop haute. Elles restent prévues, au lendemain de la date bancaire et avec leur date d’origine, jusqu’à l’import du relevé. Le solde à la date bancaire ne change pas.
+- **Pilotage** : les comptes en retard sont signalés avec leur dernière date connue. **Prochaines échéances** affiche le total des entrées et des sorties prévues.
+- Audit, liste d’Analyser, scénarios, CLI et REPL suivent le même calcul. Moteur : `lateAccounts`.
+
 # qbudget V0.32.1 — Relevé Qonto avec identifiant et statut
 
 - Relevé de compte Qonto : `ID` devient la référence bancaire (deux paiements identiques le même jour restent distincts) et seules les opérations `completed` sont importées ; les autres sont ignorées et comptées (`garder_si` dans `banques.json`).

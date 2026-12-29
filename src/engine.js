@@ -640,6 +640,39 @@ function calculatedEvents(model,start,end,scope){
   ...allowanceEvents(model,start,end,scope).map(event=>event.ik?{event,origine:'ik',identifiant:`ik:${event.ik}:${side(event)}`,tags:event.tags}:{event,origine:'forfait_repas',identifiant:`forfait_repas:${event.meals}:${side(event)}`,tags:event.tags})
  ];
 }
+// 0.32.2 : la date bancaire est commune, mais chaque compte n'est connu que jusqu'à sa dernière opération réalisée
+// ou son solde de référence. Les échéances tombées entre les deux ne sont ni dans le solde ni dans l'avenir.
+function knownUntil(model,at){
+ const known=new Map(),note=(bank,date)=>{if(validDate(date)&&date<=at&&date>(known.get(bank)||''))known.set(bank,date)};
+ for(const [bank,ref] of Object.entries(model.references||{}))note(bank,ref?.date);
+ for(const r of model.rows||[])if(!isFloating(r)&&!r.forecast&&r.nature!=='planned')note(r.bank,r.date);
+ return known;
+}
+// Échéances d'un compte en retard : reportées au lendemain de la date bancaire, avec leur date prévue. Une échéance dont
+// l'opération liée est déjà passée un peu en avance n'est pas reportée. S'arrête dès que le relevé du compte est importé.
+function lateEvents(model,at,end,scope,amountOf=(id,rule)=>Number(rule.amount)){
+ const day=addDays(at,1),out=[];if(end<day)return out;
+ const known=knownUntil(model,at),linked=new Map();
+ for(const r of model.rows||[]){const id=model.notes?.[r.id]?.ruleId;if(id&&!isFloating(r)&&r.nature!=='planned'){if(!linked.has(id))linked.set(id,[]);linked.get(id).push(r.date)}}
+ const label=(desc,date)=>`${desc} (prévu le ${date.slice(8)}/${date.slice(5,7)})`;
+ for(const bank of scope){
+  const from=known.get(bank);if(!from||from>=at)continue;
+  for(const [id,rule] of Object.entries(model.rules||{}))if(rule.account===bank)for(const date of ruleDates(rule,from,at)){
+   const margin={quotidien:0,hebdomadaire:3}[rule.frequency]??10;
+   if((linked.get(id)||[]).some(d=>d>=addDays(date,-margin)&&d<=addDays(date,margin)))continue;
+   out.push({event:{date:day,dueDate:date,amount:amountOf(id,rule),desc:label(rule.desc||'',date),ruleId:rule.id,account:bank,...(currency(rule)!=='EUR'?{currency:currency(rule)}:{})},origine:'recurrence',identifiant:`rec:${id}:${date}`,recurrence:id,tags:[]});
+  }
+  for(const c of calculatedEvents(model,from,at,new Set([bank])))out.push({...c,event:{...c.event,date:day,dueDate:c.event.date,desc:label(c.event.desc,c.event.date)},recurrence:''});
+ }
+ return out;
+}
+// Comptes à signaler : échéances reportées, ou plus d'une semaine de retard (au-delà de deux mois, compte dormant).
+function lateAccounts(model,at,account=''){
+ if(!validDate(at))return [];
+ const scope=new Set(account?[account]:includedAccountNames(model)),known=knownUntil(model,at),late=lateEvents(model,at,addDays(at,1),scope);
+ return [...scope].filter(bank=>known.has(bank)).map(bank=>({account:bank,until:known.get(bank),events:late.filter(x=>x.event.account===bank).length}))
+  .filter(x=>x.events||x.until<addDays(at,-7)&&x.until>=addDays(at,-62));
+}
 function recurrenceEvents(model,start,end,account=''){
  if(!validDate(start)||!validDate(end))throw Error('Dates de prévision invalides');
  const scope=new Set(account?[account]:includedAccountNames(model));
@@ -649,7 +682,7 @@ function recurrenceEvents(model,start,end,account=''){
   const value=averaged.get(id)??Number(rule.amount);
   for(const d of ruleDates(rule,start,end))events.push({date:d,amount:value,desc:rule.desc,ruleId:rule.id,account:rule.account,...(currency(rule)!=='EUR'?{currency:currency(rule)}:{})});
  }
- events.push(...calculatedEvents(model,start,end,scope).map(c=>c.event));
+ events.push(...calculatedEvents(model,start,end,scope).map(c=>c.event),...lateEvents(model,start,end,scope,(id,rule)=>averaged.get(id)??Number(rule.amount)).map(c=>c.event));
  for(const row of rows.filter(r=>!isFloating(r)&&r.date>start&&r.date<=end)){
   // Une opération datée et l’échéance calculée restent visibles toutes les deux.
   // Aucun rapprochement automatique : l’utilisateur décide.
@@ -966,8 +999,9 @@ function auditOperations(model,{scope='all',at,until,account='',overrides={}}={}
     records.push({date,compte:rule.account,libelle:rule.desc||'',montant:Number(rule.amount),devise:currency(rule),origine:'recurrence',identifiant:`rec:${id}:${date}`,recurrence_id:id});
    }
   }
-  for(const {event,origine,identifiant} of calculatedEvents(model,at,until,new Set(account?[account]:cashAccountNames(model)))){
-   records.push({date:event.date,compte:event.account,libelle:event.desc,montant:event.amount,devise:'EUR',origine,identifiant,recurrence_id:''});
+  const scope=new Set(account?[account]:cashAccountNames(model));
+  for(const {event,origine,identifiant,recurrence=''} of [...calculatedEvents(model,at,until,scope),...lateEvents({...model,rules},at,until,scope)]){
+   records.push({date:event.date,compte:event.account,libelle:event.desc,montant:event.amount,devise:currency(event),origine,identifiant,recurrence_id:recurrence});
   }
  }
  records.sort((a,b)=>a.date.localeCompare(b.date)||a.compte.localeCompare(b.compte)||a.identifiant.localeCompare(b.identifiant)||a.origine.localeCompare(b.origine));
@@ -984,7 +1018,8 @@ function recurrencePreview(model,at,until,account='',context=createReadContext(m
   const tags=tagsFor(model,row,context);
   if(!tagsByRule.has(id)||row.date>(tagsByRule.get(id).date||''))tagsByRule.set(id,{date:row.date,tags});
  }
- const calculated=new Map(calculatedEvents(model,at,until,new Set(account?[account]:cashAccountNames(model))).map(c=>[c.identifiant,c.tags]));
+ const scope=new Set(account?[account]:cashAccountNames(model));
+ const calculated=new Map([...calculatedEvents(model,at,until,scope),...lateEvents(model,at,until,scope).filter(c=>c.origine!=='recurrence')].map(c=>[c.identifiant,c.tags]));
  return auditOperations(model,{scope:'all',at,until,account})
   .filter(row=>row.origine==='recurrence'||calculated.has(row.identifiant))
   .map(row=>({id:row.identifiant,bank:row.compte,account:row.compte,
@@ -1036,5 +1071,5 @@ function check(model){const errors=[],warnings=[];
  if(orphanCount)warnings.push(orphanCount+' annotation(s) sans opération chargée : conservées, rattachement possible dans l’éditeur');
  return {ok:errors.length===0,errors,warnings};
 }
-return {version:'0.32.1',ikScales,validateIk,ikAmount,ikSchedule,ikEvents,validateMeals,mealSchedule,mealComparison,vatOf,parseVat,validateVat,vatStatement,pastPreview,validateScenarios,applyScenario,compareScenario,validateCca,ccaStatement,workingDays,validateMission,missionSchedule,missionEvents,treasuries,accountEntityFor,validateAccountEntities,averagedRuleAmounts,ruleAmount,validDate,addMonths,createReadContext,currencyDiagnostics,compileSearch,readCsv,mergeAnnotations,reimportBankRows,mergeBankRows,resolveImportReview,restoreIgnored,reassignAnnotation,pendingBankMatches,resolveBankMatch,safeBankMatchChoice,resolveSafeBankMatches,tagCategories,tagsByCategory,organizedTags,expenseBreakdown,expenseCategoryTotals,validateTagCategories,validateLabelAssociations,automaticTagsFor,manualTagsFor,labelAssociationPreview,knownTags,isFloating,accountNames,cashAccountNames,includedAccountNames,excludedAccountNames,tagsFor,rowHasTag,tagMatcher,matchesTagStates,operationMatchesFilter,hasOperationFilter,filteredImpact,pendingOperations,balanceAt,totalBalance,shiftDate,recurrenceEvents,forecast,check,auditOperations,auditCsv,recurrencePreview};
+return {version:'0.32.2',ikScales,validateIk,ikAmount,ikSchedule,ikEvents,validateMeals,mealSchedule,mealComparison,lateAccounts,vatOf,parseVat,validateVat,vatStatement,pastPreview,validateScenarios,applyScenario,compareScenario,validateCca,ccaStatement,workingDays,validateMission,missionSchedule,missionEvents,treasuries,accountEntityFor,validateAccountEntities,averagedRuleAmounts,ruleAmount,validDate,addMonths,createReadContext,currencyDiagnostics,compileSearch,readCsv,mergeAnnotations,reimportBankRows,mergeBankRows,resolveImportReview,restoreIgnored,reassignAnnotation,pendingBankMatches,resolveBankMatch,safeBankMatchChoice,resolveSafeBankMatches,tagCategories,tagsByCategory,organizedTags,expenseBreakdown,expenseCategoryTotals,validateTagCategories,validateLabelAssociations,automaticTagsFor,manualTagsFor,labelAssociationPreview,knownTags,isFloating,accountNames,cashAccountNames,includedAccountNames,excludedAccountNames,tagsFor,rowHasTag,tagMatcher,matchesTagStates,operationMatchesFilter,hasOperationFilter,filteredImpact,pendingOperations,balanceAt,totalBalance,shiftDate,recurrenceEvents,forecast,check,auditOperations,auditCsv,recurrencePreview};
 });
