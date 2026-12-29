@@ -112,6 +112,32 @@
         "statut": "Statut",
         "reference": "Identifiant de transaction"
       }
+    },
+    {
+      "nom": "Qonto",
+      "separateur": ",",
+      "colonnes_requises": [
+        "account",
+        "Date",
+        "amount_value",
+        "side",
+        "Counterparty",
+        "running_balance"
+      ],
+      "format_date": "%Y-%m-%d",
+      "decimal": ".",
+      "devise_fixe": "EUR",
+      "champs": {
+        "compte": "account",
+        "date": "Date",
+        "description": [
+          "Counterparty",
+          "Description"
+        ],
+        "montant": "amount_value",
+        "sens": "side",
+        "solde": "running_balance"
+      }
     }
   ],
   "sortie": {

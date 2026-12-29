@@ -1,0 +1,5 @@
+account,Date,amount_value,side,Counterparty,Description,running_balance
+Compte principal,2026-11-05,1200.000000,credit,Client Exemple,"Facture A, novembre",2175.500000
+Compte principal,2026-11-02,12.500000,debit,Logiciel Exemple,,975.500000
+Compte principal,2026-11-02,12.500000,debit,Logiciel Exemple,,988.000000
+Compte principal,2026-11-01,100.000000,debit,,Frais de dossier,1000.500000

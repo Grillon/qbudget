@@ -2,6 +2,10 @@
 
 Le [README](README.md) décrit l’utilisation actuelle. Le [CHANGELOG](CHANGELOG.md) conserve le détail historique.
 
+## 0.31.1 — Relevé de compte Qonto
+
+Le relevé de compte de Qonto (CSV, colonnes `account`, `Date`, `amount_value`, `side`…) est reconnu. Utilisez toujours le même type d’export : les deux ne donnent ni la même date ni le même libellé.
+
 ## 0.31.0 — Relevés Qonto
 
 Importez directement l’« Export complet des données » de Qonto, au format CSV. Les opérations encore en cours sont ignorées et comptées : elles entreront à l’import suivant, une fois réglées.

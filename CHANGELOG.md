@@ -1,3 +1,8 @@
+# qbudget V0.31.1 — Relevé de compte Qonto
+
+- **Importer** reconnaît aussi le relevé de compte Qonto (CSV à virgules : `account`, `Date`, `amount_value`, `side`, `Counterparty`, `Description`, `running_balance`). Le signe vient de `side` ; un sens autre que `debit` ou `credit` arrête l’import au lieu d’être deviné.
+- `banques.json` : nouveau champ `sens` pour les relevés dont le montant n’est pas signé.
+
 # qbudget V0.31.0 — Relevés Qonto
 
 - **Importer** reconnaît l’« Export complet des données » de Qonto (CSV), quels que soient les taux de TVA présents en colonnes. Date retenue : date de la valeur, heure locale. Montant : total TTC signé.

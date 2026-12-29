@@ -99,6 +99,12 @@ function extract(cells,headers,config){
  for(const field of ['date','date_valeur'])if(field in mapping)result[field]=parseDate(select(cells,headers,mapping[field]),config.format_date);
  for(const field of ['montant','solde'])if(field in mapping){const spec=mapping[field],decimal=typeof spec==='object'&&!Array.isArray(spec)?spec.decimal||config.decimal||'.':config.decimal||'.';result[field]=parseNumber(select(cells,headers,spec),decimal)}
  if('debit' in mapping&&'credit' in mapping){const decimal=config.decimal||'.';result.montant=decimalSubtractAbs(parseNumber(select(cells,headers,mapping.credit),decimal),parseNumber(select(cells,headers,mapping.debit),decimal))}
+ // Montant sans signe et sens dans une colonne à part (relevé Qonto : debit / credit). Un sens inconnu est une erreur.
+ if('sens' in mapping){
+  const side=select(cells,headers,mapping.sens).toLowerCase(),short=v=>v.includes('.')?v.replace(/\.?0+$/,''):v;
+  if(!['debit','credit'].includes(side))throw Error('sens inconnu : '+JSON.stringify(side)+' (debit ou credit attendu)');
+  const value=short(result.montant.replace(/^-/,''));result.montant=value&&value!=='0'&&side==='debit'?'-'+value:value;result.solde=short(result.solde);
+ }
  result.devise=config.devise_fixe||result.devise;
  if(!result.date)throw Error('date manquante');if(!result.montant)throw Error('montant manquant');
  return result;
