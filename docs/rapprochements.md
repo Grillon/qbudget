@@ -1,35 +1,37 @@
-# Rapprochements après import (0.19.5)
+# À vérifier après un import
 
-Les ambiguïtés ne demandent plus de réponse pendant l’import dans le navigateur. Toutes les lignes valides sont chargées ; chaque ligne incertaine reçoit une identité provisoire distincte, sans récupérer arbitrairement les annotations d’une ancienne opération.
+**Classer › À vérifier** réunit les questions auxquelles qbudget ne peut pas répondre seul (cet onglet s'appelait « Rapprochements » avant la 0.33.0). L'import est déjà terminé : les opérations importées sont comptées, et tant que vous ne répondez pas, rien n'est retiré.
 
-Le bandeau indique les rapprochements en attente. Le bouton **Voir les rapprochements à traiter**, ou **Éditeur de données → Rapprochements à traiter**, ouvre la liste quand tu souhaites la traiter.
+## Doublons à examiner
 
-- **Reprendre cette identité** : choisir l’opération historique pour retrouver son identifiant et ses annotations complètes. Une identité déjà utilisée par une autre ligne du même import n’est pas proposée.
-- **Confirmer comme opération distincte** : conserver la ligne et son identifiant, sans lui attribuer les annotations d’une autre opération.
-- Si les deux opérations portent des annotations différentes, le rattachement est refusé sans écrasement. Les annotations peuvent être corrigées dans l’éditeur, ou les opérations conservées distinctes.
+Même compte, même montant, à 3 jours près.
 
-## Traitement groupé
+| Réponse | Effet |
+|---|---|
+| C'est la même : garder l'ancienne | La nouvelle est retirée. Compté une fois. |
+| C'est la même : garder la nouvelle | L'ancienne est retirée. Compté une fois. |
+| Ce sont deux opérations | Les deux restent. Compté deux fois. |
 
-Dans **Classer → Rapprochements**, les rapprochements sont regroupés par compte, libellé et montant, du groupe le plus fourni au moins fourni.
+La case **Copier aussi les tags de l'une à l'autre** s'applique aux trois réponses. Une opération retirée ne revient pas au réimport ; elle se rétablit dans **Opérations écartées**.
 
-- **Traiter les cas sans risque** traite en une fois tous les rapprochements dont le choix ne change rien : toutes les opérations connues proposées portent exactement les mêmes annotations, sans conflit avec celles de la ligne importée. Si la ligne importée a sa propre référence bancaire, les candidats doivent aussi partager la même. Quand il ne reste aucun candidat, la ligne est confirmée distincte, seule issue possible. Une confirmation précède le traitement et un bilan l’accompagne : identités reprises, lignes distinctes, conflits ignorés, rapprochements restants.
-- Dans chaque groupe, **Traiter les cas sans risque du groupe** limite ce traitement au groupe ouvert, et **Confirmer comme distinctes** conserve toutes ses lignes sans reprendre d’annotation.
-- Les cas qui demandent un vrai choix, par exemple deux anciennes opérations aux tags différents, restent à traiter un par un dans le groupe. Les fiches sans risque sont signalées par un liseré vert.
+Quand une opération connue a disparu du relevé importé : **Garder** (elle reste comptée) ou **Retirer** (elle ne l'est plus).
 
-Le traitement groupé applique les mêmes contrôles qu’un choix manuel et donne le même résultat qu’une suite de choix un par un. Rien n’est fusionné ni supprimé, et l’ordre du CSV n’intervient jamais.
+## Opérations à reconnaître
 
-Les lignes importées restent comptées normalement dans les calculs financiers. Les statistiques par tags peuvent évoluer après rattachement des annotations ; le bandeau rappelle cette limite. Aucune ligne n’est fusionnée ou supprimée lors du traitement.
+Une opération importée ressemble à une ou plusieurs opérations déjà classées, sans certitude.
 
-La liste et les décisions sont conservées dans le navigateur et dans **Exporter annotations et saisies**, avec le registre d’identités. Un rechargement de page ne redemande pas de choix. Des lignes à nouveau indiscernables dans un autre relevé peuvent produire un nouveau dossier : l’ordre du CSV ne sert jamais à décider quels tags reprendre.
+| Réponse | Effet |
+|---|---|
+| Oui, c'est elle | Reprend ses tags et sa récurrence. |
+| Non, elle est nouvelle | Reste comptée, sans reprendre de tags. |
 
-Depuis 0.23.1, un import s’ajoute aux opérations déjà présentes : les lignes identiques sont reconnues, les doublons possibles (même compte, même montant, à 3 jours près) et les opérations absentes du nouveau relevé arrivent dans **Doublons à examiner**, au-dessus des rapprochements d’identité. Les ambiguïtés d’identité décrites ici concernent surtout le mode « remplace toutes les opérations bancaires ». Un import partiel conserve les annotations des opérations absentes. Les dossiers provisoires absents et sans annotation sont remplacés par ceux du nouvel import, pour éviter une accumulation de dossiers inutiles. Un dossier absent contenant des annotations manuelles reste consultable et est signalé comme tel.
+Ni les montants ni les soldes ne changent. **Traiter les cas évidents** répond d'un coup quand toutes les réponses donnent les mêmes tags. Si les deux opérations portent des tags différents, rien n'est écrasé.
 
-Le CLI garde son comportement strict lorsqu’un CSV ambigu ne permet pas de retrouver ses identités. Les lignes CSV invalides et les conflits structurels restent des erreurs d’import.
+## Récurrences et tags devinés
 
-## Essai rapide
+- **Lier à la récurrence** : l'opération devient une occurrence de la récurrence. **Ne plus proposer** l'écarte ; elle peut être rétablie.
+- **Confirmer** un tag deviné en fait un tag manuel ; **Refuser** le retire de cette opération seulement.
 
-1. Dans une session de test, importer `examples/rapprochements-initial.csv` comme CSV déjà normalisé.
-2. Sur les deux lignes **Courses**, saisir respectivement les tags manuels `premier` et `second`.
-3. Importer `examples/rapprochements-ambigus.csv`. L’import se termine avec ses trois lignes ; le bandeau annonce deux rapprochements à traiter.
-4. Recharger la page : la liste est toujours disponible. Ouvrir les rapprochements et sélectionner l’ancienne opération voulue pour reprendre ses tags, ou confirmer une ligne distincte.
-5. Dans **Options avancées**, utiliser **Exporter annotations et saisies** pour conserver aussi cette liste et les décisions prises.
+## Pour les développeurs
+
+Les opérations à reconnaître sont conservées dans `bankIdentities[].pendingMatch`, les doublons dans `importReviews` et les opérations écartées dans `importIgnored`. Les exemples `examples/rapprochements-*.csv` reproduisent un cas ambigu.

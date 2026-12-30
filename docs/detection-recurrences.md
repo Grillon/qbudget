@@ -4,7 +4,7 @@ Depuis la **0.25.0**, qbudget peut chercher dans les relevés importés les opé
 
 ## Lancer la détection
 
-**Classer › Rapprochements › Récurrences › Lancer la détection.** Les propositions ne sont pas enregistrées : elles sont recalculées à chaque clic et après chaque décision.
+**Classer › À vérifier › Récurrences › Lancer la détection.** Les propositions ne sont pas enregistrées : elles sont recalculées à chaque clic et après chaque décision.
 
 Depuis la 0.25.2, **après chaque import** (et à l’ouverture), les nouvelles occurrences des récurrences existantes sont proposées au **rattachement** sans relancer la détection : un clic sur **Rattacher** reste nécessaire, et la moyenne se met alors à jour. Les nouvelles récurrences, elles, ne sont cherchées que sur demande.
 

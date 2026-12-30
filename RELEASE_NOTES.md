@@ -2,6 +2,10 @@
 
 Le [README](README.md) décrit l’utilisation actuelle. Le [CHANGELOG](CHANGELOG.md) conserve le détail historique.
 
+## 0.33.0 — Recherche de fonctions et choix expliqués
+
+**Rechercher une fonction** (menu, ou Ctrl+K) vous mène à n’importe quel écran ou réglage. L’onglet **Rapprochements** s’appelle désormais **À vérifier** : chaque réponse indique ce qu’elle change.
+
 ## 0.32.3 — Bandeau des relevés à compléter
 
 Le signalement des relevés à compléter tient dans un bandeau court, avec un bouton **Importer**.

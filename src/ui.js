@@ -1,6 +1,6 @@
 // Interface navigateur, comportement et disposition.
 'use strict';
-const UI_VERSION='0.32.3';
+const UI_VERSION='0.33.0';
 globalThis.QBudgetUI=Object.freeze({version:UI_VERSION});
 const $=id=>document.getElementById(id),KEY='qbudget-mvp-1',LAYOUT_KEY='qbudget-layout-v1';
 $('appVersion').textContent='V'+QBudgetVersion.version;document.title='qbudget V'+QBudgetVersion.version+' — tableau de bord & éditeur';let model={rows:[],notes:{},references:{},rules:{},accounts:[],excludedAccounts:[],labelAssociations:[],tagCategories:QBudgetTags.defaults(),donutCategory:'',sunburstDepth:2,hierarchyView:'sunburst',excludeTransfersFromCharts:true,tagDefaultsVersion:QBudgetTags.defaultsVersion};let selected='';const selectedRowIds=new Set();let displayedEditableIds=[];let tableRowLimit=150;let editorApi=null;let chartSelection=null;let breakdownSnapshot=null;const currencyFormatter=new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}),decimalFormatter=new Intl.NumberFormat('fr-FR');const amount=n=>currencyFormatter.format(n);const numeric=v=>{const x=String(v??'').trim().replace(/\s/g,'').replace(',','.');return x===''?null:Number.isFinite(Number(x))?Number(x):null};const dateStr=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;const asDate=s=>new Date(s+'T12:00:00');const today=dateStr(new Date());$('asof').value=today;
@@ -1189,7 +1189,7 @@ function renderRows(){
    tag.addEventListener('change',()=>{setTags(r,tag.value);render()});field('Tags manuels',tag);
    field('TVA (€ ou %)',vatInput(r));
    const automatic=QBudgetEngine.automaticTagsFor(model,r,context);
-   if(automatic.length){const manualSet=new Set(QBudgetEngine.manualTagsFor(model,r).map(t=>t.toLocaleLowerCase('fr'))),guessed=automatic.filter(t=>!manualSet.has(t.toLocaleLowerCase('fr')));const info=document.createElement('span');info.className='operation-detail-note';info.textContent=guessed.length?'Tags devinés : '+guessed.join(', ')+' · à confirmer dans Classer › Rapprochements':'Associations : '+automatic.join(', ')+' · confirmés';controls.append(info)}
+   if(automatic.length){const manualSet=new Set(QBudgetEngine.manualTagsFor(model,r).map(t=>t.toLocaleLowerCase('fr'))),guessed=automatic.filter(t=>!manualSet.has(t.toLocaleLowerCase('fr')));const info=document.createElement('span');info.className='operation-detail-note';info.textContent=guessed.length?'Tags devinés : '+guessed.join(', ')+' · à confirmer dans Classer › À vérifier':'Associations : '+automatic.join(', ')+' · confirmés';controls.append(info)}
    const typ=document.createElement('select');for(const [value,label] of [['','Non défini'],['ponctuel','Ponctuel'],['recurrent','Récurrent']])typ.add(new Option(label,value));
    typ.value=n.type||'';typ.addEventListener('change',()=>{if(typ.value==='recurrent')connectRule(r);else{update(r,{type:typ.value,ruleId:null});render()}});field('Périodicité',typ);
    const rule=document.createElement('button');rule.className='secondary';rule.type='button';const linked=model.rules[n.ruleId];rule.textContent=linked?linked.desc:'Lier / créer';rule.onclick=()=>connectRule(r);controls.append(rule);
@@ -1289,14 +1289,14 @@ function renderBankMatches(){
  $('bankMatchesNotice').hidden=pending.length+classificationCount+reviewCount+recurrenceCount===0||activeView==='editor'&&editorPage==='matches';
  $('bankMatchesNoticeText').textContent=[
   reviewCount?`${reviewCount} doublon(s) possible(s) à examiner`:'',
-  pending.length?`${pending.length} rapprochement(s) bancaire(s) · ${present} dans l’import actuel${pending.length>present?' · '+(pending.length-present)+' hors du dernier import':''}`:'',
-  classificationCount?`${classificationCount} classement(s) à rattacher`:'',
+  pending.length?`${pending.length} opération(s) à reconnaître`:'',
+  classificationCount?`${classificationCount} classement(s) à replacer`:'',
   recurrenceCount-guessedCount?`${recurrenceCount-guessedCount} récurrence(s) à traiter`:'',
   guessedCount?`${guessedCount} tag(s) deviné(s) à confirmer`:''
  ].filter(Boolean).join(' · ');
  if(!$('bankMatchesDetails').open||$('editorScreen').hidden)return;
  const host=$('bankMatchesList');host.replaceChildren();renderImportReviews();renderRecurrenceDetection();renderGuessedTags();
- if(!pending.length&&!classificationCount){if(!reviewCount&&!(model.importIgnored||[]).length)host.textContent='Aucun rapprochement à traiter.';return}
+ if(!pending.length&&!classificationCount){if(!reviewCount&&!(model.importIgnored||[]).length)host.textContent='Aucun doublon ni opération à reconnaître.';return}
  const describe=n=>[...(n.tags||[]),...(n.tag?String(n.tag).split(','):[])].filter((v,i,all)=>all.indexOf(v)===i).join(', ')||'aucun tag manuel';
  const issues=QBudgetEngine.pendingBankMatches(model);
  if(issues.length)renderBankMatchGroups(host,issues,describe);
@@ -1313,23 +1313,28 @@ function applyBankMatches(update,message){
 }
 function resolveSafeMatches(ids,scope){
  const preview=ids?ids.length:QBudgetEngine.pendingBankMatches(model).filter(i=>QBudgetEngine.safeBankMatchChoice(model,i)!==null).length;
- if(!preview||!confirm(`Traiter ${preview} rapprochement(s) sans risque${scope}?\nChaque ligne reprend une opération connue dont les annotations sont identiques à celles des autres candidats, ou est confirmée distincte s’il n’existe aucun candidat. Les cas qui demandent un choix restent dans la liste.`))return;
+ if(!preview||!confirm(`Traiter ${preview} cas évident(s)${scope}?\nChaque opération reprend les tags déjà posés quand toutes les réponses possibles donnent le même résultat, ou reste telle quelle s’il n’y a rien à reprendre. Les cas qui demandent ton avis restent dans la liste.`))return;
  let summary=null;
  applyBankMatches(current=>{const result=QBudgetEngine.resolveSafeBankMatches(current,ids);summary=result;return result.model},'');
- if(summary)$('bankMatchesStatus').textContent=`${summary.attached} identité(s) reprise(s) · ${summary.distinct} confirmée(s) distincte(s)${summary.skipped?' · '+summary.skipped+' ignorée(s) pour conflit':''} · ${summary.remaining} rapprochement(s) restant(s). `+$('bankMatchesStatus').textContent;
+ if(summary)$('bankMatchesStatus').textContent=`${summary.attached} opération(s) reconnue(s), tags repris · ${summary.distinct} nouvelle(s)${summary.skipped?' · '+summary.skipped+' laissée(s) à ton choix':''} · ${summary.remaining} restante(s) à vérifier. `+$('bankMatchesStatus').textContent;
 }
 function confirmGroupDistinct(ids,label){
- if(!confirm(`Confirmer ${ids.length} rapprochement(s) « ${label} » comme opérations distinctes ?\nAucune annotation d’une opération connue ne sera reprise. Les lignes restent comptées normalement.`))return;
- applyBankMatches(current=>ids.reduce((next,id)=>QBudgetEngine.resolveBankMatch(next,id,'new'),current),`${ids.length} rapprochement(s) confirmé(s) distinct(s).`);
+ if(!confirm(`Les ${ids.length} opération(s) « ${label} » sont-elles toutes nouvelles ?\nElles restent comptées, sans reprendre les tags d’une ancienne opération.`))return;
+ applyBankMatches(current=>ids.reduce((next,id)=>QBudgetEngine.resolveBankMatch(next,id,'new'),current),`${ids.length} opération(s) gardée(s) comme nouvelles.`);
+}
+// 0.33.0 : un choix = une réponse en clair et, dessous, ce qu'elle change.
+function choiceButton(title,effect,primary=false){
+ const b=document.createElement('button'),strong=document.createElement('strong'),small=document.createElement('small');
+ b.type='button';b.className='choice'+(primary?'':' secondary');strong.textContent=title;small.textContent=effect;b.append(strong,small);return b;
 }
 function renderBankMatchGroups(host,issues,describe){
  const safe=new Set(issues.filter(i=>QBudgetEngine.safeBankMatchChoice(model,i)!==null).map(i=>i.id));
  const bar=document.createElement('div');bar.className='bank-match-bulk';
- const summary=document.createElement('p');summary.textContent=`${issues.length} rapprochement(s) bancaire(s) · ${safe.size} sans risque`;
- const all=document.createElement('button');all.type='button';all.id='resolveSafeMatches';all.textContent=`Traiter les ${safe.size} cas sans risque`;all.disabled=!safe.size;
+ const summary=document.createElement('p');summary.textContent=`Opérations à reconnaître · ${issues.length}, dont ${safe.size} cas évident(s)`;
+ const all=document.createElement('button');all.type='button';all.id='resolveSafeMatches';all.textContent=`Traiter les ${safe.size} cas évidents`;all.disabled=!safe.size;
  all.onclick=()=>resolveSafeMatches(null,' ');
  const help=document.createElement('details');help.className='help';help.innerHTML='<summary title="Aide" aria-label="Aide">?</summary>';
- const helpText=document.createElement('p');helpText.className='mutednote';helpText.textContent='Sans risque : toutes les opérations connues proposées portent exactement les mêmes annotations, sans conflit avec la ligne importée. Reprendre l’une ou l’autre donne donc le même résultat. S’il n’existe aucun candidat, la ligne est confirmée distincte. Les autres cas restent à choisir ci-dessous, groupe par groupe.';help.append(helpText);
+ const helpText=document.createElement('p');helpText.className='mutednote';helpText.textContent='Ces opérations importées ressemblent à des opérations que tu avais déjà classées. qbudget demande s’il s’agit des mêmes, pour leur redonner leurs tags. Cas évident : quelle que soit la réponse, les tags obtenus sont identiques. Ni les montants ni les soldes ne changent.';help.append(helpText);
  bar.append(summary,all,help);host.append(bar);
  const groups=new Map();
  for(const issue of issues){
@@ -1344,16 +1349,16 @@ function renderBankMatchGroups(host,issues,describe){
   const head=document.createElement('summary');
   const title=document.createElement('strong');title.textContent=`${r.desc} · ${(r.currency||'EUR')==='EUR'?amount(Number(r.amount)):decimalFormatter.format(Number(r.amount))+' '+r.currency}`;
   const meta=document.createElement('span');meta.className='mutednote';
-  meta.textContent=` ${account} · ${list.length} rapprochement(s)${dates.length?' · '+(dates[0]===dates.at(-1)?dates[0]:dates[0]+' → '+dates.at(-1)):''}`;
+  meta.textContent=` ${account} · ${list.length} opération(s)${dates.length?' · '+(dates[0]===dates.at(-1)?tableDate(dates[0]):tableDate(dates[0])+' → '+tableDate(dates.at(-1))):''}`;
   head.append(title,meta);
-  if(groupSafe.length){const badge=document.createElement('span');badge.className='bank-match-safe';badge.textContent=groupSafe.length===list.length?'tout sans risque':groupSafe.length+' sans risque';head.append(badge)}
+  if(groupSafe.length){const badge=document.createElement('span');badge.className='bank-match-safe';badge.textContent=groupSafe.length===list.length?'cas évident':groupSafe.length+' cas évident(s)';head.append(badge)}
   group.append(head);
   const fill=()=>{
    if(group.dataset.filled)return;group.dataset.filled='1';
    const actions=document.createElement('div');actions.className='toolbar bank-match-group-actions';
-   const safeButton=document.createElement('button');safeButton.type='button';safeButton.textContent=`Traiter les ${groupSafe.length} cas sans risque du groupe`;safeButton.disabled=!groupSafe.length;
+   const safeButton=document.createElement('button');safeButton.type='button';safeButton.textContent=`Traiter les ${groupSafe.length} cas évidents du groupe`;safeButton.disabled=!groupSafe.length;
    safeButton.onclick=()=>resolveSafeMatches(groupSafe.map(i=>i.id),` du groupe « ${r.desc} » `);
-   const distinctButton=document.createElement('button');distinctButton.type='button';distinctButton.className='secondary';distinctButton.textContent=`Confirmer les ${list.length} comme distinctes`;
+   const distinctButton=document.createElement('button');distinctButton.type='button';distinctButton.className='secondary';distinctButton.textContent=`Toutes nouvelles (${list.length})`;
    distinctButton.onclick=()=>confirmGroupDistinct(list.map(i=>i.id),r.desc);
    if(groupSafe.length)actions.append(safeButton);actions.append(distinctButton);group.append(actions);
    for(const issue of list)group.append(bankMatchCard(issue,describe,safe.has(issue.id)));
@@ -1366,27 +1371,27 @@ function renderBankMatchGroups(host,issues,describe){
 function bankMatchCard(issue,describe,isSafe){
   const row=issue.row,card=document.createElement('div');card.className='bank-match-item'+(isSafe?' is-safe':'');
   const account=row.sourceAccount&&row.sourceAccount!==row.bank?row.bank+' · '+row.sourceAccount:row.bank;
-  const title=document.createElement('strong');title.textContent=`${row.date} · ${account} · ${row.desc} · ${decimalFormatter.format(Number(row.amount))} ${row.currency||'EUR'}`;card.append(title);
-  const info=document.createElement('p');info.className='mutednote';info.textContent=(issue.present?'Ligne présente dans l’import actuel.':'Opération absente du dernier import ; annotations conservées.')+' Tags actuels : '+describe(model.notes[issue.id]||{});card.append(info);
+  const title=document.createElement('strong');title.textContent=`${row.date?tableDate(row.date):'Sans date'} · ${account} · ${row.desc} · ${decimalFormatter.format(Number(row.amount))} ${row.currency||'EUR'}`;card.append(title);
+  const info=document.createElement('p');info.className='mutednote';info.textContent=(issue.present?'':'Absente du dernier relevé importé. ')+'Tags actuels : '+describe(model.notes[issue.id]||{});card.append(info);
   const controls=document.createElement('div');controls.className='toolbar';
-  const label=document.createElement('label');label.className='field';label.textContent='Opération connue dont reprendre les annotations';
-  const select=document.createElement('select');select.setAttribute('aria-label','Rattacher '+row.desc);select.add(new Option('Choisir une correspondance',''));
+  const label=document.createElement('label');label.className='field';label.textContent='L’avais-tu déjà classée ? Choisis laquelle';
+  const select=document.createElement('select');select.setAttribute('aria-label','Rattacher '+row.desc);select.add(new Option('Choisir une ancienne opération',''));
   for(const candidate of issue.candidates){const n=candidate.note;select.add(new Option(`${candidate.reference||'Opération '+candidate.id.slice(-4)} · ${describe(n)}${n.ruleId?' · récurrence liée':''}`,candidate.id))}
-  if(!issue.candidates.length){const empty=document.createElement('p');empty.className='mutednote';empty.textContent='Aucune identité historique disponible : cette ligne peut être confirmée comme distincte.';card.append(empty)}
-  const attach=document.createElement('button'),distinct=document.createElement('button');attach.type=distinct.type='button';attach.textContent='Reprendre cette identité';attach.disabled=true;distinct.className='secondary';distinct.textContent='Confirmer comme opération distincte';
+  if(!issue.candidates.length){const empty=document.createElement('p');empty.className='mutednote';empty.textContent='Aucune ancienne opération ne correspond : il n’y a pas de tags à reprendre.';card.append(empty)}
+  const attach=choiceButton('Oui, c’est elle','Reprend ses tags et sa récurrence.',true),distinct=choiceButton('Non, elle est nouvelle','Reste comptée, sans reprendre de tags.');attach.disabled=true;
   select.onchange=()=>{attach.disabled=!select.value};
   const decide=choice=>{
-   try{model=QBudgetAnnotations.reconcileClassification(QBudgetEngine.resolveBankMatch(model,issue.id,choice));clearChartSelection();clearBulkSelection();const saved=save();render();showOrphanAnnotations();$('bankMatchesStatus').textContent=saved?'Rapprochement traité et sauvegardé. Les montants restent inchangés.':'Rapprochement traité en mémoire. Exporte tes annotations pour le conserver.'}
-   catch(error){$('bankMatchesStatus').textContent=error.message.startsWith('Conflit d’annotations')?'Les deux opérations portent des annotations différentes. Rien n’a été écrasé : corrige-les dans l’éditeur ou conserve l’opération distincte.':error.message}
+   try{model=QBudgetAnnotations.reconcileClassification(QBudgetEngine.resolveBankMatch(model,issue.id,choice));clearChartSelection();clearBulkSelection();const saved=save();render();showOrphanAnnotations();$('bankMatchesStatus').textContent=saved?(choice==='new'?'Gardée comme nouvelle opération.':'Opération reconnue : ses tags sont repris.')+' Les montants restent inchangés.':'Traité en mémoire : sauvegarde le budget pour le conserver.'}
+   catch(error){$('bankMatchesStatus').textContent=error.message.startsWith('Conflit d’annotations')?'Les deux opérations ont des tags ou réglages différents. Rien n’a été écrasé : corrige-les dans le Journal, ou réponds « Non, elle est nouvelle ».':error.message}
   };
   attach.onclick=()=>decide(select.value);distinct.onclick=()=>decide('new');
-  label.append(select);controls.append(label,attach,distinct);card.append(controls);
+  label.append(select);if(issue.candidates.length)controls.append(label,attach);controls.append(distinct);card.append(controls);
   return card;
 }
 function renderClassificationMatches(host){
  const matches=QBudgetAnnotations.pendingClassificationMatches(model);
  const waiting=matches.filter(match=>!match.candidates.length).length;
- const title=document.createElement('h3');title.textContent='Classements à rattacher';host.append(title);
+ const title=document.createElement('h3');title.textContent='Tags à replacer sur une opération';host.append(title);
  if(waiting){
   const info=document.createElement('p');info.className='mutednote';
   info.textContent=`${waiting} sans correspondance disponible. Ils seront recherchés à nouveau au prochain import bancaire.`;host.append(info);
@@ -1404,14 +1409,14 @@ function renderClassificationMatches(host){
    const current=QBudgetEngine.manualTagsFor(model,row).join(', ')||'sans tag';
    select.add(new Option(`${row.date||'Sans date'} · ${row.bank} · ${row.desc} · ${detail} · ${current}`,row.id));
   }
-  const attach=document.createElement('button');attach.type='button';attach.textContent='Rattacher le classement';attach.disabled=true;
-  const ignore=document.createElement('button');ignore.type='button';ignore.className='secondary';ignore.textContent='Ignorer ce classement';
+  const attach=document.createElement('button');attach.type='button';attach.textContent='Mettre ces tags sur l’opération choisie';attach.disabled=true;
+  const ignore=document.createElement('button');ignore.type='button';ignore.className='secondary';ignore.textContent='Abandonner ces tags';
   select.onchange=()=>{attach.disabled=!select.value};
   const resolve=target=>{
    try{
     model=QBudgetAnnotations.resolveClassificationMatch(model,key,target);
     clearChartSelection();clearBulkSelection();const saved=save();render();
-    $('bankMatchesStatus').textContent=(target?'Classement rattaché.':'Classement ignoré.')+(saved?'':' Modification conservée en mémoire.');
+    $('bankMatchesStatus').textContent=(target?'Tags remis sur l’opération.':'Tags abandonnés.')+(saved?'':' Modification conservée en mémoire.');
    }catch(error){$('bankMatchesStatus').textContent=error.message}
   };
   attach.onclick=()=>resolve(select.value);ignore.onclick=()=>resolve('');
@@ -1458,7 +1463,7 @@ function renderTransferBacklog(){
  for(const c of pending){
   const card=node('div','','bank-match-item transfer-candidate');card.dataset.candidate=c.id;card.append(node('strong',describe(c)),evidenceTable(c.evidence));
   if(!ready(c))card.append(node('p','Paire absente, modifiée ou devenue ambiguë dans les données actuelles. Réimporte l’historique utile et relance la détection, ou ignore la proposition.','filter-error'));
-  const controls=node('div','','toolbar'),accept=node('button','Ajouter transfert_intercomptes'),ignore=node('button','Ignorer','secondary');accept.type=ignore.type='button';accept.disabled=!ready(c);accept.onclick=()=>tagTransfers([c.id]);
+  const controls=node('div','','toolbar'),accept=choiceButton('Oui, virement entre mes comptes','Tague les deux lignes : ni dépense, ni recette.',true),ignore=choiceButton('Non','Reste une dépense et une recette.');accept.disabled=!ready(c);accept.onclick=()=>tagTransfers([c.id]);
   ignore.onclick=()=>{try{model=QBudgetTransfers.ignore(model,c.id);save();render();$('transferBacklogStatus').textContent='Proposition ignorée. Elle reste réexaminable dans les décisions.'}catch(error){$('transferBacklogStatus').textContent=error.message}};
   controls.append(accept,ignore);card.append(controls);host.append(card);
  }
@@ -1504,7 +1509,7 @@ function applyBankRows(items,source=''){
 function importLogText(log,detailed){
  const parts=[`${log.source||'Fichier'} : ${log.added.length} opération(s) ajoutée(s), ${log.recognized} déjà présente(s)`];
  if(log.skipped)parts.push(`${log.skipped} déjà écartée(s) auparavant`);
- if(log.review)parts.push(`${log.review} doublon(s) possible(s) à examiner dans Classer › Rapprochements`);
+ if(log.review)parts.push(`${log.review} doublon(s) possible(s) à examiner dans Classer › À vérifier`);
  if(log.vatUpdated)parts.push(`TVA complétée sur ${log.vatUpdated} opération(s)`);
  let text=parts.join(' · ')+'.';
  if(detailed)for(const a of log.accounts)text+=`\n${a.bank}${a.account&&a.account!==a.bank?' · '+a.account:''} (du ${tableDate(a.from)} au ${tableDate(a.to)}) : ${a.added} ajoutée(s), ${a.recognized} reconnue(s)`;
@@ -1547,7 +1552,7 @@ function renderImportReviews(){
  if(!reviews.length)return;
  const box=document.createElement('section');box.className='import-reviews';
  const title=document.createElement('h3');title.textContent=`Doublons à examiner · ${reviews.length}`;
- const help=document.createElement('p');help.className='mutednote';help.textContent='Ces opérations ont été ajoutées par un import mais ressemblent à une opération déjà présente ou à une saisie manuelle (même compte, même montant, à 3 jours près), ou ont disparu du relevé importé. Rien n’est supprimé sans ton choix ; une opération écartée peut être rétablie.';
+ const help=document.createElement('p');help.className='mutednote';help.textContent='Même compte, même montant, à 3 jours près : est-ce une seule opération arrivée deux fois, ou deux opérations ? Tant que tu ne réponds pas, les deux sont comptées dans le solde. Une opération retirée peut toujours être rétablie.';
  box.append(title,help);
  const rows=new Map(model.rows.map(r=>[r.id,r])),logs=new Map((model.importLog||[]).map(l=>[l.id,l]));
  const side=(label,row)=>{
@@ -1561,21 +1566,21 @@ function renderImportReviews(){
   const card=document.createElement('div');card.className='import-review';card.dataset.review=v.id;
   const left=rows.get(v.leftId),log=logs.get(v.importId),when=log?tableDate(log.at.slice(0,10)):'';
   const sides=document.createElement('div');sides.className='import-review-sides';
-  if(v.kind==='pair')sides.append(side(left.manual?`Gauche · saisie manuelle ${left.nature==='planned'?'prévue':'réalisée'}`:'Gauche · déjà présente',left),side(`Droite · nouvelle${when?' (import du '+when+')':''}`,rows.get(v.rightId)));
+  if(v.kind==='pair')sides.append(side(left.manual?`Ancienne · saisie à la main (${left.nature==='planned'?'prévue':'réalisée'})`:'Ancienne · déjà dans ton budget',left),side(`Nouvelle · arrivée par import${when?' le '+when:''}`,rows.get(v.rightId)));
   else sides.append(side(`Absente du relevé importé${when?' le '+when:''}, sur la période qu’il couvre`,left));
   const actions=document.createElement('div');actions.className='import-review-actions';
   const report=document.createElement('input');report.type='checkbox';report.checked=true;
-  const label=document.createElement('label');label.append(report,v.kind==='pair'?' Reporter les tags':' (aucun report)');
+  const label=document.createElement('label');label.append(report,v.kind==='pair'?' Copier aussi les tags de l’une à l’autre':'');
   if(v.kind!=='pair')label.hidden=true;
   actions.append(label);
-  const choices=v.kind==='pair'?[['left','Garder la gauche'],['right','Garder la droite'],['both','Garder les deux']]:[['keep','Garder'],['remove','Retirer']];
-  for(const [choice,text] of choices){
-   const b=document.createElement('button');b.type='button';b.className='secondary';b.dataset.choice=choice;b.textContent=text;
+  const choices=v.kind==='pair'?[['left','C’est la même : garder l’ancienne','La nouvelle est retirée. Compté une fois.'],['right','C’est la même : garder la nouvelle','L’ancienne est retirée. Compté une fois.'],['both','Ce sont deux opérations','Les deux restent. Compté deux fois.']]:[['keep','Garder','Elle reste comptée dans le solde.'],['remove','Retirer','Elle n’est plus comptée. Tu peux la rétablir.']];
+  for(const [choice,text,effect] of choices){
+   const b=choiceButton(text,effect);b.dataset.choice=choice;
    b.onclick=()=>{
     try{
      model=QBudgetEngine.resolveImportReview(model,v.id,choice,{reportTags:report.checked});clearChartSelection();clearBulkSelection();
      const saved=save();render();
-     $('bankMatchesStatus').textContent=`${text}${v.kind==='pair'&&report.checked?' · tags reportés':''}.`+(saved?'':' Traité en mémoire : sauvegarde le budget pour le conserver.');
+     $('bankMatchesStatus').textContent=`${text}${v.kind==='pair'&&report.checked?' · tags copiés':''}.`+(saved?'':' Traité en mémoire : sauvegarde le budget pour le conserver.');
     }catch(error){$('bankMatchesStatus').textContent=error.message}
    };
    actions.append(b);
@@ -1619,19 +1624,19 @@ function renderRecurrenceDetection(){
   const actions=document.createElement('div');actions.className='import-review-actions';
   if(item.kind==='attach'){
    const rule=model.rules[item.ruleId];
-   title.textContent=`« ${rule.desc} » · ${rule.account} : ${item.evidence.length} opération(s) à rattacher`;
-   detail.textContent=`Ces opérations tombent sur les échéances de la récurrence existante (${rule.frequency||'mensuel'})${rule.amountMode==='moyenne3'?' ; sa moyenne des 3 dernières sera recalculée':''}.`;
-   actions.append(act(item,'Rattacher',()=>{QBudgetRecurrences.attach(model,item);return `${item.evidence.length} opération(s) rattachée(s) à « ${rule.desc} ».`}),
-    act(item,'Ignorer',()=>{QBudgetRecurrences.ignore(model,item);return 'Ces opérations ne seront plus proposées.'}));
+   title.textContent=`« ${rule.desc} » · ${rule.account} : ${item.evidence.length} nouvelle(s) opération(s) à lier`;
+   detail.textContent=`Ces opérations tombent sur les échéances de la récurrence existante (${rule.frequency||'mensuel'})${rule.amountMode==='moyenne3'?' ; sa moyenne des 3 dernières sera recalculée':''}. Les lier ne change aucun montant réalisé.`;
+   actions.append(act(item,'Lier à la récurrence',()=>{QBudgetRecurrences.attach(model,item);return `${item.evidence.length} opération(s) liée(s) à « ${rule.desc} ».`}),
+    act(item,'Ne plus proposer',()=>{QBudgetRecurrences.ignore(model,item);return 'Ces opérations ne seront plus proposées.'}));
   }else{
    title.textContent=`« ${item.desc} » · ${item.account}${item.sourceAccount&&item.sourceAccount!==item.account?' · '+item.sourceAccount:''} · ${item.frequency}`;
    detail.textContent=item.variable
-    ?`Montant variable : prévision de ${amount(item.amount)} ${perPeriod[item.frequency]}, moyenne des 3 dernières, recalculée à chaque rattachement.`
+    ?`Montant variable : prévision de ${amount(item.amount)} ${perPeriod[item.frequency]}, moyenne des 3 dernières, recalculée à chaque opération liée.`
     :`Prévision de ${amount(item.amount)} ${perPeriod[item.frequency]}.`;
    actions.append(act(item,'Créer la récurrence',()=>{
     const rule=QBudgetRecurrences.accept(model,item,{id:uid()});
     return `Récurrence « ${rule.desc} » créée : ${item.evidence.length} opérations liées, prévision de ${amount(QBudgetEngine.ruleAmount(model,rule.id,$('asof').value))} ${perPeriod[rule.frequency]} à partir du ${displayDate(QBudgetEngine.shiftDate(rule.anchor,rule.frequency,1))}.`;
-   }),act(item,'Ignorer',()=>{QBudgetRecurrences.ignore(model,item);return `« ${item.desc} » ne sera plus proposée.`}));
+   }),act(item,'Ne plus proposer',()=>{QBudgetRecurrences.ignore(model,item);return `« ${item.desc} » ne sera plus proposée.`}));
   }
   card.append(title,detail,evidenceLine(item),actions);host.append(card);
  }
@@ -1643,7 +1648,7 @@ function renderRecurrenceDetection(){
   const ul=document.createElement('ul');
   ignored.forEach((entry,index)=>{
    const li=document.createElement('li'),span=document.createElement('span');
-   span.textContent=`${entry.desc||'Sans libellé'} · ${entry.account||''}${entry.key.startsWith('row|')?' · opération à rattacher':' · '+(entry.frequency||'')}${entry.at?' · écartée le '+tableDate(entry.at.slice(0,10)):''}`;
+   span.textContent=`${entry.desc||'Sans libellé'} · ${entry.account||''}${entry.key.startsWith('row|')?' · opération à lier':' · '+(entry.frequency||'')}${entry.at?' · écartée le '+tableDate(entry.at.slice(0,10)):''}`;
    const b=document.createElement('button');b.type='button';b.className='secondary';b.textContent='Rétablir';b.dataset.recurrenceRestore=String(index);
    b.onclick=()=>{QBudgetRecurrences.restore(model,index);updateRecurrenceScan();const saved=save();$('recurrenceStatus').textContent='Proposition rétablie.'+(saved?'':' Traité en mémoire : sauvegarde le budget pour le conserver.');render()};
    li.append(span,b);ul.append(li);
@@ -1654,7 +1659,7 @@ function renderRecurrenceDetection(){
 $('detectRecurrences').onclick=()=>{
  const scan=rescanRecurrences(),n=pendingRecurrences().length;
  const created=scan.proposals.filter(p=>!p.ignored).length,attach=scan.attachments.length;
- $('recurrenceStatus').textContent=n?`${created} récurrence(s) à créer · ${attach} rattachement(s) à des récurrences existantes.`:'Aucune nouvelle récurrence trouvée.';
+ $('recurrenceStatus').textContent=n?`${created} récurrence(s) à créer · ${attach} groupe(s) d’opérations à lier à une récurrence existante.`:'Aucune nouvelle récurrence trouvée.';
  render();
 };
 // 0.25.3 : tags devinés par les associations de libellés, à confirmer ou refuser.
@@ -1990,3 +1995,6 @@ updateWorkspace();render();
 let resizeFrame=0;
 window.addEventListener('resize',()=>{if(!$('dashboardScreen').hidden&&!resizeFrame)
  resizeFrame=requestAnimationFrame(()=>{resizeFrame=0;resizePlots()})});
+
+// 0.33.0 : recherche de fonctions (Ctrl+K) ; la dernière proposition cherche le texte dans le journal.
+QBudgetFinder.mount({showView,searchOperations:text=>{$('editorJournalTab').click();editorApi?.clearIds();const field=$('editorSearch');field.value=text;field.dispatchEvent(new Event('input',{bubbles:true}));field.focus()}});

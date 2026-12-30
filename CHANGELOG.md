@@ -1,3 +1,10 @@
+# qbudget V0.33.0 — Recherche de fonctions et choix expliqués
+
+- **Rechercher…** (menu, ou Ctrl+K) : trouve un écran ou un réglage avec les mots de tous les jours (« solde faux », « doublon », « km »), sans tenir compte des accents ni des pluriels. Le résultat ouvre l’écran et montre l’endroit, sans jamais exécuter d’action. La dernière proposition cherche le texte dans les opérations.
+- **Classer › Rapprochements devient « À vérifier »**. Chaque choix est une réponse en clair, avec sa conséquence en dessous : « C’est la même : garder l’ancienne », « Oui, c’est elle », « Lier à la récurrence »… Les effets sont inchangés. Même principe pour les transferts proposés.
+- Dates au format français dans les opérations à reconnaître.
+- Nouveau module `src/finder.js` ; un test vérifie que chaque destination existe et qu’aucune carte n’est oubliée.
+
 # qbudget V0.32.3 — Bandeau des relevés à compléter
 
 - **Pilotage** : les comptes en retard sont signalés par un bandeau court sur toute la largeur, regroupés par date, avec un accès direct à Importer.
